@@ -15,9 +15,10 @@ import { normalizeOverlay, type MemeTextOverlay, type MemeSfxCue } from '$lib/me
 import { normalizeSfxCues } from '$lib/meme/schema';
 import { normalizeImageOverlay, type MemeImageOverlay } from '$lib/meme/image-overlay';
 import { normalizeDrawingGroups, type DrawingGroup } from '$lib/meme/drawing';
-import type { ZoomWindow } from '$lib/meme/zoom-track';
-import type { FrameFxWindow } from '$lib/meme/fx-track';
-import type { SpeedWindow } from '$lib/meme/speed-track';
+import { normalizeZoomWindows, type ZoomWindow } from '$lib/meme/zoom-track';
+import { normalizeFxWindows, type FrameFxWindow } from '$lib/meme/fx-track';
+import { normalizeSpeedWindows, type SpeedWindow } from '$lib/meme/speed-track';
+import { makeVideoClip, type VideoClip } from '$lib/meme/video-clips';
 
 export const MEME_SLOTS_KEY = 'bitos:meme-slots';
 export const MEME_SLOTS_VERSION = 1;
@@ -62,6 +63,9 @@ export interface MemeSlot {
 	zoomWindows?: ZoomWindow[];
 	fxWindows?: FrameFxWindow[];
 	speedWindows?: SpeedWindow[];
+	/** Expert timeline: ordered source windows (split/delete/reorder). */
+	clips?: VideoClip[];
+	expertTimeline?: boolean;
 }
 
 interface StoredSlots {
@@ -151,8 +155,37 @@ function parseSlot(raw: unknown): MemeSlot | null {
 		lookId: typeof s.lookId === 'string' ? s.lookId.slice(0, 32) : 'none',
 		trimStartSec: Number.isFinite(trimStart) && trimStart > 0 ? trimStart : 0,
 		trimEndSec: trimEnd !== null && Number.isFinite(trimEnd) && trimEnd > 0 ? trimEnd : null,
-		playbackRate: clampRate(s.playbackRate)
+		playbackRate: clampRate(s.playbackRate),
+		// Effect tracks + the expert clip sequence are part of the work. They used
+		// to be dropped here, so a reload silently flattened every slot back to a
+		// plain trim window.
+		...(normalizeZoomWindows(s.zoomWindows).length
+			? { zoomWindows: normalizeZoomWindows(s.zoomWindows) }
+			: {}),
+		...(normalizeFxWindows(s.fxWindows).length
+			? { fxWindows: normalizeFxWindows(s.fxWindows) }
+			: {}),
+		...(normalizeSpeedWindows(s.speedWindows).length
+			? { speedWindows: normalizeSpeedWindows(s.speedWindows) }
+			: {}),
+		...parseSlotClips(s.clips),
+		...(s.expertTimeline === true ? { expertTimeline: true } : {})
 	};
+}
+
+/** Tolerant clip list: valid windows only, capped, ids restored or minted. */
+function parseSlotClips(raw: unknown): { clips?: VideoClip[]; expertTimeline?: true } {
+	if (!Array.isArray(raw)) return {};
+	const clips: VideoClip[] = [];
+	for (const item of raw.slice(0, 32)) {
+		if (!item || typeof item !== 'object') continue;
+		const row = item as Record<string, unknown>;
+		const clip = makeVideoClip(Number(row.startSec), Number(row.endSec));
+		if (!clip) continue;
+		if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
+		clips.push(clip);
+	}
+	return clips.length ? { clips, expertTimeline: true } : {};
 }
 
 export class MemeSlotsStore {

@@ -13,11 +13,20 @@ const {
 	ConsentRequiredError,
 	allowCloudAi,
 	cloudDetectorGate,
+	consentAllows,
 	memeAiConsent,
 	onMemeAiConsentChange,
 	restoreMemeAiConsent,
-	revokeCloudAi
+	revokeCloudAi,
+	setConsentScope
 } = await import('./consent');
+
+const LOCAL_ONLY = {
+	mode: 'local-only',
+	grantedAt: null,
+	providerId: null,
+	scopes: { media: false, audio: false }
+};
 
 beforeEach(() => {
 	memory.clear();
@@ -26,7 +35,7 @@ beforeEach(() => {
 
 describe('consent default + persistence', () => {
 	it('defaults to local-only with no grant timestamp', () => {
-		expect(memeAiConsent()).toEqual({ mode: 'local-only', grantedAt: null });
+		expect(memeAiConsent()).toEqual(LOCAL_ONLY);
 	});
 
 	it('persists grant and restores it after reload', () => {
@@ -44,7 +53,7 @@ describe('consent default + persistence', () => {
 		allowCloudAi();
 		revokeCloudAi();
 		expect(memory.has('bitos:meme-ai-consent')).toBe(false);
-		expect(memeAiConsent()).toEqual({ mode: 'local-only', grantedAt: null });
+		expect(memeAiConsent()).toEqual(LOCAL_ONLY);
 	});
 
 	it('corrupt persisted state revokes rather than guessing', () => {
@@ -61,6 +70,41 @@ describe('consent default + persistence', () => {
 		off();
 		allowCloudAi(); // unsubscribed - not recorded
 		expect(seen).toEqual(['cloud-allowed', 'local-only']);
+	});
+});
+
+describe('provider-scoped grants', () => {
+	it('a grant covers only the provider it was given for', () => {
+		allowCloudAi('bdgo');
+		expect(consentAllows('bdgo')).toBe(true);
+		expect(consentAllows('openai')).toBe(false);
+		// Provider-agnostic legacy grants keep working.
+		expect(consentAllows()).toBe(true);
+	});
+
+	it('legacy persisted grants (no provider) still allow any provider', () => {
+		memory.set('bitos:meme-ai-consent', JSON.stringify({ mode: 'cloud-allowed', grantedAt: 5 }));
+		expect(restoreMemeAiConsent()).toBe(true);
+		expect(memeAiConsent().providerId).toBeNull();
+		expect(consentAllows('openai')).toBe(true);
+	});
+
+	it('scopes default off, persist, and reset on revoke', () => {
+		allowCloudAi('bdgo', { media: true });
+		expect(memeAiConsent().scopes).toEqual({ media: true, audio: false });
+		setConsentScope('audio', true);
+		expect(JSON.parse(memory.get('bitos:meme-ai-consent') ?? '{}').scopes).toEqual({
+			media: true,
+			audio: true
+		});
+		revokeCloudAi();
+		expect(memeAiConsent().scopes).toEqual({ media: false, audio: false });
+	});
+
+	it('scopes cannot be widened while local-only', () => {
+		setConsentScope('media', true);
+		expect(memeAiConsent().scopes.media).toBe(false);
+		expect(consentAllows('bdgo')).toBe(false);
 	});
 });
 

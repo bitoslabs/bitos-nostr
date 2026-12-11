@@ -29,6 +29,24 @@ export const POW_PREFS_DEFAULTS: PowPrefsState = {
 
 const clamp = (bits: number) => Math.min(32, Math.max(0, Math.round(bits)));
 
+/** Fallback hashrate (H/s) for time estimates before this device has ever
+ * mined — typical for a browser Web Worker on a mid-range laptop. */
+export const ASSUMED_HASHRATE = 500_000;
+
+/** Named effort bands covering every difficulty 1–32, so any control that
+ * exposes bits can still speak in human ranks (Trace → Max). Shared by the
+ * PoW panel, composer toolbars and the meme studio so labels never drift. */
+export const POW_TIERS = [
+	{ min: 1, max: 5, label: 'Trace', icon: 'i-lucide-shield' },
+	{ min: 6, max: 9, label: 'Light', icon: 'i-lucide-shield' },
+	{ min: 10, max: 13, label: 'Steady', icon: 'i-lucide-shield' },
+	{ min: 14, max: 17, label: 'Solid', icon: 'i-lucide-shield' },
+	{ min: 18, max: 19, label: 'Strong', icon: 'i-lucide-shield-check' },
+	{ min: 20, max: 23, label: 'Shielded', icon: 'i-lucide-shield-check' },
+	{ min: 24, max: 27, label: 'Forged', icon: 'i-lucide-pickaxe' },
+	{ min: 28, max: 32, label: 'Max', icon: 'i-lucide-gem' }
+] as const;
+
 class PowPrefsStore {
 	state = $state<PowPrefsState>({ ...POW_PREFS_DEFAULTS });
 
@@ -96,3 +114,32 @@ class PowPrefsStore {
 }
 
 export const powPrefs = new PowPrefsStore();
+
+/** Tier for a difficulty (null when mining is off). */
+export function powTierFor(bits: number) {
+	return bits > 0 ? (POW_TIERS.find((tier) => bits >= tier.min && bits <= tier.max) ?? null) : null;
+}
+
+/** Device-calibrated time estimate (ms) for mining `bits`. Pass an explicit
+ * `rate` to override the stored measurement (used by tests). */
+export function powEstimateMs(bits: number, rate?: number): number {
+	if (bits <= 0) return 0;
+	const measured = rate ?? powPrefs.state.lastHashrate;
+	const hashrate = Number.isFinite(measured) && measured > 0 ? measured : ASSUMED_HASHRATE;
+	return (2 ** bits / hashrate) * 1000;
+}
+
+/** Human time estimate: 'instant' | 'under 1 s' | '≈ 35 s' | '≈ 3 min' | '≈ 2 h'. */
+export function powEstimateLabel(bits: number, rate?: number): string {
+	const ms = powEstimateMs(bits, rate);
+	if (ms <= 0) return 'instant';
+	const s = ms / 1000;
+	if (s < 1) return 'under 1 s';
+	if (s < 60) return `≈ ${Math.round(s)} s`;
+	if (s < 3600) {
+		const m = Math.max(1, Math.round(s / 60));
+		return `≈ ${m} min`;
+	}
+	const h = Math.floor(s / 3600);
+	return `≈ ${h} h ${Math.floor((s % 3600) / 60)} min`;
+}

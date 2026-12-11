@@ -10,6 +10,7 @@ import {
 } from '$lib/meme/gif';
 import { MAX_IMAGE_OVERLAY_BYTES, layerRenderKey } from '$lib/meme/image-overlay';
 import { cornerColor, parseHexColor, removeBackground, rgbToHex } from '$lib/meme/bg-removal';
+import { paintEraseMask, type LayerEraseStroke } from '$lib/meme/layer-erase';
 import { isBuddySrc } from '$lib/meme/bitz-buddy';
 import { isBitzverseSrc } from '$lib/meme/bitzverse';
 import { fetchRemoteMedia } from '$lib/meme/remote-media';
@@ -134,16 +135,18 @@ export class LayerAssetCache {
 	}
 
 	/**
-	 * Generate (and cache) the cut-out bitmap for a layer's background hint.
-	 * Rendering and export both resolve `layerRenderKey(layer)` from these
-	 * maps, so the original source stays pristine for other tolerances.
+	 * Generate (and cache) the rendered bitmap for a layer's background hint
+	 * and/or eraser mask. Rendering and export both resolve `layerRenderKey`
+	 * from these maps, so the original source stays pristine for other
+	 * tolerances and a different brush mask.
 	 */
-	async ensureCutout(
+	async ensureLayerRender(
 		src: string,
-		bg: { color: string; tolerance: number },
+		edit: { bg?: { color: string; tolerance: number }; erase?: LayerEraseStroke[] },
 		onChange: () => void
 	): Promise<boolean> {
-		const key = layerRenderKey({ src, bg });
+		if (!edit.bg && !edit.erase?.length) return this.cacheBitmap(src, onChange);
+		const key = layerRenderKey({ src, bg: edit.bg, erase: edit.erase });
 		if (this.bitmaps.has(key)) return true;
 		if (this.isAnimatedSource(src)) return false; // frame 1 would freeze the GIF
 		const ready = await this.cacheBitmap(src, onChange);
@@ -160,16 +163,21 @@ export class LayerAssetCache {
 		const ctx = canvas.getContext('2d', { willReadFrequently: true });
 		if (!ctx) return false;
 		ctx.drawImage(base, 0, 0);
-		let image: ImageData;
-		try {
-			image = ctx.getImageData(0, 0, width, height);
-		} catch {
-			return false; // tainted canvas (unexpected — blob sources are same-origin)
+		if (edit.bg) {
+			let image: ImageData;
+			try {
+				image = ctx.getImageData(0, 0, width, height);
+			} catch {
+				return false; // tainted canvas (unexpected — blob sources are same-origin)
+			}
+			const rgba = { data: image.data, width, height };
+			const color = parseHexColor(edit.bg.color) ?? cornerColor(rgba);
+			removeBackground(rgba, color, edit.bg.tolerance);
+			ctx.putImageData(image, 0, 0);
 		}
-		const rgba = { data: image.data, width, height };
-		const color = parseHexColor(bg.color) ?? cornerColor(rgba);
-		removeBackground(rgba, color, bg.tolerance);
-		ctx.putImageData(image, 0, 0);
+		// The brush runs after the flood fill: it removes what color tolerance
+		// left behind (hair, shadows) without touching the rest of the image.
+		paintEraseMask(ctx, edit.erase, width, height);
 		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
 		if (!blob) return false;
 		const url = URL.createObjectURL(blob);
@@ -190,11 +198,11 @@ export class LayerAssetCache {
 	}
 
 	/** Drop every per-src asset (blob URL, bytes, decoder, painter) — call when
-	 *  no remaining layer references the src. Cut-out variants share the base
-	 *  src as a prefix and are dropped with it. */
+	 *  no remaining layer references the src. Rendered variants (`src#…`) share
+	 *  the base src as a prefix and are dropped with it. */
 	release(src: string): void {
 		for (const key of [...this.renderSrcs.keys()]) {
-			if (key !== src && !key.startsWith(`${src}#bg:`)) continue;
+			if (key !== src && !key.startsWith(`${src}#`)) continue;
 			if (key === src) continue; // handled below with the blob URL flow
 			URL.revokeObjectURL(this.renderSrcs.get(key)!);
 			this.renderSrcs.delete(key);
@@ -218,7 +226,7 @@ export class LayerAssetCache {
 	releaseAll(): void {
 		for (const src of this.renderSrcs.keys()) URL.revokeObjectURL(this.renderSrcs.get(src)!);
 		for (const key of this.bitmaps.keys()) {
-			if (key.includes('#bg:')) this.bitmaps.delete(key);
+			if (key.includes('#')) this.bitmaps.delete(key);
 		}
 		for (const gif of this.gifs.values()) gif.close();
 		for (const painter of this.painters.values()) painter.handle.close();

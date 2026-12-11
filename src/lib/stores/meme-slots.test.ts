@@ -85,6 +85,50 @@ describe('meme slots', () => {
 		expect(restored?.drawingGroups[0]?.strokes[0]?.points).toHaveLength(2);
 	});
 
+	it('round-trips effect tracks and the expert clip sequence', () => {
+		const store = new MemeSlotsStore();
+		store.save(
+			slot({
+				zoomWindows: [{ startMs: 500, endMs: 1500, factor: 2, cx: 0.5, cy: 0.5 }],
+				fxWindows: [{ fx: 'flash', startMs: 0, endMs: 600, intensity: 0.8 }],
+				speedWindows: [{ startMs: 1000, endMs: 2000, rate: 2 }],
+				clips: [
+					{ id: 'c1', startSec: 2, endSec: 6 },
+					{ id: 'c2', startSec: 0, endSec: 2 }
+				],
+				expertTimeline: true
+			})
+		);
+		// A relaunch parses storage — the tracks used to be dropped here, which
+		// flattened every saved project back to a plain trim window.
+		const restored = new MemeSlotsStore().list[0];
+		expect(restored?.zoomWindows?.[0]?.factor).toBe(2);
+		expect(restored?.fxWindows?.[0]?.fx).toBe('flash');
+		expect(restored?.speedWindows?.[0]?.rate).toBe(2);
+		expect(restored?.expertTimeline).toBe(true);
+		expect(restored?.clips?.map((clip) => [clip.id, clip.startSec, clip.endSec])).toEqual([
+			['c1', 2, 6],
+			['c2', 0, 2]
+		]);
+	});
+
+	it('drops malformed clip rows but keeps the rest', () => {
+		const store = new MemeSlotsStore();
+		store.save(
+			slot({
+				clips: [
+					{ id: 'ok', startSec: 1, endSec: 3 },
+					{ startSec: 5, endSec: 5 },
+					null,
+					{ startSec: 'x' }
+				]
+			})
+		);
+		const restored = new MemeSlotsStore().list[0];
+		expect(restored?.clips).toHaveLength(1);
+		expect(restored?.expertTimeline).toBe(true);
+	});
+
 	it('rejects foreign schema and malformed rows', () => {
 		memory.set(MEME_SLOTS_KEY, '{not json');
 		expect(new MemeSlotsStore().list).toHaveLength(0);

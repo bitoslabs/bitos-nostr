@@ -3,6 +3,8 @@
  * Timeline time is the concatenation of the clip windows; source time remains
  * untouched, which makes split/delete/reorder reversible until export.
  */
+import { mediaMsToExportMs, type SpeedWindow } from './speed-track';
+
 export interface VideoClip {
 	id: string;
 	startSec: number;
@@ -52,19 +54,41 @@ export function sourceTimeAt(
 
 /**
  * Inverse of sourceTimeAt: the output-timeline timestamp for a source second.
- * Source ranges the cut deleted (gaps between clips) resolve to the timeline
- * position where the next clip starts, so a playhead passing through a gap
- * parks on the cut instead of running backwards.
+ * Clips may be in ANY order (expert mode reorders them), so this walks the
+ * list accumulating durations instead of assuming ascending source order.
+ * Source ranges the cut deleted resolve to the timeline position where the
+ * next clip (by source time) starts, so a playhead passing through a gap parks
+ * on the cut instead of running backwards.
  */
 export function timelineTimeAt(clips: VideoClip[], sourceSec: number): number {
 	let offset = 0;
-	for (let i = 0; i < clips.length; i++) {
-		const clip = clips[i]!;
-		if (sourceSec < clip.startSec) return offset;
-		if (sourceSec <= clip.endSec) return offset + (sourceSec - clip.startSec);
-		offset += clipDuration(clip);
+	let nextOffset: number | null = null;
+	let nextStart = Infinity;
+	for (const clip of clips) {
+		const duration = clipDuration(clip);
+		if (sourceSec >= clip.startSec && sourceSec <= clip.endSec) {
+			return offset + (sourceSec - clip.startSec);
+		}
+		if (clip.startSec >= sourceSec && clip.startSec < nextStart) {
+			nextStart = clip.startSec;
+			nextOffset = offset;
+		}
+		offset += duration;
 	}
-	return offset;
+	return nextOffset ?? offset;
+}
+
+/** Which clip is playing at an output-timeline second (list index). Used to
+ *  advance playback in LIST order — a reordered sequence doesn't follow the
+ *  source clock, so "the clip after this source second" is the wrong guess. */
+export function clipIndexAtTimeline(clips: VideoClip[], timelineSec: number): number {
+	let offset = 0;
+	for (let i = 0; i < clips.length; i++) {
+		const duration = clipDuration(clips[i]!);
+		if (timelineSec <= offset + duration + 0.001) return i;
+		offset += duration;
+	}
+	return Math.max(0, clips.length - 1);
 }
 
 /** Split a clip at output-timeline time. Returns the original array when the
@@ -103,4 +127,128 @@ export function moveClip(clips: VideoClip[], clipId: string, direction: -1 | 1):
 	const [clip] = next.splice(index, 1);
 	next.splice(target, 0, clip!);
 	return next;
+}
+
+/* ------------------------------------------------------------------ *
+ * Export
+ *
+ * The expert timeline is only real if the recorder replays the same
+ * windows in the same order — otherwise a split/delete/reorder would show
+ * in the preview and silently vanish from the file.
+ * ------------------------------------------------------------------ */
+
+/** Shortest window the recorder will play — below this a seek costs more
+ *  wall-clock than the frames are worth. */
+const MIN_EXPORT_WINDOW_SEC = 0.05;
+
+/** Windows the recorder must play, clamped to the source length. */
+export function clipExportWindows(
+	clips: VideoClip[],
+	durationSec: number
+): Array<{ startSec: number; endSec: number }> {
+	const limit = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : Infinity;
+	const windows: Array<{ startSec: number; endSec: number }> = [];
+	for (const clip of clips) {
+		const startSec = Math.max(0, Math.min(clip.startSec, limit));
+		const endSec = Math.min(clip.endSec, limit);
+		if (endSec - startSec >= MIN_EXPORT_WINDOW_SEC) windows.push({ startSec, endSec });
+	}
+	return windows;
+}
+
+/** Length of one window on the export clock, after the speed ramps inside it
+ *  and the base playback rate. Ramps are integrated as a DIFFERENCE of the
+ *  media-time curve so a clip that starts mid-ramp is measured from its own
+ *  start (integrating from 0 would count the deleted lead-in). */
+function windowExportSec(
+	startSec: number,
+	endSec: number,
+	speedWindows: SpeedWindow[],
+	rate: number
+): number {
+	const start = mediaMsToExportMs(speedWindows, Math.max(0, startSec) * 1000);
+	const end = mediaMsToExportMs(speedWindows, Math.max(0, endSec) * 1000);
+	return Math.max(0, (end - start) / 1000) / rate;
+}
+
+/** Total export length of a clip sequence (video + cue audio share it). */
+export function clipsExportDurationSec(
+	clips: VideoClip[],
+	speedWindows: SpeedWindow[] = [],
+	playbackRate = 1
+): number {
+	const rate = playbackRate || 1;
+	let total = 0;
+	for (const clip of clips)
+		total += windowExportSec(clip.startSec, clip.endSec, speedWindows, rate);
+	return total;
+}
+
+/** Where a source second lands on the export clock, or `null` when the clip
+ *  sequence deleted it. Used to move cue audio onto the concatenated
+ *  timeline so a sound still fires on the frame it was placed on. */
+export function clipExportSec(
+	clips: VideoClip[],
+	speedWindows: SpeedWindow[],
+	playbackRate: number,
+	sourceSec: number
+): number | null {
+	const rate = playbackRate || 1;
+	let offset = 0;
+	for (const clip of clips) {
+		if (sourceSec >= clip.startSec && sourceSec <= clip.endSec) {
+			return offset + windowExportSec(clip.startSec, sourceSec, speedWindows, rate);
+		}
+		offset += windowExportSec(clip.startSec, clip.endSec, speedWindows, rate);
+	}
+	// Source second lives in one of the cuts — nothing plays it.
+	return null;
+}
+
+/** Retime cue-style items (media ms) onto the clip export timeline, dropping
+ *  the ones that were cut out. */
+export function retimeCuesToClips<T extends { atMs: number }>(
+	items: T[],
+	clips: VideoClip[],
+	speedWindows: SpeedWindow[] = [],
+	playbackRate = 1
+): T[] {
+	const out: T[] = [];
+	for (const item of items) {
+		const at = clipExportSec(clips, speedWindows, playbackRate, Math.max(0, item.atMs) / 1000);
+		if (at === null) continue;
+		out.push({ ...item, atMs: Math.round(at * 1000) });
+	}
+	return out;
+}
+
+/**
+ * Map a media-time window onto the sequence ruler (for timeline bars). Frames
+ * the item's first played second and its last played second as one span — a
+ * window that straddles a cut is drawn across it, since the ruler shows one
+ * bar per item. `null` when every second of the window was cut away.
+ */
+export function projectMediaWindowThroughClips<T extends { startMs?: number; endMs?: number }>(
+	item: T,
+	clips: VideoClip[],
+	sourceDurationMs = 0
+): T | null {
+	const fallbackEndSec =
+		sourceDurationMs > 0 ? sourceDurationMs / 1000 : (clips[clips.length - 1]?.endSec ?? 0);
+	const startSec = Math.max(0, (item.startMs ?? 0) / 1000);
+	const endSec = Math.max(startSec + 0.001, (item.endMs ?? fallbackEndSec * 1000) / 1000);
+	let offset = 0;
+	let firstExport: number | null = null;
+	let lastExport: number | null = null;
+	for (const clip of clips) {
+		const from = Math.max(clip.startSec, startSec);
+		const to = Math.min(clip.endSec, endSec);
+		if (to > from) {
+			if (firstExport === null) firstExport = offset + (from - clip.startSec);
+			lastExport = offset + (to - clip.startSec);
+		}
+		offset += clip.endSec - clip.startSec;
+	}
+	if (firstExport === null || lastExport === null) return null;
+	return { ...item, startMs: Math.round(firstExport * 1000), endMs: Math.round(lastExport * 1000) };
 }

@@ -39,3 +39,22 @@ export function normalizeRect(rect: StageRect): NormalizedRect {
 export function pointInRect(x: number, y: number, rect: NormalizedRect): boolean {
 	return x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY;
 }
+
+/** A box in the same normalized stage space (drawing ink, for example). */
+export interface StageBox {
+	minX: number;
+	minY: number;
+	maxX: number;
+	maxY: number;
+}
+
+/**
+ * Drawings are large background art with no single center, so they are picked
+ * only when the marquee fully encloses their ink — a caption-sized marquee
+ * that merely crosses a scribble leaves the scribble alone.
+ */
+export function rectContainsBox(rect: NormalizedRect, box: StageBox): boolean {
+	return (
+		box.minX >= rect.minX && box.maxX <= rect.maxX && box.minY >= rect.minY && box.maxY <= rect.maxY
+	);
+}

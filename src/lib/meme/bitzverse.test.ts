@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BUDDY_FIGURES, isBuddySrc } from './bitz-buddy';
+import { BUDDY_FIGURES } from './bitz-buddy';
 import { BITZVERSE_PROPS, bitzverseProp, isBitzverseSrc } from './bitzverse';
 import { LAYER_MOTION_IDS, layerMotionOf } from './layer-motion';
 import { layerSrcOk, normalizeImageOverlay } from './image-overlay';

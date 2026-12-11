@@ -9,7 +9,8 @@ vi.stubGlobal('localStorage', {
 	removeItem: (key: string) => void memory.delete(key)
 });
 
-const { powPrefs, POW_PREFS_KEY } = await import('./pow-prefs.svelte');
+const { powPrefs, POW_PREFS_KEY, powEstimateLabel, powEstimateMs, powTierFor } =
+	await import('./pow-prefs.svelte');
 
 describe('powPrefs hashrate calibration', () => {
 	beforeEach(() => {
@@ -59,5 +60,26 @@ describe('powPrefs hashrate calibration', () => {
 		expect(powPrefs.state.showPanelByDefault).toBe(false);
 		expect(powPrefs.state.lastDifficulty).toBe(20);
 		expect(powPrefs.state.lastHashrate).toBe(123);
+	});
+});
+
+describe('pow estimate + tier helpers', () => {
+	it('treats difficulty 0 as instant', () => {
+		expect(powEstimateMs(0)).toBe(0);
+		expect(powEstimateLabel(0)).toBe('instant');
+	});
+
+	it('scales with an explicit hashrate', () => {
+		// 2^20 hashes at 1 MH/s = 1.048576 s
+		expect(powEstimateMs(20, 1_000_000)).toBeCloseTo(1048.576, 3);
+		expect(powEstimateLabel(20, 1_000_000)).toBe('≈ 1 s');
+	});
+
+	it('formats minute-scale estimates and names tier bands', () => {
+		expect(powEstimateLabel(28, 500_000)).toBe('≈ 9 min');
+		expect(powTierFor(0)).toBeNull();
+		expect(powTierFor(20)?.label).toBe('Shielded');
+		expect(powTierFor(24)?.label).toBe('Forged');
+		expect(powTierFor(30)?.label).toBe('Max');
 	});
 });

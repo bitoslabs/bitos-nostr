@@ -3,6 +3,7 @@
 	import Avatar from '$lib/components/ui/Avatar.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import HashViz from '$lib/components/ui/HashViz.svelte';
+	import PowSlider from '$lib/components/ui/PowSlider.svelte';
 	import { feed } from '$lib/nostr/feed.svelte';
 	import { identity } from '$lib/nostr/identity.svelte';
 	import { profiles } from '$lib/nostr/profiles.svelte';
@@ -81,9 +82,7 @@
 			// Yield once so the mining state is visible before the worker starts.
 			if (mining) await new Promise((resolve) => setTimeout(resolve, 50));
 			const endsAt =
-				duration.hours > 0
-					? Math.floor(Date.now() / 1000) + duration.hours * 3600
-				: undefined;
+				duration.hours > 0 ? Math.floor(Date.now() / 1000) + duration.hours * 3600 : undefined;
 			await feed.postPoll(question, cleanOptions, { pow: showPow ? pow : 0, endsAt });
 			toasts.success('Poll posted to Nostr');
 			onposted();
@@ -209,7 +208,8 @@
 						type="button"
 						onclick={() => (duration = choice)}
 						aria-pressed={duration.label === choice.label}
-						class="rounded-lg px-3 py-1.5 text-[12px] font-bold transition {duration.label === choice.label
+						class="rounded-lg px-3 py-1.5 text-[12px] font-bold transition {duration.label ===
+						choice.label
 							? 'bg-primary-500 text-white shadow-[var(--glow-primary)]'
 							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]'}"
 					>
@@ -219,9 +219,10 @@
 			</div>
 			{#if duration.hours > 0}
 				<p class="text-[11px] text-[var(--ui-text-dimmed)]">
-					Closes {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-						new Date(Date.now() + duration.hours * 3_600_000)
-					)}
+					Closes {new Intl.DateTimeFormat(undefined, {
+						dateStyle: 'medium',
+						timeStyle: 'short'
+					}).format(new Date(Date.now() + duration.hours * 3_600_000))}
 				</p>
 			{/if}
 		</div>
@@ -251,15 +252,14 @@
 				</button>
 			</div>
 			{#if showPow}
-				<input
-					type="range"
-					min="0"
-					max="30"
-					bind:value={pow}
-					class="pow-slider mt-2.5 w-full"
-					aria-label="Proof of Work difficulty"
+				<PowSlider
+					bind:bits={pow}
+					max={30}
+					disabled={mining}
+					label="Proof of Work difficulty"
+					class="mt-2"
 				/>
-				<HashViz bits={pow} class="mt-2.5" />
+				<HashViz bits={pow} class="mt-2" />
 			{/if}
 		</div>
 	</div>

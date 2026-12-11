@@ -3,6 +3,7 @@
 	import RichText from '$lib/components/feed/RichText.svelte';
 	import type { TrackedMention } from '$lib/utils/mentions';
 	import PowCard from '$lib/components/ui/PowCard.svelte';
+	import { powEstimateLabel } from '$lib/stores/pow-prefs.svelte';
 	import MemePostCaption from './MemePostCaption.svelte';
 	import type { PowProgress } from '$lib/nostr/feed.svelte';
 	import { SPLIT_ROLES, TOTAL_BASIS_POINTS, validateSplits, type SplitRow } from '$lib/meme/splits';
@@ -93,6 +94,12 @@
 			(candidate) =>
 				!(candidate.role === row.role && (candidate.beneficiary ?? '') === (row.beneficiary ?? ''))
 		);
+	}
+	/** Enabling PoW with no remembered effort would look on but mine nothing. */
+	function togglePow() {
+		if (busy) return;
+		showPow = !showPow;
+		if (showPow && pow === 0) pow = 20;
 	}
 </script>
 
@@ -188,7 +195,11 @@
 							{/if}
 							<span
 								class="absolute right-2 bottom-2 rounded-full bg-black/70 px-2 py-1 text-[10px] font-bold text-white backdrop-blur"
-								>{mediaKind === 'video' ? (posterUrl ? 'Selected cover' : 'Video cover') : 'Image preview'}</span
+								>{mediaKind === 'video'
+									? posterUrl
+										? 'Selected cover'
+										: 'Video cover'
+									: 'Image preview'}</span
 							>
 						</div>
 					{/if}
@@ -291,16 +302,25 @@
 					>
 				</section>
 				<section class="rounded-xl border border-[var(--ui-border-muted)] p-3">
-					<div class="flex flex-wrap gap-2">
+					<h3 class="text-[12px] font-bold">Publishing options</h3>
+					<p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">
+						Optional extras — none of these are required to publish.
+					</p>
+					<div class="mt-2 flex flex-wrap gap-2">
 						<button
 							type="button"
-							onclick={() => (showPow = !showPow)}
+							onclick={togglePow}
 							disabled={busy}
 							aria-pressed={showPow}
+							title={showPow && pow > 0
+								? `PoW on · ${pow} bits · mines ${powEstimateLabel(pow)} at publish`
+								: 'Mine anti-spam proof of work before publishing'}
 							class="rounded-full px-3 py-1.5 text-[11px] font-bold {showPow
 								? 'bg-primary-500/10 text-primary-600'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
-							><Icon name="i-lucide-gem" class="mr-1 inline size-3.5" />Rare meme / PoW</button
+							><Icon name="i-lucide-gem" class="mr-1 inline size-3.5" />Rare meme / PoW{#if showPow && pow > 0}<span
+									class="ml-1 font-mono">· {pow} bits</span
+								>{/if}</button
 						><button
 							type="button"
 							onclick={() => (aiAssisted = !aiAssisted)}
@@ -374,8 +394,8 @@
 				<section aria-label="Public media delivery">
 					<h3 class="text-[12px] font-bold">Public media delivery</h3>
 					<p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">
-						BitOS is the primary upload. Files under 20 MiB also receive a verified Blossom
-						fallback URL; larger files publish from BitOS alone.
+						BitOS is the primary upload. Files under 20 MiB also receive a verified Blossom fallback
+						URL; larger files publish from BitOS alone.
 					</p>
 				</section>
 			</div>
@@ -402,10 +422,20 @@
 							onPublish();
 						}}
 						disabled={busy || !splitCheck.ok}
+						title={showPow && pow > 0
+							? `Mines ${pow} bits (${powEstimateLabel(pow)}) before publishing`
+							: undefined}
 						class="rounded-full bg-warm-500 px-4 py-2 text-[12px] font-bold text-white disabled:opacity-40"
-						><Icon name="i-lucide-send" class="mr-1 inline size-3.5" />{noteOnly
-							? 'Post note'
-							: 'Publish publicly'}</button
+						><Icon
+							name={phase === 'mining' ? 'i-lucide-pickaxe' : 'i-lucide-send'}
+							class="mr-1 inline size-3.5"
+						/>{#if phase === 'mining'}
+							Mining {pow} bits…
+						{:else if showPow && pow > 0}
+							Mine {pow} bits &amp; publish
+						{:else}
+							{noteOnly ? 'Post note' : 'Publish publicly'}
+						{/if}</button
 					>
 				</div>
 			</footer>

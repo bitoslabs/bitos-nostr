@@ -131,7 +131,7 @@
 			triggerActiveClass="bg-warm-500/20"
 		>
 			{#snippet trigger()}
-				<Icon name="i-lucide-film" class="size-3.5" />
+				<Icon name="iconoven:gif" class="size-3.5" />
 				GIF library
 				{#if staging}
 					<Icon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />

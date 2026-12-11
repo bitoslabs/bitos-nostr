@@ -207,7 +207,104 @@ export function normalizeDrawingGroups(raw: unknown): DrawingGroup[] {
 	});
 }
 
-function groupVisible(group: DrawingGroup, atMs: number | undefined): boolean {
+/** Normalized bounding box of a drawing's ink (stroke widths included). */
+export interface DrawingBounds {
+	minX: number;
+	minY: number;
+	maxX: number;
+	maxY: number;
+}
+
+/**
+ * Bounding box of every point in the group, padded by half the stroke width
+ * (a thin line still needs to be hittable). Null for an empty drawing.
+ */
+export function drawingBounds(group: DrawingGroup): DrawingBounds | null {
+	let minX = 1;
+	let minY = 1;
+	let maxX = 0;
+	let maxY = 0;
+	let found = false;
+	for (const stroke of group.strokes) {
+		const pad = stroke.width / 2;
+		for (const point of stroke.points) {
+			found = true;
+			minX = Math.min(minX, point.x - pad);
+			minY = Math.min(minY, point.y - pad);
+			maxX = Math.max(maxX, point.x + pad);
+			maxY = Math.max(maxY, point.y + pad);
+		}
+	}
+	if (!found) return null;
+	return {
+		minX: Math.max(0, minX),
+		minY: Math.max(0, minY),
+		maxX: Math.min(1, maxX),
+		maxY: Math.min(1, maxY)
+	};
+}
+
+/** Union of several drawings' boxes — the shared clamp for a group drag. */
+export function drawingsBounds(groups: DrawingGroup[]): DrawingBounds | null {
+	let union: DrawingBounds | null = null;
+	for (const group of groups) {
+		const box = drawingBounds(group);
+		if (!box) continue;
+		union = union
+			? {
+					minX: Math.min(union.minX, box.minX),
+					minY: Math.min(union.minY, box.minY),
+					maxX: Math.max(union.maxX, box.maxX),
+					maxY: Math.max(union.maxY, box.maxY)
+				}
+			: { ...box };
+	}
+	return union;
+}
+
+/** Limit a nudge to the stage so the whole drawing stays inside the frame. */
+export function clampDrawingDelta(
+	bounds: DrawingBounds,
+	dx: number,
+	dy: number
+): { dx: number; dy: number } {
+	const limitX = dx >= 0 ? Math.max(0, 1 - bounds.maxX) : Math.max(0, bounds.minX);
+	const limitY = dy >= 0 ? Math.max(0, 1 - bounds.maxY) : Math.max(0, bounds.minY);
+	return {
+		dx: Math.sign(dx) * Math.min(Math.abs(dx), limitX),
+		dy: Math.sign(dy) * Math.min(Math.abs(dy), limitY)
+	};
+}
+
+/** Move every recorded point by the same delta (already-clamped callers). */
+export function shiftDrawing(group: DrawingGroup, dx: number, dy: number): DrawingGroup {
+	if (!dx && !dy) return group;
+	return {
+		...group,
+		strokes: group.strokes.map((stroke) => ({
+			...stroke,
+			points: stroke.points.map((point) => ({
+				...point,
+				x: clamp(point.x + dx, 0, 1),
+				y: clamp(point.y + dy, 0, 1)
+			}))
+		}))
+	};
+}
+
+/** Translate one drawing, clamping the delta so no point leaves the stage. */
+export function translateDrawingGroup(group: DrawingGroup, dx: number, dy: number): DrawingGroup {
+	const bounds = drawingBounds(group);
+	if (!bounds) return group;
+	const step = clampDrawingDelta(bounds, dx, dy);
+	return shiftDrawing(group, step.dx, step.dy);
+}
+
+/**
+ * True when the group paints at `atMs` — undefined means a still canvas (no
+ * timeline), where every visible drawing shows. Hidden groups never show.
+ */
+export function drawingVisibleAt(group: DrawingGroup, atMs: number | undefined): boolean {
 	if (group.hidden) return false;
 	if (atMs === undefined) return true;
 	if (atMs < group.visibleFromMs) return false;
@@ -222,7 +319,7 @@ export function paintDrawingGroups(
 	atMs?: number
 ): void {
 	for (const group of groups) {
-		if (!groupVisible(group, atMs)) continue;
+		if (!drawingVisibleAt(group, atMs)) continue;
 		if (
 			atMs !== undefined &&
 			(group.playback === 'replay' || group.playback === 'hold') &&

@@ -22,7 +22,7 @@ describe('normalizeZoomWindow', () => {
 		expect(normalizeZoomWindow({ startMs: NaN, endMs: 500, factor: 2 })).toBeNull();
 	});
 
-	it('clamps pan anchors and caps the window length', () => {
+	it('caps the window length, not its absolute end', () => {
 		const win = normalizeZoomWindow({
 			startMs: 0,
 			endMs: 99999,
@@ -33,7 +33,15 @@ describe('normalizeZoomWindow', () => {
 		expect(win?.factor).toBe(4);
 		expect(win?.cx).toBe(1);
 		expect(win?.cy).toBe(0);
-		expect(win?.endMs).toBeLessThanOrEqual(4000);
+		expect(win?.endMs).toBe(4000);
+		// A punch that starts late keeps its length: the old cap clamped the END
+		// to 4s, so anything past 2.5s got truncated (and past 4s collapsed to
+		// a zero-length window).
+		const late = normalizeZoomWindow({ startMs: 5500, endMs: 7000, factor: 2 });
+		expect(late?.startMs).toBe(5500);
+		expect(late?.endMs).toBe(7000);
+		const short = normalizeZoomWindow({ startMs: 5000, endMs: 99999, factor: 2 });
+		expect(short?.endMs).toBe(5000 + 4000);
 	});
 });
 

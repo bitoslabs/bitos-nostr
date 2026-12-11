@@ -18,7 +18,7 @@
 	import MenuDivider from '$lib/components/ui/MenuDivider.svelte';
 	import PowCard from '$lib/components/ui/PowCard.svelte';
 	import RecentHashtagChips from '$lib/components/ui/RecentHashtagChips.svelte';
-	import { powPrefs } from '$lib/stores/pow-prefs.svelte';
+	import { powEstimateLabel, powPrefs, powTierFor } from '$lib/stores/pow-prefs.svelte';
 	import { recentHashtags } from '$lib/stores/recent-hashtags.svelte';
 	import { readDraft, createDraftWriter } from '$lib/stores/drafts';
 	import { onMount, untrack } from 'svelte';
@@ -78,6 +78,21 @@
 	// Start from the last difficulty the user actually published with.
 	let showPow = $state(untrack(() => powPrefs.state.showPanelByDefault));
 	let pow = $state(untrack(() => powPrefs.state.lastDifficulty));
+	/** Toolbar badge/tooltip: PoW state must be legible while the panel is closed. */
+	const powTitle = $derived(
+		!showPow
+			? 'Proof of Work — add anti-spam mining'
+			: pow > 0
+				? `Proof of Work · ${powTierFor(pow)?.label ?? 'Custom'} · ${pow} bits (${powEstimateLabel(pow)})`
+				: 'Proof of Work · off'
+	);
+	function togglePow() {
+		if (mining) return;
+		showPow = !showPow;
+		// "On" with no remembered effort would publish instantly and look broken;
+		// arm the usual anti-spam level instead (powPrefs remembers it afterwards).
+		if (showPow && pow === 0) pow = 20;
+	}
 	let providerInitialized = $state(false);
 	let mention = $state<{ start: number; query: string } | null>(null);
 	let mentionIndex = $state(0);
@@ -840,7 +855,7 @@
 					triggerActiveClass="bg-primary-500/10 text-primary-600"
 				>
 					{#snippet trigger()}
-						<Icon name="i-lucide-film" class="size-[18px]" />
+						<Icon name="iconoven:gif" class="size-[18px]" />
 						<span class="sr-only">GIF</span>
 					{/snippet}
 					<GifPicker onpick={pickGif} />
@@ -891,12 +906,12 @@
 				</Popover>
 				<button
 					type="button"
-					onclick={() => (showPow = !showPow)}
+					onclick={togglePow}
 					disabled={mining}
-					aria-label="Proof of Work"
+					aria-label={powTitle}
 					aria-pressed={showPow}
-					title="Proof of Work"
-					class="grid size-9 place-items-center rounded-full transition disabled:pointer-events-none disabled:opacity-40 {showPow
+					title={powTitle}
+					class="relative grid size-9 place-items-center rounded-full transition disabled:pointer-events-none disabled:opacity-40 {showPow
 						? 'bg-primary-500/10 text-primary-600'
 						: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 				>
@@ -904,6 +919,12 @@
 						name={mining ? 'i-lucide-pickaxe' : 'i-lucide-shield-check'}
 						class="size-[18px] {mining ? 'animate-pulse' : ''}"
 					/>
+					{#if showPow && pow > 0}
+						<span
+							class="absolute -top-0.5 -right-1 rounded-full bg-primary-500 px-1 py-px font-mono text-[8.5px] leading-none font-bold text-white"
+							aria-hidden="true">{pow}</span
+						>
+					{/if}
 				</button>
 				<button
 					type="button"
@@ -999,19 +1020,27 @@
 					type="button"
 					onclick={submit}
 					disabled={!canPost}
-					title="Post (Ctrl+Enter)"
+					title={showPow && pow > 0
+						? `Mine ${pow} bits (${powEstimateLabel(pow)}), then post — Ctrl+Enter`
+						: 'Post (Ctrl+Enter)'}
 					class="flex items-center gap-1.5 rounded-full bg-primary-500 px-5 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:bg-primary-600 hover:shadow-[0_4px_18px_rgba(47,149,246,0.35)] active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 				>
 					<Icon
-						name={posting ? 'i-lucide-loader-circle' : 'i-lucide-send-horizontal'}
+						name={posting
+							? 'i-lucide-loader-circle'
+							: showPow && pow > 0
+								? 'i-lucide-pickaxe'
+								: 'i-lucide-send-horizontal'}
 						class="size-4 {posting ? 'animate-spin' : ''}"
 					/>
 					{#if posting}
 						{postPhase === 'mining'
-							? 'Mining…'
+							? `Mining ${pow} bits…`
 							: postPhase === 'publishing'
 								? 'Publishing…'
 								: 'Posting…'}
+					{:else if showPow && pow > 0}
+						Mine {pow} bits
 					{:else}
 						Post
 					{/if}

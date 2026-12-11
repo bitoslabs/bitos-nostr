@@ -43,7 +43,7 @@
 	} from '$lib/stores/bitz-drafts';
 	import type { UploadedMedia, UploadProgress } from '$lib/media/uploaders';
 	import { BLOSSOM_MIRROR_SERVERS, humanBytes, wantsMirrorReplica } from '$lib/media/uploaders';
-	import { powPrefs } from '$lib/stores/pow-prefs.svelte';
+	import { powEstimateLabel, powPrefs } from '$lib/stores/pow-prefs.svelte';
 	import { toasts } from '$lib/stores/toasts.svelte';
 	import { formatDuration } from '$lib/utils/format';
 	import { bitzHashLink } from '$lib/utils/bitz-links';
@@ -180,6 +180,12 @@
 	// the last difficulty the user actually published with.
 	let showPow = $state(false);
 	let pow = $state(untrack(() => powPrefs.state.lastDifficulty));
+	/** Enabling PoW with no remembered effort would look on but mine nothing. */
+	function togglePow() {
+		if (mining) return;
+		showPow = !showPow;
+		if (showPow && pow === 0) pow = 20;
+	}
 
 	// Hard cap chosen with Blossom/CDN limits in mind; anything bigger is
 	// rejected outright instead of dying mid-upload on the provider.
@@ -1425,10 +1431,12 @@
 								</button>
 								<button
 									type="button"
-									onclick={() => (showPow = !showPow)}
+									onclick={togglePow}
 									disabled={mining}
 									aria-pressed={showPow}
-									title="Mine a rare bitz — NIP-13 proof of work"
+									title={showPow && pow > 0
+										? `Rare bitz on · ${pow} bits · mines ${powEstimateLabel(pow)} at post`
+										: 'Mine a rare bitz — NIP-13 proof of work'}
 									class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold transition disabled:pointer-events-none disabled:opacity-40 {showPow
 										? 'bg-primary-500/10 text-primary-600'
 										: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
@@ -1437,7 +1445,7 @@
 										name={mining ? 'i-lucide-pickaxe' : 'i-lucide-gem'}
 										class="size-4 {mining ? 'animate-pulse' : ''}"
 									/>
-									Rare bitz
+									Rare bitz{#if showPow && pow > 0}<span class="font-mono">· {pow}</span>{/if}
 								</button>
 								<button
 									type="button"
@@ -1529,11 +1537,17 @@
 						type="button"
 						onclick={submit}
 						disabled={!canPost}
-						title="Post bitz (Ctrl+Enter)"
+						title={showPow && pow > 0
+							? `Mine ${pow} bits (${powEstimateLabel(pow)}), then post — Ctrl+Enter`
+							: 'Post bitz (Ctrl+Enter)'}
 						class="flex shrink-0 items-center gap-1.5 rounded-full bg-warm-500 px-5 py-2 text-[13px] font-bold text-white shadow-[0_2px_12px_rgba(255,117,95,0.35)] transition-all hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 					>
 						<Icon
-							name={posting || uploading ? 'i-lucide-loader-circle' : 'i-lucide-circle-play'}
+							name={posting || uploading
+								? 'i-lucide-loader-circle'
+								: showPow && pow > 0
+									? 'i-lucide-pickaxe'
+									: 'i-lucide-circle-play'}
 							class="size-4 {posting || uploading ? 'animate-spin' : ''}"
 						/>
 						{#if posting}
@@ -1542,7 +1556,7 @@
 							{:else if uploading}
 								Uploading {uploadPercent}%
 							{:else if postPhase === 'mining'}
-								Mining…
+								Mining {pow} bits…
 							{:else if postPhase === 'publishing' || machine.stage === 'publishing'}
 								Publishing to relays…
 							{:else if machine.stage === 'signing'}
@@ -1552,6 +1566,8 @@
 							{/if}
 						{:else if uploading}
 							Uploading {uploadPercent}%
+						{:else if showPow && pow > 0}
+							Mine {pow} bits
 						{:else}
 							Post bitz
 						{/if}

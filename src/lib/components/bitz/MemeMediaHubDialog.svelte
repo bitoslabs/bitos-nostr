@@ -338,7 +338,7 @@
 	const TABS: { key: HubTab; label: string; icon: string }[] = [
 		{ key: 'emoji', label: 'Emoji', icon: 'i-lucide-smile' },
 		{ key: 'packs', label: 'Packs', icon: 'i-lucide-package-open' },
-		{ key: 'gifs', label: 'GIFs', icon: 'i-lucide-image-play' },
+		{ key: 'gifs', label: 'GIFs', icon: 'iconoven:gif' },
 		{ key: 'icons', label: 'Icons', icon: 'i-lucide-shapes' },
 		{ key: 'build', label: 'My pack', icon: 'i-lucide-package-plus' }
 	];
@@ -358,7 +358,7 @@
 						aria-pressed={tab === t.key}
 						class="relative flex h-10 flex-col items-center justify-center gap-0.5 rounded-lg border text-[10.5px] font-bold transition {tab ===
 						t.key
-							? 'border-warm-500/50 bg-warm-500/12 text-warm-600'
+							? 'border-warm-500/50 bg-warm-500/12 text-[var(--ui-text)]'
 							: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:border-[var(--ui-border-accented)] hover:text-[var(--ui-text)]'}"
 					>
 						<Icon name={t.icon} class="size-4" />
@@ -372,7 +372,7 @@
 						{/if}
 						{#if t.key === 'build' && basket.length}
 							<span
-								class="absolute top-1 right-1 rounded-full bg-warm-500/20 px-1 font-mono text-[9px] font-bold text-warm-600"
+								class="absolute top-1 right-1 rounded-full bg-warm-500/20 px-1 font-mono text-[9px] font-bold text-[var(--ui-text)]"
 							>
 								{basket.length}
 							</span>
@@ -404,7 +404,9 @@
 							</span>
 						{/if}
 						{#if t.key === 'build' && basket.length}
-							<span class="rounded-full bg-warm-500/20 px-1 font-mono text-[10px] text-warm-600">
+							<span
+								class="rounded-full bg-warm-500/20 px-1 font-mono text-[10px] text-[var(--ui-text)]"
+							>
 								{basket.length}
 							</span>
 						{/if}
@@ -461,7 +463,7 @@
 				aria-pressed={collectMode}
 				title="Tap stickers to collect them into your own exportable pack"
 				class="flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold transition {collectMode
-					? 'bg-warm-500/15 text-warm-600 ring-1 ring-warm-500/40'
+					? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/40'
 					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 			>
 				<Icon
@@ -988,7 +990,7 @@
 									collectMode = true;
 									tab = 'packs';
 								}}
-								class="mt-1 flex items-center gap-1 rounded-full bg-warm-500/12 px-3.5 py-1.5 text-[11.5px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+								class="mt-1 flex items-center gap-1 rounded-full bg-warm-500/12 px-3.5 py-1.5 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/20"
 							>
 								<Icon name="i-lucide-plus" class="size-3.5" />
 								Start collecting
@@ -1016,7 +1018,7 @@
 							onclick={downloadPack}
 							disabled={!canExport}
 							title="Download the pack as portable JSON"
-							class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-warm-500/12 text-[12.5px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+							class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-warm-500/12 text-[12.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/20 disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							<Icon name="i-lucide-file-down" class="size-4" />
 							Export JSON
@@ -1039,7 +1041,7 @@
 			<button
 				type="button"
 				onclick={() => (tab = 'build')}
-				class="flex shrink-0 items-center justify-center gap-2 rounded-full bg-warm-500/12 px-4 py-2 text-[12px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+				class="flex shrink-0 items-center justify-center gap-2 rounded-full bg-warm-500/12 px-4 py-2 text-[12px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/20"
 			>
 				<Icon name="i-lucide-package-open" class="size-4" />
 				{basket.length} collected — build my pack

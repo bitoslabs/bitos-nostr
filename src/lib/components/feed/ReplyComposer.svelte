@@ -615,7 +615,7 @@
 					triggerActiveClass="bg-primary-500/10 text-primary-600"
 				>
 					{#snippet trigger()}
-						<Icon name="i-lucide-film" class="size-[17px]" />
+						<Icon name="iconoven:gif" class="size-[17px]" />
 						<span class="sr-only">GIF</span>
 					{/snippet}
 					<GifPicker

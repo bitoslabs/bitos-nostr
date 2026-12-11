@@ -93,7 +93,7 @@
 			</div>
 		{/if}
 		<p class="mt-1.5 flex items-center gap-1 px-1 text-[10.5px] text-[var(--ui-text-dimmed)]">
-			<Icon name="i-lucide-film" class="size-3" /> or pick a GIF sticker
+			<Icon name="iconoven:gif" class="size-3" /> or pick a GIF sticker
 		</p>
 		<GifPicker onpick={onPickGif} onbrowse={onBrowse} />
 	</div>

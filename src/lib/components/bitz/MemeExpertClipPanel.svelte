@@ -20,7 +20,7 @@
 	<div class="mb-1 flex items-center justify-between gap-2">
 		<p class="text-[10px] font-bold tracking-wider text-violet-700 uppercase">Expert clips</p>
 		<span class="text-[10px] text-[var(--ui-text-dimmed)]">
-			{clips.length} clips · {formatDuration(clipsDuration(clips))}
+			{clips.length} clips · {formatDuration(clipsDuration(clips))} · exports in this order
 		</span>
 	</div>
 	<div class="flex flex-wrap gap-1">

@@ -2,6 +2,7 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import HexAvatar from '$lib/components/ui/HexAvatar.svelte';
 	import HashViz from '$lib/components/ui/HashViz.svelte';
+	import PowSlider from '$lib/components/ui/PowSlider.svelte';
 	import RelayDot from '$lib/components/ui/RelayDot.svelte';
 	import { cn } from '$lib/utils/cn';
 	import { untrack } from 'svelte';
@@ -70,7 +71,9 @@
 				class="min-h-[48px] w-full resize-none border-none bg-transparent text-lg text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-dimmed)]"
 			></textarea>
 			{#if showTools}
-				<div class="mt-2.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] p-3">
+				<div
+					class="mt-2.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] p-3"
+				>
 					<div class="mb-2.5 flex items-center justify-between">
 						<span class="text-xs tracking-wider text-[var(--ui-text-muted)] uppercase">
 							Proof of Work
@@ -79,15 +82,8 @@
 							{pow} bits
 						</span>
 					</div>
-					<input
-						type="range"
-						min="0"
-						max="32"
-						bind:value={pow}
-						class="pow-slider w-full"
-						aria-label="Proof of Work difficulty"
-					/>
-					<HashViz bits={pow} class="mt-2.5" />
+					<PowSlider bind:bits={pow} max={32} label="Proof of Work difficulty" class="mt-1" />
+					<HashViz bits={pow} class="mt-2" />
 					{#if relays.length}
 						<div class="mt-3 border-t border-[var(--ui-border-muted)] pt-3">
 							<div class="mb-2 text-xs tracking-wider text-[var(--ui-text-muted)] uppercase">

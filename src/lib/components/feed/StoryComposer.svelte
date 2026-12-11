@@ -433,7 +433,7 @@
 								? 'bg-primary-500/10 text-primary-600'
 								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]'}"
 						>
-							<Icon name="i-lucide-film" class="size-[17px]" />
+							<Icon name="iconoven:gif" class="size-[17px]" />
 						</button>
 						{#if images.length}
 							<Button
@@ -611,7 +611,7 @@
 					class="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--ui-border)] px-4"
 				>
 					<h2 class="flex min-w-0 items-center gap-2 text-[15px] font-bold tracking-tight">
-						<Icon name="i-lucide-film" class="size-4 shrink-0 text-primary-500" />
+						<Icon name="iconoven:gif" class="size-4 shrink-0 text-primary-500" />
 						Choose GIFs
 						<span
 							class="shrink-0 rounded-full bg-[var(--ui-bg-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ui-text-muted)]"

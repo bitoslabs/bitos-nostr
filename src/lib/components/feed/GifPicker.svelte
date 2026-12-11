@@ -419,7 +419,7 @@
 					? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
 					: 'text-[var(--ui-text-dimmed)]'}"
 			>
-				<Icon name="i-lucide-film" class="size-3" />
+				<Icon name="iconoven:gif" class="size-3" />
 				GIFs
 			</button>
 			<button

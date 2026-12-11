@@ -41,7 +41,13 @@
 	import { toasts } from '$lib/stores/toasts.svelte';
 	import { soundIO } from '$lib/stores/meme-sound-io.svelte';
 	import { bitzSession, type ReelNote } from '$lib/stores/bitz-session.svelte';
-	import { extractVideoAudio } from '$lib/meme/sound-from-video';
+	import {
+		encodeWav,
+		extractVideoAudio,
+		MAX_VIDEO_SOUND_SECONDS,
+		monoMix,
+		trimTo
+	} from '$lib/meme/sound-from-video';
 	import { sharedSoundsStore } from '$lib/stores/meme-shared-sounds.svelte';
 	import { fetchSourceFile, MAX_SOURCE_BYTES } from '$lib/meme/source-fetch';
 	import { memeTemplates } from '$lib/stores/meme-templates.svelte';
@@ -56,6 +62,8 @@
 	} from '$lib/meme/suggestion-audio';
 	import type { MemeSuggestion, ZoomWindow } from '$lib/ai/suggest';
 	import type { SmartResolution } from '$lib/ai/smart-templates';
+	import { AI_ENABLED } from '$lib/ai/config';
+	import StudioAiPanel from '$lib/components/studio/ai/StudioAiPanel.svelte';
 	import {
 		createMemeDraftWriter,
 		draftDrawingGroups,
@@ -69,11 +77,18 @@
 	import { formatDuration } from '$lib/utils/format';
 	import {
 		MAX_OVERLAYS,
+		normalizeOverlay,
 		overlayVisibleAt,
 		makeOverlay,
 		type MemeFont,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
+	import type {
+		MemeToolHost,
+		StudioAudioClip,
+		StudioProposalBatch,
+		StudioSnapshot
+	} from '$lib/ai/tools/host';
 	import {
 		canRenderVideoMeme,
 		grabVideoFrame,
@@ -95,6 +110,12 @@
 		layerRenderKey,
 		type MemeImageOverlay
 	} from '$lib/meme/image-overlay';
+	import {
+		addEraseStroke,
+		DEFAULT_ERASE_RADIUS,
+		MAX_ERASE_STROKES,
+		removeLastEraseStroke
+	} from '$lib/meme/layer-erase';
 	import { buddyFigure, isBuddySrc } from '$lib/meme/bitz-buddy';
 	import { layerMotionCss, layerMotionOf } from '$lib/meme/layer-motion';
 	import {
@@ -119,10 +140,16 @@
 	import { SFX_LABELS as sfxLabels, SFX_DURATIONS as sfxDurations } from '$lib/meme/sound-catalog';
 	import { cueTrackDurationSec } from '$lib/meme/cue-track';
 	import {
+		clipExportSec,
+		clipExportWindows,
+		clipIndexAtTimeline,
 		clipsDuration,
+		clipsExportDurationSec,
 		makeVideoClip,
 		moveClip,
+		projectMediaWindowThroughClips,
 		removeClip,
+		retimeCuesToClips,
 		sourceTimeAt,
 		splitClipAt,
 		timelineTimeAt,
@@ -138,7 +165,12 @@
 	import { mediaLibrary } from '$lib/stores/media-library.svelte';
 	import { encodeAnimatedGif, type GifEncodeFrame } from '$lib/meme/gif-encode';
 	import { snapToCenter } from '$lib/meme/stage-snap';
-	import { normalizeRect, pointInRect, type StageRect } from '$lib/meme/stage-marquee';
+	import {
+		normalizeRect,
+		pointInRect,
+		rectContainsBox,
+		type StageRect
+	} from '$lib/meme/stage-marquee';
 	import { exportSettings } from '$lib/stores/export-settings.svelte';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
 	import {
@@ -187,9 +219,15 @@
 	import { makeSticker } from '$lib/meme/stickers';
 	import { fxTransformAt } from '$lib/meme/fx';
 	import {
+		clampDrawingDelta,
+		drawingBounds,
+		drawingsBounds,
+		drawingVisibleAt,
 		MAX_DRAWING_GROUPS,
 		normalizeDrawingGroups,
 		paintDrawingGroups,
+		shiftDrawing,
+		translateDrawingGroup,
 		type DrawingGroup,
 		type DrawingSmoothing,
 		type DrawingStroke,
@@ -225,6 +263,7 @@
 	import MemeExpertClipPanel from '$lib/components/bitz/MemeExpertClipPanel.svelte';
 	import MemeStageMediaControls from '$lib/components/bitz/MemeStageMediaControls.svelte';
 	import MemeDrawingSurface from '$lib/components/bitz/MemeDrawingSurface.svelte';
+	import MemeEraseSurface from '$lib/components/bitz/MemeEraseSurface.svelte';
 	import MemeTimelineQuickActions from '$lib/components/bitz/MemeTimelineQuickActions.svelte';
 	import MemeTimelineImagePicker from '$lib/components/bitz/MemeTimelineImagePicker.svelte';
 	import MemeImageLayerTools from '$lib/components/bitz/MemeImageLayerTools.svelte';
@@ -336,10 +375,21 @@
 	const performanceReview = $derived(
 		performanceTakes.find((take) => take.id === performanceReviewId) ?? null
 	);
+	/** Item windows (captions, layers, drawings, cues, zoom, fx) are stored in
+	 *  SOURCE time. `stageSeconds` is the source clock in trim mode but the
+	 *  concatenated EXPORT clock in expert mode, so every window check and
+	 *  every stamp made at the playhead has to come through here — evaluating
+	 *  `stageSeconds` directly fired captions at the wrong moment once clips
+	 *  were cut or reordered. Pure (no element reads) so deriveds can use it. */
+	function stageMediaMs(): number {
+		if (mediaKind === 'video' && expertTimeline && videoClips.length) {
+			const mapped = sourceTimeAt(videoClips, stageSeconds);
+			return Math.max(0, Math.round((mapped?.sourceSec ?? 0) * 1000));
+		}
+		return Math.max(0, Math.round(stageSeconds * 1_000));
+	}
 	function performanceClockMs(): number {
-		return performanceRecording
-			? performanceElapsedMs
-			: Math.max(0, Math.round(stageSeconds * 1000));
+		return performanceRecording ? performanceElapsedMs : stageMediaMs();
 	}
 	function stopPerformanceRecording() {
 		if (performanceCountdownTimer !== undefined) {
@@ -901,7 +951,7 @@
 			toasts.error(`Zoom punches cap out at ${MAX_ZOOM_WINDOWS}`);
 			return;
 		}
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		const endMs = Math.min(
 			atMs + 1500,
 			Math.max(atMs + 200, Math.round(timelineDurationSec * 1000))
@@ -970,7 +1020,8 @@
 		| 'fx'
 		| 'zoom'
 		| 'speed'
-		| 'draw';
+		| 'draw'
+		| 'ai';
 	let activeTool = $state<ToolId | null>(null);
 	const toolTitle = $derived(
 		activeTool === 'templates'
@@ -993,12 +1044,277 @@
 											? 'Speed ramps'
 											: activeTool === 'draw'
 												? 'Draw'
-												: ''
+												: activeTool === 'ai'
+													? 'Studio AI'
+													: ''
 	);
 	function openTool(tool: ToolId) {
 		popovers.close();
 		activeTool = tool;
 	}
+
+	/** Compact project summary for the assistant (no media bytes, no keys). */
+	function aiContext(): string {
+		const lines = [
+			`media: ${mediaKind ?? 'none'}`,
+			`duration: ${timelineDurationSec.toFixed(1)}s`,
+			`artboard: ${artboardId}`,
+			`look: ${lookId}`,
+			`trim: ${trimStartSec.toFixed(1)}s-${(trimEndSec ?? timelineDurationSec).toFixed(1)}s`,
+			`playback: ${playbackRate}x`,
+			`captions: ${overlays.length}/${MAX_OVERLAYS}`
+		];
+		for (const overlay of overlays) {
+			const window =
+				overlay.startMs !== undefined
+					? ` @${(overlay.startMs / 1000).toFixed(1)}-${((overlay.endMs ?? overlay.startMs) / 1000).toFixed(1)}s`
+					: '';
+			lines.push(
+				`- "${overlay.text.slice(0, 80)}" pos(${overlay.x.toFixed(2)},${overlay.y.toFixed(2)}) size=${overlay.size.toFixed(2)} ${overlay.font}${overlay.caps ? ' caps' : ''}${window}`
+			);
+		}
+		lines.push(
+			`tracks: ${sfxCues.length} sfx, ${zoomWindows.length} zoom, ${fxWindows.length} fx, ${speedWindows.length} speed, ${imageLayers.length} image layers`
+		);
+		if (caption.trim()) lines.push(`post caption: "${caption.slice(0, 160)}"`);
+		return lines.join('\n');
+	}
+
+	// ---- Studio AI host (P2/P3) -------------------------------------------------
+	/** Captions from an unapplied proposal — ghost-rendered, never exported. */
+	let aiPreviewOverlays = $state<MemeTextOverlay[]>([]);
+
+	/** Stable-ish fingerprint so a proposal dies if the project moves. */
+	function aiHash(parts: unknown): string {
+		const text = JSON.stringify(parts);
+		let hash = 5381;
+		for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+		return (hash >>> 0).toString(36);
+	}
+
+	function aiSnapshot(): StudioSnapshot {
+		const captions = overlays.map((overlay) => ({
+			id: overlay.id,
+			text: overlay.text,
+			x: overlay.x,
+			y: overlay.y,
+			size: overlay.size,
+			color: overlay.color,
+			font: overlay.font,
+			caps: overlay.caps,
+			stroke: overlay.stroke,
+			bar: overlay.bar,
+			...(overlay.startMs !== undefined ? { startMs: overlay.startMs } : {}),
+			...(overlay.endMs !== undefined ? { endMs: overlay.endMs } : {})
+		}));
+		return {
+			mediaKind,
+			durationSec: timelineDurationSec,
+			artboard: artboardId,
+			look: lookId,
+			trim: { startSec: trimStartSec, endSec: trimEndSec ?? timelineDurationSec },
+			playbackRate,
+			captions,
+			counts: {
+				sfx: sfxCues.length,
+				zoom: zoomWindows.length,
+				fx: fxWindows.length,
+				speed: speedWindows.length,
+				layers: imageLayers.length,
+				drawings: drawingGroups.length
+			},
+			templates: TEMPLATES.map((template) => ({
+				id: template.id,
+				label: template.label,
+				slots: template.overlays().length
+			})),
+			captionLimit: MAX_OVERLAYS,
+			hash: aiHash([
+				mediaKind,
+				Math.round(timelineDurationSec * 10),
+				trimStartSec,
+				trimEndSec,
+				lookId,
+				playbackRate,
+				captions,
+				zoomWindows.length,
+				sfxCues.length,
+				// A clip edit changes what the export is — stale proposals must die.
+				expertTimeline ? videoClips.map((clip) => [clip.startSec, clip.endSec]) : null
+			])
+		};
+	}
+
+	/** Apply one approved batch as a single undoable history step. */
+	function applyAiBatch(batch: StudioProposalBatch): { ok: true } | { ok: false; reason: string } {
+		let changed = false;
+		let firstNewId: string | null = null;
+
+		for (const change of batch.changes) {
+			if (change.op === 'add-captions') {
+				const room = Math.max(0, MAX_OVERLAYS - overlays.length);
+				const take = change.captions.slice(0, room).map((overlay) => ({
+					...overlay,
+					id: crypto.randomUUID()
+				}));
+				if (!take.length) continue;
+				overlays = [...overlays, ...take];
+				firstNewId ??= take[0].id;
+				changed = true;
+			} else if (change.op === 'set-captions') {
+				const next = change.captions
+					.slice(0, MAX_OVERLAYS)
+					.map((overlay) => ({ ...overlay, id: crypto.randomUUID() }));
+				overlays = next;
+				firstNewId = next[0]?.id ?? null;
+				changed = true;
+			} else if (change.op === 'update-caption') {
+				let hit = false;
+				overlays = overlays.map((overlay) => {
+					if (overlay.id !== change.id) return overlay;
+					const normalized = normalizeOverlay({ ...overlay, ...change.patch });
+					if (!normalized) return overlay;
+					hit = true;
+					return normalized;
+				});
+				changed = changed || hit;
+			} else if (change.op === 'remove-captions') {
+				const ids = new Set(change.ids);
+				const next = overlays.filter((overlay) => !ids.has(overlay.id));
+				if (next.length !== overlays.length) {
+					overlays = next;
+					changed = true;
+				}
+			} else if (change.op === 'trim') {
+				const duration = timelineDurationSec;
+				const start = Math.max(0, Math.min(change.startSec, Math.max(0, duration - 0.5)));
+				const end = Math.max(start + 0.5, Math.min(change.endSec, duration));
+				trimStartSec = start;
+				trimEndSec = end;
+				// Expert mode exports the clip list, not the trim window — collapse it
+				// to the single approved window so the edit isn't silently ignored.
+				if (expertTimeline && videoClips.length > 0) {
+					const merged = makeVideoClip(start, end);
+					if (merged) {
+						videoClips = [merged];
+						selectedClipId = merged.id;
+					}
+				}
+				if (change.playbackRate) {
+					playbackRate = Math.min(3, Math.max(0.25, change.playbackRate));
+				}
+				clampPlayheadToTrimWindow();
+				changed = true;
+			} else if (change.op === 'look') {
+				lookId = change.lookId;
+				changed = true;
+			} else if (change.op === 'zoom') {
+				const next = normalizeZoomWindows([...zoomWindows, ...change.windows]);
+				if (next.length !== zoomWindows.length) {
+					zoomWindows = next;
+					changed = true;
+				}
+			}
+		}
+
+		aiPreviewOverlays = [];
+		if (!changed) return { ok: false, reason: 'There was nothing to change.' };
+
+		if (firstNewId) {
+			selectedId = firstNewId;
+			timingId = null;
+		}
+		// Provenance (AI-004): the creator accepted a machine-assisted edit.
+		aiAssisted = true;
+		toasts.success(`${batch.title} — undo with ⌘Z`, 3500);
+		return { ok: true };
+	}
+
+	function aiPreviewCaptions(batch: StudioProposalBatch): MemeTextOverlay[] {
+		const rows: MemeTextOverlay[] = [];
+		for (const change of batch.changes) {
+			if (change.op === 'add-captions' || change.op === 'set-captions') {
+				rows.push(...change.captions);
+			}
+		}
+		return rows.slice(0, MAX_OVERLAYS);
+	}
+
+	/** Base64 for transport (no data: prefix) — chunked to avoid arg limits. */
+	function aiBase64(bytes: Uint8Array): string {
+		let binary = '';
+		const chunk = 0x8000;
+		for (let i = 0; i < bytes.length; i += chunk) {
+			binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+		}
+		return btoa(binary);
+	}
+
+	/** Small JPEG of the current frame — only called with the media scope on. */
+	async function aiCaptureFrame(maxSide = 512): Promise<string | null> {
+		let bitmap: ImageBitmap | null = null;
+		try {
+			if (mediaKind === 'video' && stageVideo) {
+				const blob = await grabVideoFrame(stageVideo, currentSourceSec());
+				bitmap = await createImageBitmap(blob);
+			} else if (file) {
+				bitmap = await createImageBitmap(file);
+			}
+			if (!bitmap) return null;
+			const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+			canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+			const ctx = canvas.getContext('2d');
+			if (!ctx) return null;
+			ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+			return canvas.toDataURL('image/jpeg', 0.72);
+		} catch {
+			return null;
+		} finally {
+			bitmap?.close();
+		}
+	}
+
+	/** Mono WAV clip of the source audio — only called with the audio scope on. */
+	async function aiExtractAudio(): Promise<StudioAudioClip | null> {
+		if (!file) return null;
+		let ctx: AudioContext | null = null;
+		try {
+			ctx = new AudioContext();
+			const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+			if (!buffer.length) return null;
+			const channels: Float32Array[] = [];
+			for (let c = 0; c < buffer.numberOfChannels; c += 1) {
+				channels.push(buffer.getChannelData(c).slice());
+			}
+			const mono = trimTo(monoMix(channels), buffer.sampleRate, MAX_VIDEO_SOUND_SECONDS);
+			const wav = encodeWav(mono, buffer.sampleRate);
+			return {
+				base64: aiBase64(wav),
+				mimeType: 'audio/wav',
+				fileName: 'studio-clip.wav',
+				durationSec: mono.length / buffer.sampleRate
+			};
+		} catch {
+			return null;
+		} finally {
+			void ctx?.close().catch(() => undefined);
+		}
+	}
+
+	const aiHost: MemeToolHost = {
+		snapshot: aiSnapshot,
+		applyBatch: applyAiBatch,
+		previewBatch: (batch) => {
+			aiPreviewOverlays = aiPreviewCaptions(batch);
+		},
+		clearPreview: () => {
+			aiPreviewOverlays = [];
+		},
+		captureFrame: aiCaptureFrame,
+		extractAudioClip: aiExtractAudio
+	};
 
 	let drawingTool = $state<DrawingTool>('pen');
 	let drawingColor = $state('#ffffff');
@@ -1157,7 +1473,7 @@
 		commitDrawingGroupPatch(group.id, { visibleUntilMs: ms });
 	}
 	function placeDrawingAtPlayhead() {
-		setDrawingVisibleFrom(stageSeconds);
+		setDrawingVisibleFrom(stageMediaMs() / 1000);
 	}
 	function removeDrawingGroup(id: string) {
 		snapshotDrawings();
@@ -1176,7 +1492,7 @@
 	}
 	function splitDrawingAtPlayhead() {
 		const group = selectedDrawingGroup;
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		if (!group) return;
 		const endMs =
 			group.visibleUntilMs ?? Math.round((meta?.duration ?? timelineDurationSec) * 1000);
@@ -1301,16 +1617,14 @@
 	/** Live zoom-window transform at the current playhead (undefined = no
 	 *  active window). Composed with the manual framing so a creator's crop
 	 *  survives — the stage shows the exact rect every export path paints. */
-	const activeZoomTransform = $derived(
-		zoomTransformAt(zoomWindows, Math.round(stageSeconds * 1000))
-	);
+	const activeZoomTransform = $derived(zoomTransformAt(zoomWindows, stageMediaMs()));
 	const previewMediaTransform = $derived(
 		composeZoomWithFraming(mediaTransform, activeZoomTransform)
 	);
 	/** Live frame-FX mirror at the playhead — CSS approximation of the exact
 	 *  canvas painters (the GIF canvas stage runs the REAL painters in its
 	 *  paint loop, so that path is exact by construction). */
-	const previewFx = $derived(fxPreviewStyle(fxWindows, Math.round(stageSeconds * 1000)));
+	const previewFx = $derived(fxPreviewStyle(fxWindows, stageMediaMs()));
 
 	/** Combined media-box filter: look preset + any active frame fx. */
 	const previewMediaFilterCss = $derived(
@@ -1414,7 +1728,7 @@
 	 *  playback starts (the export mix includes t=0 too). */
 	$effect(() => {
 		void previewPlaying; // re-check on transport changes
-		const cur = stageSeconds * 1000;
+		const cur = stageMediaMs();
 		if (!previewSoundOn) {
 			lastCueFireMs = cur; // stay current so toggling on never back-fires
 			return;
@@ -1526,7 +1840,7 @@
 		// memes ("the system thinks it's a video"). The export path agrees
 		// (paintAll with no atMs = untransformed).
 		if (!timelineActive) return '';
-		const fx = fxTransformAt(overlay, stageSeconds * 1000);
+		const fx = fxTransformAt(overlay, stageMediaMs());
 		if (fx.scale === 1 && fx.rotate === 0 && fx.dx === 0 && fx.dy === 0 && fx.alpha === 1)
 			return '';
 		const parts: string[] = [];
@@ -1553,16 +1867,26 @@
 	);
 	/** Preview + export duration after speed — the number creators care about. */
 	const exportDurationSec = $derived(trimDuration / (playbackRate || 1));
-	/** Export length with speed ramps integrated: the trim span mapped through
-	 *  the window curve, then the base rate — drives the cue-mix length so
-	 *  audio and pixels share one timeline (see speed-track.ts). */
+	/** Expert clip sequence the recorder must replay (null = single trim window).
+	 *  Split/delete/reorder only means something if export replays the list. */
+	const exportClipWindows = $derived(
+		expertTimeline && mediaKind === 'video' && videoClips.length > 0
+			? clipExportWindows(videoClips, meta?.duration ?? 0)
+			: null
+	);
+	/** Export length with speed ramps integrated: the trim span — or the whole
+	 *  clip sequence — mapped through the window curve, then the base rate.
+	 *  Drives the cue-mix length so audio and pixels share one timeline
+	 *  (see speed-track.ts / video-clips.ts). */
 	const mediaSpanExportSec = $derived(
-		mediaMsToExportMs(speedWindows, trimDuration * 1000) / 1000 / (playbackRate || 1)
+		exportClipWindows
+			? clipsExportDurationSec(videoClips, speedWindows, playbackRate)
+			: mediaMsToExportMs(speedWindows, trimDuration * 1000) / 1000 / (playbackRate || 1)
 	);
 	/** Determines NIP-71 kind selection only; rendering is never capped here. */
 	const publicVideoDurationSec = $derived(
 		mediaKind === 'video'
-			? speedWindows.length
+			? speedWindows.length || exportClipWindows
 				? mediaSpanExportSec
 				: exportDurationSec
 			: mediaKind === 'image' && sfxCues.length
@@ -1654,14 +1978,23 @@
 				: baseTrack
 	);
 
+	/** Map a media-time window onto the ruler's clock. Trim mode subtracts the
+	 *  trim origin; expert mode maps through the clip sequence (the ruler is
+	 *  export time), so a caption recorded at source 3s sits where that second
+	 *  actually plays — not at 3s on a reordered/trimmed sequence. */
 	function projectTimedItem<T extends { startMs?: number; endMs?: number }>(item: T): T | null {
-		if (!usesTrimmedTimeline) return item;
-		const sourceDurationMs = (meta?.duration ?? 0) * 1000;
-		const offsetMs = trimStartSec * 1000;
-		const windowMs = trimDuration * 1000;
-		const start = Math.max(0, (item.startMs ?? 0) - offsetMs);
-		const end = Math.min(windowMs, (item.endMs ?? sourceDurationMs) - offsetMs);
-		return end > start ? { ...item, startMs: Math.round(start), endMs: Math.round(end) } : null;
+		if (usesTrimmedTimeline) {
+			const sourceDurationMs = (meta?.duration ?? 0) * 1000;
+			const offsetMs = trimStartSec * 1000;
+			const windowMs = trimDuration * 1000;
+			const start = Math.max(0, (item.startMs ?? 0) - offsetMs);
+			const end = Math.min(windowMs, (item.endMs ?? sourceDurationMs) - offsetMs);
+			return end > start ? { ...item, startMs: Math.round(start), endMs: Math.round(end) } : null;
+		}
+		if (expertTimeline && videoClips.length) {
+			return projectMediaWindowThroughClips(item, videoClips, (meta?.duration ?? 0) * 1000);
+		}
+		return item;
 	}
 	const timelineOverlays = $derived.by(() =>
 		overlays.map(projectTimedItem).filter((item): item is MemeTextOverlay => item !== null)
@@ -1670,6 +2003,31 @@
 		imageLayers.map(projectTimedItem).filter((item): item is MemeImageOverlay => item !== null)
 	);
 	const timelineDrawings = $derived.by(() => {
+		if (expertTimeline && videoClips.length) {
+			// The ruler is export time; drawings are media-timed like the rest.
+			return drawingGroups.flatMap((group) => {
+				const window = projectMediaWindowThroughClips(
+					{
+						startMs: group.visibleFromMs,
+						endMs: group.visibleUntilMs ?? (meta?.duration ?? 0) * 1000
+					},
+					videoClips,
+					(meta?.duration ?? 0) * 1000
+				);
+				if (!window || window.startMs === undefined || window.endMs === undefined) return [];
+				// Stroke replay start maps through the clips; a start inside a cut
+				// falls back to where the drawing first becomes visible.
+				const replay = clipExportSec(videoClips, [], 1, Math.max(0, group.startMs) / 1000);
+				return [
+					{
+						...group,
+						startMs: Math.round((replay ?? window.startMs / 1000) * 1000),
+						visibleFromMs: window.startMs,
+						visibleUntilMs: window.endMs
+					}
+				];
+			});
+		}
 		if (!usesTrimmedTimeline) return drawingGroups;
 		const offsetMs = trimStartSec * 1000;
 		const windowMs = trimDuration * 1000;
@@ -1688,23 +2046,34 @@
 			];
 		});
 	});
-	const timelineCues = $derived.by(() =>
-		usesTrimmedTimeline
-			? sfxCues
-					.filter(
-						(cue) =>
-							cue.atMs >= trimStartSec * 1000 &&
-							cue.atMs <= (trimEndSec ?? meta?.duration ?? 0) * 1000
-					)
-					.map((cue) => ({ ...cue, atMs: Math.round(cue.atMs - trimStartSec * 1000) }))
-			: sfxCues.filter((cue) => cue.atMs <= timelineDurationSec * 1000)
-	);
+	const timelineCues = $derived.by(() => {
+		if (usesTrimmedTimeline) {
+			return sfxCues
+				.filter(
+					(cue) =>
+						cue.atMs >= trimStartSec * 1000 &&
+						cue.atMs <= (trimEndSec ?? meta?.duration ?? 0) * 1000
+				)
+				.map((cue) => ({ ...cue, atMs: Math.round(cue.atMs - trimStartSec * 1000) }));
+		}
+		if (expertTimeline && videoClips.length) return retimeCuesToClips(sfxCues, videoClips);
+		return sfxCues.filter((cue) => cue.atMs <= timelineDurationSec * 1000);
+	});
+	/** Inverse of `projectTimedItem`: a bar dragged on the ruler is in ruler
+	 *  time, the stored window is media time. In expert mode the ruler is the
+	 *  concatenated clips, so map back through them (a cut second clamps to the
+	 *  nearest played second, like `timelineTimeAt` does for the playhead). */
+	function timelineToMediaMs(ms: number): number {
+		if (usesTrimmedTimeline) return ms + Math.round(trimStartSec * 1000);
+		if (expertTimeline && videoClips.length) {
+			return Math.round((sourceTimeAt(videoClips, ms / 1000)?.sourceSec ?? ms / 1000) * 1000);
+		}
+		return ms;
+	}
 	function patchFromTimeline(patch: { startMs?: number; endMs?: number }) {
-		if (!usesTrimmedTimeline) return patch;
-		const offsetMs = Math.round(trimStartSec * 1000);
 		return {
-			...(patch.startMs !== undefined ? { startMs: patch.startMs + offsetMs } : {}),
-			...(patch.endMs !== undefined ? { endMs: patch.endMs + offsetMs } : {})
+			...(patch.startMs !== undefined ? { startMs: timelineToMediaMs(patch.startMs) } : {}),
+			...(patch.endMs !== undefined ? { endMs: timelineToMediaMs(patch.endMs) } : {})
 		};
 	}
 	function scrubTimeline(sec: number) {
@@ -1749,15 +2118,43 @@
 		clampPlayheadToTrimWindow();
 	}
 
-	/** Keep one side of the base video at the red playhead. Video export uses a
-	 * contiguous trim window, so this is a true non-destructive cut: the source
-	 * file stays untouched and the other side can be restored by dragging trim. */
+	/** Keep one side of the base video at the red playhead. Outside expert mode
+	 *  video export uses a contiguous trim window, so this is a true
+	 *  non-destructive cut; in expert mode the clip sequence is what exports,
+	 *  so the cut drops the clips on the far side instead of moving a window
+	 *  the recorder no longer reads. */
 	function cutVideoAtPlayhead(keep: 'before' | 'after'): void {
 		const duration = meta?.duration ?? 0;
+		if (mediaKind !== 'video' || !duration) {
+			toasts.info('Move the playhead inside the video window before cutting');
+			return;
+		}
+		if (expertTimeline && videoClips.length) {
+			const total = clipsDuration(videoClips);
+			const at = Math.max(0, Math.min(stageSeconds, total));
+			if (at <= 0.1 || at >= total - 0.1) {
+				toasts.info('Move the playhead inside the video window before cutting');
+				return;
+			}
+			const next = splitClipAt(videoClips, at);
+			const mapped = sourceTimeAt(next, at);
+			if (next === videoClips || !mapped) {
+				toasts.info('Move the playhead inside a video clip to cut it');
+				return;
+			}
+			// `mapped.clipIndex` is the first half of the split: keep it (and
+			// everything before) for 'before', drop it for 'after'.
+			videoClips =
+				keep === 'before' ? next.slice(0, mapped.clipIndex + 1) : next.slice(mapped.clipIndex + 1);
+			selectedClipId = videoClips[0]?.id ?? null;
+			stageSeconds = Math.min(at, clipsDuration(videoClips));
+			toasts.success(`Kept the ${keep === 'before' ? 'start' : 'end'} of the video`);
+			return;
+		}
 		const at = Math.max(0, Math.min(stageSeconds, duration));
 		const start = trimStartSec;
 		const end = trimEndSec ?? duration;
-		if (mediaKind !== 'video' || !duration || at <= start + 0.1 || at >= end - 0.1) {
+		if (at <= start + 0.1 || at >= end - 0.1) {
 			toasts.info('Move the playhead inside the video window before cutting');
 			return;
 		}
@@ -1824,7 +2221,7 @@
 	 * moved, resized, or edited separately. */
 	function splitSelectedAtPlayhead(): void {
 		if (!timelineActive) return;
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		const endMs = Math.round(timelineDurationSec * 1000);
 		if (selectedId) {
 			const original = overlays.find((item) => item.id === selectedId);
@@ -1954,7 +2351,7 @@
 		// Entrance fx (pop) starts at the playhead so the sticker visibly lands
 		// on timeline sources; loop fx (spin) stays always-visible.
 		if (sticker.fx === 'pop' && timelineActive) {
-			sticker = { ...sticker, startMs: Math.round(stageSeconds * 1000) };
+			sticker = { ...sticker, startMs: stageMediaMs() };
 		}
 		overlays = [...overlays, sticker];
 		selectedId = sticker.id;
@@ -2005,24 +2402,38 @@
 	const layerAssets = new LayerAssetCache();
 
 	/**
-	 * Layers as RENDERED: a background cut-out swaps the asset key to the
-	 * processed bitmap (`src#bg:color:tolerance`) while the layer's real src
-	 * stays untouched for drafts/remix. Everything that paints or exports uses
-	 * this array; editing keeps using `imageLayers`.
+	 * Layers as RENDERED: a background cut-out or eraser mask swaps the asset
+	 * key to the processed bitmap (`src#…`) while the layer's real src stays
+	 * untouched for drafts/remix. `baseSrc` lets the stage keep showing the
+	 * unprocessed bitmap while the new variant is still encoding (no
+	 * placeholder flash between brush strokes).
 	 */
-	const renderImageLayers = $derived(
-		imageLayers.map((layer) => (layer.bg ? { ...layer, src: layerRenderKey(layer) } : layer))
+	type RenderLayer = MemeImageOverlay & { baseSrc?: string };
+	const renderImageLayers = $derived.by<RenderLayer[]>(() =>
+		imageLayers.map((layer) => {
+			const key = layerRenderKey(layer);
+			return key === layer.src ? layer : { ...layer, src: key, baseSrc: layer.src };
+		})
 	);
 
-	/** Keep the cut-out cache warm whenever a layer's bg hint exists/changes. */
+	/** Keep the processed-bitmap cache warm whenever a layer's edits change.
+	 *  Debounced: every brush stroke is a new key, and encoding each
+	 *  intermediate mask would allocate a full-size canvas per stroke. */
+	let layerRenderTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
-		for (const layer of imageLayers) {
-			if (layer.bg) {
-				void layerAssets.ensureCutout(layer.src, layer.bg, () => {
+		const jobs = imageLayers
+			.filter((layer) => layer.bg || layer.erase?.length)
+			.map((layer) => ({ src: layer.src, bg: layer.bg, erase: layer.erase }));
+		clearTimeout(layerRenderTimer);
+		if (!jobs.length) return;
+		layerRenderTimer = setTimeout(() => {
+			for (const job of jobs) {
+				void layerAssets.ensureLayerRender(job.src, { bg: job.bg, erase: job.erase }, () => {
 					imageLayers = [...imageLayers];
 				});
 			}
-		}
+		}, 120);
+		return () => clearTimeout(layerRenderTimer);
 	});
 
 	/** Bitmap decode -> cache; reallocates imageLayers so the layer rows and
@@ -2199,6 +2610,61 @@
 		patchLayer(layer.id, { bg: { color, tolerance: 24 } });
 	}
 
+	// ---- eraser brush (cut-out cleanup) ---------------------------------------
+	/** Layer whose box shows the brush surface; null = not erasing. */
+	let erasingLayerId = $state<string | null>(null);
+	/** Brush size as a percentage of the layer box's shorter side. */
+	let eraseBrushPct = $state(Math.round(DEFAULT_ERASE_RADIUS * 100));
+	const erasingLayer = $derived(imageLayers.find((layer) => layer.id === erasingLayerId) ?? null);
+
+	function startLayerErase(id: string): void {
+		const layer = imageLayers.find((item) => item.id === id);
+		if (!layer) return;
+		selectedLayerId = id;
+		selectedId = null;
+		selectedDrawingGroupId = null;
+		selectedCueId = null;
+		selectedBaseTrack = false;
+		timingId = null;
+		extraSelection = [];
+		erasingLayerId = id;
+	}
+
+	function stopLayerErase(): void {
+		erasingLayerId = null;
+	}
+
+	/** Commit one brush stroke: local box points → normalized image space. */
+	function commitLayerErase(
+		layerId: string,
+		stroke: { points: Array<[number, number]>; r: number }
+	): void {
+		const layer = imageLayers.find((item) => item.id === layerId);
+		if (!layer) return;
+		const patch = addEraseStroke(layer, stroke);
+		if (!patch) {
+			toasts.info(`Eraser strokes cap out at ${MAX_ERASE_STROKES} — undo or clear some`);
+			return;
+		}
+		patchLayer(layerId, patch);
+	}
+
+	function undoLayerErase(layerId: string): void {
+		const layer = imageLayers.find((item) => item.id === layerId);
+		if (!layer?.erase?.length) return;
+		patchLayer(layerId, removeLastEraseStroke(layer.erase));
+	}
+
+	function clearLayerErase(layerId: string): void {
+		patchLayer(layerId, { erase: undefined });
+	}
+
+	// Leaving the layer (or losing it) ends the brush — the surface follows
+	// the selection, so a stale id would paint the wrong image.
+	$effect(() => {
+		if (erasingLayerId && selectedLayerId !== erasingLayerId) erasingLayerId = null;
+	});
+
 	function patchLayer(id: string, patch: Partial<MemeImageOverlay>) {
 		imageLayers = imageLayers.map((l) => (l.id === id ? { ...l, ...patch } : l));
 	}
@@ -2321,7 +2787,10 @@
 		}
 		// Swap the row; per-src assets follow (release the old src when this
 		// was its last reference, remember bytes + decode the new bitmap).
-		imageLayers = imageLayers.map((l) => (l.id === id ? { ...l, src, aspect } : l));
+		// The brush mask belonged to the OLD pixels, so it does not carry over.
+		imageLayers = imageLayers.map((l) =>
+			l.id === id ? { ...l, src, aspect, erase: undefined } : l
+		);
 		if (!imageLayers.some((l) => l.src === original.src && l.id !== id)) {
 			layerAssets.release(original.src);
 		}
@@ -2456,6 +2925,7 @@
 		if (!box) return;
 		selectedLayerId = layer.id;
 		selectedId = null;
+		selectedDrawingGroupId = null;
 		selectedCueId = null;
 		selectedBaseTrack = false;
 		timingId = null;
@@ -2709,11 +3179,24 @@
 			duplicateLayer(selectedLayerId);
 			return;
 		}
+		if (selectedDrawingGroupId) {
+			const group = drawingGroups.find((item) => item.id === selectedDrawingGroupId);
+			if (!group || drawingGroups.length >= MAX_DRAWING_GROUPS) return;
+			const clone: DrawingGroup = {
+				...shiftDrawing(group, 0.03, 0.03),
+				id: drawingId(),
+				label: `${group.label} copy`,
+				locked: false
+			};
+			drawingGroups = [...drawingGroups, clone];
+			selectedDrawingGroupId = clone.id;
+			toasts.success('Drawing duplicated');
+		}
 	}
 
 	// ---- stage multi-selection (marquee + modifier click) ---------------------
 	interface StageRef {
-		kind: 'overlay' | 'layer';
+		kind: 'overlay' | 'layer' | 'drawing';
 		id: string;
 	}
 	/** Extra selected objects beyond the primary selection. The inspector still
@@ -2723,20 +3206,36 @@
 		const refs: StageRef[] = [];
 		if (selectedId) refs.push({ kind: 'overlay', id: selectedId });
 		if (selectedLayerId) refs.push({ kind: 'layer', id: selectedLayerId });
+		// Only an explicitly picked drawing is part of the stage selection —
+		// `selectedDrawingGroup` falls back to the first group for the panel.
+		if (selectedDrawingGroupId) refs.push({ kind: 'drawing', id: selectedDrawingGroupId });
 		for (const ref of extraSelection) {
 			if (!refs.some((item) => item.kind === ref.kind && item.id === ref.id)) refs.push(ref);
 		}
 		return refs;
 	});
 	const selectionCount = $derived(selectionRefs.length);
+	/** Style clipboard only applies to captions and image layers. */
+	const selectionHasStyled = $derived(
+		selectionRefs.some((ref) => ref.kind === 'overlay' || ref.kind === 'layer')
+	);
+	/** Ink box of the drawing picked on the stage (marquee or draw list). */
+	const selectedDrawingOutline = $derived.by(() => {
+		if (!selectedDrawingGroupId) return null;
+		const group = drawingGroups.find((item) => item.id === selectedDrawingGroupId);
+		return group ? drawingBounds(group) : null;
+	});
 
 	$effect(() => {
 		void overlays;
 		void imageLayers;
+		void drawingGroups;
 		const next = extraSelection.filter((ref) =>
 			ref.kind === 'overlay'
 				? overlays.some((overlay) => overlay.id === ref.id)
-				: imageLayers.some((layer) => layer.id === ref.id)
+				: ref.kind === 'layer'
+					? imageLayers.some((layer) => layer.id === ref.id)
+					: drawingGroups.some((group) => group.id === ref.id)
 		);
 		// Only write when something actually vanished, so this cannot loop.
 		if (next.length !== extraSelection.length) extraSelection = next;
@@ -2745,6 +3244,7 @@
 	function isSelectedRef(kind: StageRef['kind'], id: string): boolean {
 		if (kind === 'overlay' && selectedId === id) return true;
 		if (kind === 'layer' && selectedLayerId === id) return true;
+		if (kind === 'drawing' && selectedDrawingGroupId === id) return true;
 		return extraSelection.some((ref) => ref.kind === kind && ref.id === id);
 	}
 
@@ -2756,6 +3256,7 @@
 		selectedCueId = null;
 		selectedDrawingGroupId = null;
 		selectedBaseTrack = false;
+		erasingLayerId = null;
 	}
 
 	/** ⌘/⇧-click: add or remove one object without losing the primary one. */
@@ -2770,7 +3271,8 @@
 		}
 		const isPrimary =
 			(ref.kind === 'overlay' && selectedId === ref.id) ||
-			(ref.kind === 'layer' && selectedLayerId === ref.id);
+			(ref.kind === 'layer' && selectedLayerId === ref.id) ||
+			(ref.kind === 'drawing' && selectedDrawingGroupId === ref.id);
 		if (isPrimary) {
 			// Demote the primary and promote the first extra (if any).
 			const [next, ...rest] = extraSelection;
@@ -2778,12 +3280,19 @@
 			if (next?.kind === 'overlay') {
 				selectedId = next.id;
 				selectedLayerId = null;
-			} else if (next) {
+				selectedDrawingGroupId = null;
+			} else if (next?.kind === 'layer') {
 				selectedLayerId = next.id;
 				selectedId = null;
+				selectedDrawingGroupId = null;
+			} else if (next) {
+				selectedDrawingGroupId = next.id;
+				selectedId = null;
+				selectedLayerId = null;
 			} else {
 				selectedId = null;
 				selectedLayerId = null;
+				selectedDrawingGroupId = null;
 			}
 			return;
 		}
@@ -2803,7 +3312,7 @@
 	}
 
 	function startMarquee(event: PointerEvent): void {
-		if (busy || drawActive) return;
+		if (busy || drawActive || erasingLayerId) return;
 		// Objects own their own pointerdown (and stop it); anything else is the
 		// stage surface, including the media itself.
 		const target = event.target as HTMLElement | null;
@@ -2837,7 +3346,16 @@
 				.map((o) => ({ kind: 'overlay' as const, id: o.id })),
 			...imageLayers
 				.filter((l) => pointInRect(l.x, l.y, rect))
-				.map((l) => ({ kind: 'layer' as const, id: l.id }))
+				.map((l) => ({ kind: 'layer' as const, id: l.id })),
+			// Drawings have no single center: enclose their ink to pick them, so
+			// a caption marquee that merely crosses a scribble leaves it alone.
+			...drawingGroups
+				.filter((group) => {
+					if (!drawingVisibleAt(group, timelineActive ? stageMediaMs() : undefined)) return false;
+					const box = drawingBounds(group);
+					return !!box && rectContainsBox(rect, box);
+				})
+				.map((group) => ({ kind: 'drawing' as const, id: group.id }))
 		];
 		if (!hits.length) {
 			clearStageSelection();
@@ -2847,14 +3365,19 @@
 		if (first!.kind === 'overlay') {
 			selectedId = first!.id;
 			selectedLayerId = null;
-		} else {
+			selectedDrawingGroupId = null;
+		} else if (first!.kind === 'layer') {
 			selectedLayerId = first!.id;
 			selectedId = null;
+			selectedDrawingGroupId = null;
+		} else {
+			selectedDrawingGroupId = first!.id;
+			selectedId = null;
+			selectedLayerId = null;
 		}
 		extraSelection = rest;
 		timingId = null;
 		selectedCueId = null;
-		selectedDrawingGroupId = null;
 		selectedBaseTrack = false;
 	}
 
@@ -2864,6 +3387,10 @@
 		startY: number;
 		items: Array<{ kind: StageRef['kind']; id: string; x: number; y: number }>;
 		primary: StageRef;
+		/** Last applied delta — drawings move incrementally from it so a clamp
+		 *  at the frame edge never makes them drift off the rest of the group. */
+		lastDx: number;
+		lastDy: number;
 	} | null = null;
 
 	function beginGroupDrag(event: PointerEvent, primary: StageRef): void {
@@ -2874,14 +3401,24 @@
 			if (ref.kind === 'overlay') {
 				const overlay = overlays.find((o) => o.id === ref.id);
 				if (overlay) items.push({ kind: 'overlay', id: ref.id, x: overlay.x, y: overlay.y });
-			} else {
+			} else if (ref.kind === 'layer') {
 				const layer = imageLayers.find((l) => l.id === ref.id);
 				if (layer) items.push({ kind: 'layer', id: ref.id, x: layer.x, y: layer.y });
+			} else {
+				const group = drawingGroups.find((item) => item.id === ref.id);
+				const box = group ? drawingBounds(group) : null;
+				if (group && box)
+					items.push({
+						kind: 'drawing',
+						id: ref.id,
+						x: (box.minX + box.maxX) / 2,
+						y: (box.minY + box.maxY) / 2
+					});
 			}
 		}
 		if (items.length < 2) return;
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		groupDrag = { startX: point.x, startY: point.y, items, primary };
+		groupDrag = { startX: point.x, startY: point.y, items, primary, lastDx: 0, lastDy: 0 };
 	}
 
 	function moveGroupDrag(event: PointerEvent): void {
@@ -2895,8 +3432,23 @@
 		const sx = snapToCenter(clamp01(origin.x + (point.x - group.startX)));
 		const sy = snapToCenter(clamp01(origin.y + (point.y - group.startY)));
 		stageSnap = { x: sx.snapped, y: sy.snapped };
-		const dx = sx.value - origin.x;
-		const dy = sy.value - origin.y;
+		// Drawings clamp the shared delta so their ink never leaves the frame;
+		// everything else follows the same delta to stay rigid.
+		let stepDx = sx.value - origin.x - group.lastDx;
+		let stepDy = sy.value - origin.y - group.lastDy;
+		const drawingIds = group.items.filter((item) => item.kind === 'drawing').map((item) => item.id);
+		if (drawingIds.length) {
+			const union = drawingsBounds(drawingGroups.filter((item) => drawingIds.includes(item.id)));
+			if (union) {
+				const allowed = clampDrawingDelta(union, stepDx, stepDy);
+				stepDx = allowed.dx;
+				stepDy = allowed.dy;
+			}
+		}
+		const dx = group.lastDx + stepDx;
+		const dy = group.lastDy + stepDy;
+		group.lastDx = dx;
+		group.lastDy = dy;
 		const next = new Map(group.items.map((item) => [item.id, item]));
 		overlays = overlays.map((overlay) => {
 			const item = next.get(overlay.id);
@@ -2910,6 +3462,11 @@
 				? { ...layer, x: clamp01(item.x + dx), y: clamp01(item.y + dy) }
 				: layer;
 		});
+		if (drawingIds.length && (stepDx || stepDy)) {
+			drawingGroups = drawingGroups.map((drawing) =>
+				drawingIds.includes(drawing.id) ? shiftDrawing(drawing, stepDx, stepDy) : drawing
+			);
+		}
 	}
 
 	function endGroupDrag(): void {
@@ -3003,6 +3560,7 @@
 	function duplicateSelectionGroup(): void {
 		const overlayIds = selectionRefs.filter((ref) => ref.kind === 'overlay').map((ref) => ref.id);
 		const layerIds = selectionRefs.filter((ref) => ref.kind === 'layer').map((ref) => ref.id);
+		const drawingIds = selectionRefs.filter((ref) => ref.kind === 'drawing').map((ref) => ref.id);
 		const clones: string[] = [];
 		const copies: MemeTextOverlay[] = [];
 		for (const overlay of overlays) {
@@ -3019,10 +3577,34 @@
 		}
 		if (copies.length) overlays = [...overlays, ...copies];
 		for (const id of layerIds) duplicateLayer(id);
+		// Drawings copy in place (offset a touch) so the duplicate sits on top.
+		const drawingClones: string[] = [];
+		if (drawingIds.length && drawingGroups.length + drawingIds.length <= MAX_DRAWING_GROUPS) {
+			const next: DrawingGroup[] = [];
+			for (const group of drawingGroups) {
+				next.push(group);
+				if (!drawingIds.includes(group.id)) continue;
+				const clone: DrawingGroup = {
+					...shiftDrawing(group, 0.03, 0.03),
+					id: drawingId(),
+					label: `${group.label} copy`,
+					locked: false
+				};
+				drawingClones.push(clone.id);
+				next.push(clone);
+			}
+			drawingGroups = next;
+		}
 		if (clones.length) {
 			selectedId = clones[0]!;
 			selectedLayerId = null;
+			selectedDrawingGroupId = null;
 			extraSelection = clones.slice(1).map((id) => ({ kind: 'overlay' as const, id }));
+		} else if (drawingClones.length && !layerIds.length) {
+			selectedDrawingGroupId = drawingClones[0]!;
+			selectedId = null;
+			selectedLayerId = null;
+			extraSelection = drawingClones.slice(1).map((id) => ({ kind: 'drawing' as const, id }));
 		}
 	}
 
@@ -3030,7 +3612,8 @@
 		const refs = [...selectionRefs];
 		for (const ref of refs) {
 			if (ref.kind === 'overlay') removeOverlay(ref.id);
-			else removeLayer(ref.id);
+			else if (ref.kind === 'layer') removeLayer(ref.id);
+			else removeDrawingGroup(ref.id);
 		}
 		clearStageSelection();
 	}
@@ -3054,6 +3637,7 @@
 		if (!box) return;
 		selectedId = overlay.id;
 		selectedLayerId = null;
+		selectedDrawingGroupId = null;
 		selectedCueId = null;
 		selectedBaseTrack = false;
 		timingId = null;
@@ -3137,6 +3721,17 @@
 	function overlayPx(overlay: MemeTextOverlay): number {
 		const height = stageBox?.clientHeight || 480;
 		return Math.max(10, overlay.size * height);
+	}
+
+	/** One styling expression for real overlays and AI ghost previews. */
+	function overlayCss(overlay: MemeTextOverlay): string {
+		const shadow = overlay.stroke
+			? 'text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8);'
+			: '';
+		const bar = overlay.bar
+			? 'background: rgba(0,0,0,0.55); border-radius: 0.25em; padding: 0.1em 0.35em;'
+			: '';
+		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${overlayPx(overlay)}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`
@@ -3679,7 +4274,7 @@
 			toasts.info('Twelve captions is the meme limit');
 			return;
 		}
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		const overlay = makeOverlay({
 			y: 0.5,
 			caps: false,
@@ -3851,13 +4446,26 @@
 			destination: destinations[0] ?? 'bitz',
 			destinations,
 			lookId,
-			trimStartSec,
-			trimEndSec,
+			// Expert cuts export as the clip list, so the slot must carry it. The
+			// trim window stored alongside is the CLIP ENVELOPE (min start / max
+			// end) so surfaces that don't understand clips (mobile) still open a
+			// sane window instead of the full source.
+			trimStartSec:
+				expertTimeline && videoClips.length
+					? Math.min(...videoClips.map((clip) => clip.startSec))
+					: trimStartSec,
+			trimEndSec:
+				expertTimeline && videoClips.length
+					? Math.max(...videoClips.map((clip) => clip.endSec))
+					: trimEndSec,
 			playbackRate,
 			// Timed tracks are part of the work — a draft that drops them is a lie.
 			...(fxWindows.length ? { fxWindows } : {}),
 			...(speedWindows.length ? { speedWindows } : {}),
-			...(zoomWindows.length ? { zoomWindows } : {})
+			...(zoomWindows.length ? { zoomWindows } : {}),
+			...(expertTimeline && videoClips.length
+				? { clips: videoClips.map((clip) => ({ ...clip })), expertTimeline: true }
+				: {})
 		});
 		slotName = '';
 		currentSlotId = saved.id;
@@ -3905,6 +4513,13 @@
 				trimStartSec = slot.trimStartSec;
 				trimEndSec = slot.trimEndSec;
 				playbackRate = slot.playbackRate;
+				// Expert cuts are the exported sequence — restore the list, not the
+				// envelope window that was stored for clip-unaware surfaces.
+				if (slot.clips?.length) {
+					videoClips = slot.clips.map((clip) => ({ ...clip }));
+					expertTimeline = slot.expertTimeline !== false;
+					selectedClipId = videoClips[0]?.id ?? null;
+				}
 			}
 			currentSlotId = id;
 			toasts.info(`Draft “${slot.label}” restored`);
@@ -4278,10 +4893,13 @@
 			lookCss,
 			mediaTransform: composeZoomWithFraming(
 				mediaTransform,
-				zoomTransformAt(zoomWindows, Math.round(stageSeconds * 1000))
+				zoomTransformAt(zoomWindows, stageMediaMs())
 			),
 			fxWindows: fxWindows.length ? fxWindows : undefined,
-			stageSeconds
+			// Media clock, not the stage clock: expert mode's playhead is export
+			// time, while fx windows (and the zoom above) are media-timed.
+			fxAtMs: stageMediaMs(),
+			stageSeconds: stageMediaMs() / 1000
 		});
 		paintImageOverlays(
 			ctx,
@@ -4411,9 +5029,14 @@
 				const src = layer.src;
 				// Cut-out layers export from the processed PNG — make sure it exists
 				// before recording starts (the stage effect may still be running).
-				const ready = layer.bg
-					? await layerAssets.ensureCutout(src, layer.bg, () => (imageLayers = [...imageLayers]))
-					: await cacheLayerBitmap(src);
+				const ready =
+					layer.bg || layer.erase?.length
+						? await layerAssets.ensureLayerRender(
+								src,
+								{ bg: layer.bg, erase: layer.erase },
+								() => (imageLayers = [...imageLayers])
+							)
+						: await cacheLayerBitmap(src);
 				if (!ready) missing.push(i + 1);
 				// Animated-image decode retry right before recording — held bytes make this
 				// local and certain; failure means the layer freezes at frame 1.
@@ -4476,7 +5099,7 @@
 				fxWindows: fxWindows.length ? fxWindows : undefined,
 				// The still is the CURRENT frame — fx evaluate at the stage
 				// playhead (media time), not a hardcoded 0.
-				fxAtMs: Math.round(stageSeconds * 1000)
+				fxAtMs: stageMediaMs()
 			});
 			return new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' });
 		}
@@ -4488,16 +5111,19 @@
 		await tick();
 		// Cue mix (synth + custom) rides alongside any source audio; attached
 		// inside renderVideoMeme via the extra-track hook below.
-		// Cue mix is built on the EXPORT timeline: media time re-mapped by the
-		// trim window, integrated through any speed ramps, then compressed by
-		// the base playbackRate (cues after trimEnd drop).
-		const exportCues = shiftCuesForExportWithSpeeds(
-			sfxCues,
-			speedWindows,
-			trimStartSec,
-			playbackRate,
-			mediaSpanExportSec
-		);
+		// Cue mix is built on the EXPORT timeline: with clips the cue moves to
+		// its clip's slot (and is dropped when that second was cut); otherwise
+		// media time is re-mapped by the trim window. Both integrate the speed
+		// ramps, then compress by the base playbackRate.
+		const exportCues = exportClipWindows
+			? retimeCuesToClips(sfxCues, videoClips, speedWindows, playbackRate)
+			: shiftCuesForExportWithSpeeds(
+					sfxCues,
+					speedWindows,
+					trimStartSec,
+					playbackRate,
+					mediaSpanExportSec
+				);
 		// Export audio length follows the same curve — ramped spans shrink/grow
 		// the timeline the cues live on.
 		const cueTrack = await cueAudioTrack(mediaSpanExportSec, exportCues, libraryDecodeSound);
@@ -4530,8 +5156,12 @@
 			// Speed ramps ride the media clock too: renderVideoMeme drives the
 			// video's playbackRate through the curve while recording.
 			speedWindows: speedWindows.length ? speedWindows : undefined,
-			trimStartSec: mediaKind === 'video' ? trimStartSec : undefined,
-			trimEndSec: mediaKind === 'video' ? (trimEndSec ?? undefined) : undefined,
+			// Expert timeline: the clip sequence replaces the trim window, so a
+			// split/delete/reorder lands in the file instead of only the preview.
+			clipWindows: exportClipWindows ?? undefined,
+			trimStartSec: mediaKind === 'video' && !exportClipWindows ? trimStartSec : undefined,
+			trimEndSec:
+				mediaKind === 'video' && !exportClipWindows ? (trimEndSec ?? undefined) : undefined,
 			playbackRate: mediaKind === 'video' ? playbackRate : undefined,
 			onProgress: (p) => {
 				progress = p.percent;
@@ -5084,6 +5714,20 @@
 			return;
 		}
 		if (isTypingTarget(event.target)) return;
+		// The eraser brush owns the stage while active: Escape leaves it, and
+		// ⌫ steps back one stroke instead of deleting the whole layer.
+		if (erasingLayerId) {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				erasingLayerId = null;
+				return;
+			}
+			if (event.key === 'Delete' || event.key === 'Backspace') {
+				event.preventDefault();
+				undoLayerErase(erasingLayerId);
+				return;
+			}
+		}
 		if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
 			event.preventDefault();
 			void submit();
@@ -5157,6 +5801,24 @@
 				removeLayer(selectedLayerId);
 				return;
 			}
+		}
+		// An explicitly selected drawing (marquee or the draw panel list) nudges
+		// with the arrows — the ink moves as one, clamped to the frame.
+		if (
+			selectedDrawingGroupId &&
+			(event.key === 'ArrowLeft' ||
+				event.key === 'ArrowRight' ||
+				event.key === 'ArrowUp' ||
+				event.key === 'ArrowDown')
+		) {
+			event.preventDefault();
+			const step = event.shiftKey ? 0.05 : 0.005;
+			const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+			const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+			drawingGroups = drawingGroups.map((group) =>
+				group.id === selectedDrawingGroupId ? translateDrawingGroup(group, dx, dy) : group
+			);
+			return;
 		}
 		if ((event.key === 'Delete' || event.key === 'Backspace') && selectedDrawingGroup) {
 			event.preventDefault();
@@ -5282,6 +5944,26 @@
 				}
 				trimStartSec = Math.max(0, draft.trimStartSec ?? 0);
 				trimEndSec = draft.trimEndSec ?? null;
+				// Expert cut sequence: without this a refresh silently reverted the
+				// project to one contiguous window.
+				const draftClips = Array.isArray(draft.clips)
+					? draft.clips
+							.map((raw) => {
+								if (!raw || typeof raw !== 'object') return null;
+								const row = raw as { id?: unknown; startSec?: unknown; endSec?: unknown };
+								const clip = makeVideoClip(Number(row.startSec), Number(row.endSec));
+								if (clip && typeof row.id === 'string' && row.id.trim())
+									clip.id = row.id.slice(0, 64);
+								return clip;
+							})
+							.filter((clip): clip is VideoClip => !!clip)
+							.slice(0, 32)
+					: [];
+				if (draftClips.length) {
+					videoClips = draftClips;
+					expertTimeline = draft.expertTimeline !== false;
+					selectedClipId = videoClips[0]?.id ?? null;
+				}
 				// A restored trim window can exclude the default 0s playhead.
 				clampPlayheadToTrimWindow();
 				playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
@@ -5366,6 +6048,8 @@
 			speedWindows,
 			zoomWindows,
 			pinnedLengthSec,
+			videoClips: expertTimeline && videoClips.length ? videoClips.map((c) => ({ ...c })) : null,
+			expertTimeline,
 			pendingFile: file
 		};
 		queueMicrotask(() => {
@@ -5389,6 +6073,9 @@
 					speedWindows: snapshot.speedWindows,
 					zoomWindows: snapshot.zoomWindows,
 					pinnedLengthSec: snapshot.pinnedLengthSec,
+					...(snapshot.videoClips
+						? { clips: snapshot.videoClips, expertTimeline: snapshot.expertTimeline }
+						: {}),
 					trimStartSec: snapshot.trimStartSec,
 					trimEndSec: snapshot.trimEndSec,
 					playbackRate: snapshot.playbackRate,
@@ -5443,7 +6130,7 @@
 						onOpenSource={(source) => void loadSourceFromUrl(source.url, source.label)}
 						onAddSourceLayer={(source) =>
 							void addImageLayer({ url: source.url }, undefined, {
-								atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+								atMs: timelineActive ? stageMediaMs() : undefined
 							})}
 						onOpenSoundStudio={() => (soundDialogOpen = true)}
 					/>
@@ -5523,7 +6210,7 @@
 							</div>
 							<!-- Keep the canvas at its readable artboard size while the
 							     preview header and source toolbar use the full center pane. -->
-							{#if selectionCount > 0}
+							{#if selectionCount > 0 && !drawActive}
 								<div
 									class="mb-1.5 flex shrink-0 items-center gap-1 rounded-xl border border-warm-500/35 bg-warm-500/10 px-2 py-1"
 								>
@@ -5531,25 +6218,27 @@
 										{selectionCount} selected
 									</span>
 									<span class="flex-1"></span>
-									<button
-										type="button"
-										onclick={copySelectionStyle}
-										title="Copy style (⌥⌘C)"
-										aria-label="Copy style"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
-									>
-										<Icon name="i-lucide-paintbrush" class="size-3.5" />
-									</button>
-									<button
-										type="button"
-										onclick={pasteSelectionStyle}
-										disabled={!copiedStyle}
-										title="Paste style (⌥⌘V)"
-										aria-label="Paste style"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-30"
-									>
-										<Icon name="i-lucide-paint-bucket" class="size-3.5" />
-									</button>
+									{#if selectionHasStyled}
+										<button
+											type="button"
+											onclick={copySelectionStyle}
+											title="Copy style (⌥⌘C)"
+											aria-label="Copy style"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+										>
+											<Icon name="i-lucide-paintbrush" class="size-3.5" />
+										</button>
+										<button
+											type="button"
+											onclick={pasteSelectionStyle}
+											disabled={!copiedStyle}
+											title="Paste style (⌥⌘V)"
+											aria-label="Paste style"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-30"
+										>
+											<Icon name="i-lucide-paint-bucket" class="size-3.5" />
+										</button>
+									{/if}
 									<button
 										type="button"
 										onclick={duplicateSelectionGroup}
@@ -5595,6 +6284,56 @@
 										onpointerup={endStagePointer}
 										onpointercancel={endStagePointer}
 									>
+										<!-- Eraser brush bar: brush size + stroke undo, floating over
+										     the image being painted. `data-stage-object` keeps its
+										     clicks from starting a marquee. -->
+										{#if erasingLayer}
+											<div
+												data-stage-object="erase-tools"
+												class="absolute top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-warm-500/40 bg-black/80 px-2.5 py-1.5 text-white shadow-lg backdrop-blur"
+											>
+												<Icon name="i-lucide-eraser" class="size-3.5 shrink-0 text-warm-400" />
+												<input
+													type="range"
+													min="1"
+													max="30"
+													step="1"
+													bind:value={eraseBrushPct}
+													aria-label="Eraser brush size"
+													title="Brush size"
+													class="w-14 accent-warm-500"
+												/>
+												<span class="w-6 text-right font-mono text-[9px] text-white/60"
+													>{eraseBrushPct}%</span
+												>
+												<button
+													type="button"
+													disabled={!erasingLayer.erase?.length}
+													onclick={() => undoLayerErase(erasingLayer.id)}
+													title="Undo the last stroke (⌫)"
+													class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold text-white/75 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+												>
+													Undo
+												</button>
+												<button
+													type="button"
+													disabled={!erasingLayer.erase?.length}
+													onclick={() => clearLayerErase(erasingLayer.id)}
+													title="Remove every erased stroke"
+													class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold text-white/75 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+												>
+													Clear
+												</button>
+												<button
+													type="button"
+													onclick={stopLayerErase}
+													title="Leave the eraser (Esc)"
+													class="rounded-full bg-warm-500 px-2 py-0.5 text-[9.5px] font-bold text-white transition hover:bg-warm-600"
+												>
+													Done
+												</button>
+											</div>
+										{/if}
 										<!-- Center guides: only while a caption/layer is snapped. -->
 										{#if stageSnap.x || stageSnap.y}
 											<div class="pointer-events-none absolute inset-0 z-40">
@@ -5665,8 +6404,12 @@
 																stageSeconds = timelineTimeAt(videoClips, now);
 																return;
 															}
-															const next =
-																videoClips.find((c) => c.startSec > now + 0.001) ?? videoClips[0]!;
+															// Advance in LIST order: the expert timeline can be
+															// reordered, so "the next clip by source time" is not
+															// necessarily what plays next (and looping back to
+															// clips[0] stalled on the first clip's end).
+															const at = clipIndexAtTimeline(videoClips, stageSeconds);
+															const next = videoClips[at + 1] ?? videoClips[0]!;
 															video.currentTime = next.startSec;
 															stageSeconds = timelineTimeAt(videoClips, next.startSec);
 															return;
@@ -5781,7 +6524,7 @@
 											color={drawingColor}
 											width={drawingWidth}
 											opacity={drawingOpacity}
-											atMs={timelineActive ? Math.round(stageSeconds * 1000) : undefined}
+											atMs={timelineActive ? stageMediaMs() : undefined}
 											pressureEnabled={drawingPressureEnabled}
 											{drawWithFinger}
 											smoothing={drawingSmoothing}
@@ -5800,13 +6543,28 @@
 											></div>
 										{/if}
 
+										<!-- Ink box of the selected drawing — drawings have no DOM
+										     node of their own, so this is their selection cue. -->
+										{#if selectedDrawingOutline && !drawActive}
+											<div
+												class="pointer-events-none absolute z-30 rounded-sm border border-dashed border-warm-500/70"
+												style="left:{selectedDrawingOutline.minX *
+													100}%; top:{selectedDrawingOutline.minY *
+													100}%; width:{(selectedDrawingOutline.maxX -
+													selectedDrawingOutline.minX) *
+													100}%; height:{(selectedDrawingOutline.maxY -
+													selectedDrawingOutline.minY) *
+													100}%;"
+											></div>
+										{/if}
+
 										<!-- Live draggable overlay previews (video overlays honor
 							     their timing windows via the stage clock above). -->
 										{#each overlays as overlay, i (overlay.id)}
 											{@const visible =
 												(mediaKind !== 'video' && !gif) ||
 												(overlay.startMs === undefined && overlay.endMs === undefined) ||
-												overlayVisibleAt(overlay, stageSeconds * 1000)}
+												overlayVisibleAt(overlay, stageMediaMs())}
 											{#if visible}
 												<button
 													type="button"
@@ -5818,19 +6576,23 @@
 													)
 														? 'bg-warm-500/15 ring-1 ring-warm-500/60'
 														: 'hover:bg-white/5'}"
-													style="left:{overlay.x * 100}%; top:{overlay.y *
-														100}%; color:{overlay.color}; font-family:{fontStack(
-														overlay.font
-													)}; font-size:{overlayPx(overlay)}px; {overlay.stroke
-														? 'text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8);'
-														: ''}{overlay.bar
-														? 'background: rgba(0,0,0,0.55); border-radius: 0.25em; padding: 0.1em 0.35em;'
-														: ''}{overlayFxStyle(overlay)}"
+													style={overlayCss(overlay)}
 													aria-label={`Caption ${i + 1}: ${overlay.text}`}
 												>
 													{overlay.caps ? overlay.text.toUpperCase() : overlay.text}
 												</button>
 											{/if}
+										{/each}
+
+										<!-- AI proposal preview: ghost captions from an unapplied
+										     suggestion. Pointer-events off, never exported. -->
+										{#each aiPreviewOverlays as overlay (overlay.id)}
+											<div
+												class="pointer-events-none absolute max-w-[94%] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-dashed border-warm-500/70 px-1 text-center leading-[1.12] font-bold whitespace-pre-wrap opacity-85"
+												style={overlayCss(overlay)}
+											>
+												{overlay.caps ? overlay.text.toUpperCase() : overlay.text}
+											</div>
 										{/each}
 
 										<!-- Live image layers: movable + resizable via the shared
@@ -5840,7 +6602,7 @@
 											{@const layerOn =
 												(mediaKind !== 'video' && !gif) ||
 												(layer.startMs === undefined && layer.endMs === undefined) ||
-												imageOverlayVisibleAt(layer, stageSeconds * 1000)}
+												imageOverlayVisibleAt(layer, stageMediaMs())}
 											{#if layerOn}
 												<!-- Effects mirror paintImageOverlays exactly: center-anchored
 										     rotate + mirror flips, opacity, per-layer look (CSS filter
@@ -5859,9 +6621,7 @@
 													style="left:{layer.x * 100}%; top:{layer.y * 100}%; height:{layer.size *
 														100}%; aspect-ratio:{layer.aspect}; transform:translate(-50%, -50%) {layerMotionCss(
 														layer.motionId ?? 'none',
-														timelineActive && mediaKind === 'video'
-															? Math.round(stageSeconds * 1000)
-															: motionTickMs,
+														timelineActive && mediaKind === 'video' ? stageMediaMs() : motionTickMs,
 														layer.startMs
 													) ?? ''} rotate({layer.rotate ?? 0}deg) scaleX({layer.flipH
 														? -1
@@ -5869,15 +6629,17 @@
 														1}; filter:{layerLookCss(layer)};"
 													aria-label={`Image layer ${li + 1}`}
 												>
-													{#if layerAssets.bitmaps.has(layer.src)}
+													{#if layerAssets.bitmaps.has(layer.src) || (layer.baseSrc && layerAssets.bitmaps.has(layer.baseSrc))}
 														<!-- Crop preview (user ask 2026-08-26): with a crop, the box
-												     shows ONLY the cropped region — the full bitmap sits inside
-												     at scaled negative insets, mirroring the exact source-rect
-												     the export draws (paintImageOverlays). -->
+													     shows ONLY the cropped region — the full bitmap sits inside
+													     at scaled negative insets, mirroring the exact source-rect
+													     the export draws (paintImageOverlays). -->
 														{#if layer.crop}
 															<div class="pointer-events-none relative size-full overflow-hidden">
 																<img
-																	src={layerAssets.renderSrcs.get(layer.src) ?? layer.src}
+																	src={layerAssets.renderSrcs.get(layer.src) ??
+																		layerAssets.renderSrcs.get(layer.baseSrc ?? '') ??
+																		layer.src}
 																	alt=""
 																	crossOrigin="anonymous"
 																	class="absolute max-h-none max-w-none select-none {layerAssets.bitmaps.get(
@@ -5896,7 +6658,9 @@
 															</div>
 														{:else}
 															<img
-																src={layerAssets.renderSrcs.get(layer.src) ?? layer.src}
+																src={layerAssets.renderSrcs.get(layer.src) ??
+																	layerAssets.renderSrcs.get(layer.baseSrc ?? '') ??
+																	layer.src}
 																alt=""
 																crossOrigin="anonymous"
 																class="pointer-events-none max-h-full max-w-full select-none {layerAssets.bitmaps.get(
@@ -5914,7 +6678,15 @@
 															{layerBusy ? 'loading…' : 'IMG'}
 														</span>
 													{/if}
-													{#if selectedLayerId === layer.id}
+													{#if erasingLayerId === layer.id}
+														<!-- Brush surface: sits INSIDE the box, so its local
+													     coordinates already include rotation/flip. -->
+														<MemeEraseSurface
+															radius={eraseBrushPct / 100}
+															onCommit={(stroke) => commitLayerErase(layer.id, stroke)}
+														/>
+													{/if}
+													{#if selectedLayerId === layer.id && erasingLayerId !== layer.id}
 														<!-- Resize handle: bottom-right corner, pointer-down starts
 											     size mode (patched via the stage move handler).
 											     stopPropagation keeps the layer's own move-grab from
@@ -5977,7 +6749,7 @@
 								onOpenSource={(source) => void loadSourceFromUrl(source.url, source.label)}
 								onAddLayer={(source) =>
 									void addImageLayer({ url: source.url }, undefined, {
-										atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+										atMs: timelineActive ? stageMediaMs() : undefined
 									})}
 								onPickGif={swapGifFromLib}
 								onSubmitUrl={() => void importGifFromUrl()}
@@ -6070,25 +6842,24 @@
 							onPatchOverlay={(id, patch) => patchOverlay(id, patchFromTimeline(patch))}
 							onPatchLayer={(id, patch) => patchLayer(id, patchFromTimeline(patch))}
 							onPatchDrawing={(id, patch) => {
-								const offset = usesTrimmedTimeline ? Math.round(trimStartSec * 1000) : 0;
+								// Bars on the ruler are in ruler time (trim-projected or
+								// expert export time); drawings are stored in media time.
 								patchDrawingGroup(id, {
-									...(patch.startMs !== undefined ? { startMs: patch.startMs + offset } : {}),
+									...(patch.startMs !== undefined
+										? { startMs: timelineToMediaMs(patch.startMs) }
+										: {}),
 									...(patch.visibleFromMs !== undefined
-										? { visibleFromMs: patch.visibleFromMs + offset }
+										? { visibleFromMs: timelineToMediaMs(patch.visibleFromMs) }
 										: {}),
 									...(patch.visibleUntilMs !== undefined
-										? { visibleUntilMs: patch.visibleUntilMs + offset }
+										? { visibleUntilMs: timelineToMediaMs(patch.visibleUntilMs) }
 										: {})
 								});
 							}}
 							onStartDrawingEdit={beginDrawingTimelineEdit}
 							onRemoveLayer={removeLayer}
 							onReorderLayer={moveLayerRow}
-							onPatchCue={(id, atMs) =>
-								retimeSfxCue(
-									id,
-									atMs + (usesTrimmedTimeline ? Math.round(trimStartSec * 1000) : 0)
-								)}
+							onPatchCue={(id, atMs) => retimeSfxCue(id, timelineToMediaMs(atMs))}
 							onPatchCueLength={trimSfxCue}
 							onPatchCueLane={moveSfxCueLane}
 							cueMetaFor={cueMeta}
@@ -6132,15 +6903,15 @@
 								bind:showUrl={showTlLayerUrlForm}
 								urlBusy={layerUrlBusy}
 								onBrowse={() => {
-									pendingLayerAtMs = Math.round(stageSeconds * 1000);
+									pendingLayerAtMs = stageMediaMs();
 									layerInput?.click();
 									popovers.close();
 								}}
 								onSubmitUrl={() => {
-									void addLayerFromUrl(Math.round(stageSeconds * 1000));
+									void addLayerFromUrl(stageMediaMs());
 									popovers.close();
 								}}
-								onPickGif={(gif) => void addLayerFromGifLib(gif, Math.round(stageSeconds * 1000))}
+								onPickGif={(gif) => void addLayerFromGifLib(gif, stageMediaMs())}
 							/>
 							{#if mediaKind === 'video'}
 								<button
@@ -6160,7 +6931,7 @@
 					{#snippet toolsPane()}
 						<!-- Tool rail: a standard tool grid that swaps one contextual panel
 						     into the rail. No stacked pickers, no modal sticker dialog. -->
-						<div class="flex min-w-0 flex-col gap-3">
+						<div class="flex min-w-0 flex-col gap-3 lg:h-full lg:min-h-0">
 							{#if activeTool}
 								<div
 									class="flex shrink-0 items-center gap-1 border-b border-[var(--ui-border-muted)] pb-2.5"
@@ -6180,6 +6951,25 @@
 							{:else}
 								<!-- Tool grid: two columns of tiles with live hints. -->
 								<div class="grid shrink-0 grid-cols-2 gap-1.5">
+									{#if AI_ENABLED}
+										<button
+											type="button"
+											onclick={() => openTool('ai')}
+											class="group flex flex-col items-start gap-1 rounded-xl border border-warm-500/30 bg-warm-500/10 px-2 py-2 text-left transition hover:border-warm-500/50 hover:bg-warm-500/15 active:scale-[0.98]"
+										>
+											<span
+												class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											>
+												<Icon name="i-lucide-sparkles" class="size-4" />
+											</span>
+											<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+												Studio AI
+											</span>
+											<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+												ask · approve
+											</span>
+										</button>
+									{/if}
 									<button
 										type="button"
 										onclick={() => openTool('templates')}
@@ -6934,23 +7724,20 @@
 									onAdd={addSticker}
 									onPickCustom={(emoji) => {
 										void addImageLayer({ url: emoji.url }, undefined, {
-											atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+											atMs: timelineActive ? stageMediaMs() : undefined
 										});
 									}}
 									onPickSvg={(icon) => {
 										void addImageLayer({ url: icon.url, name: icon.name }, undefined, {
-											atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+											atMs: timelineActive ? stageMediaMs() : undefined
 										});
 									}}
 									onPickGif={(gif) =>
-										void addLayerFromGifLib(
-											gif,
-											timelineActive ? Math.round(stageSeconds * 1000) : undefined
-										)}
+										void addLayerFromGifLib(gif, timelineActive ? stageMediaMs() : undefined)}
 									onAddGifs={(gifs) => {
 										// Mass production: each pick lands as a layer with a 2s window at
 										// the playhead, staggered 250ms apart (same as Image-layer tools).
-										const base = Math.round(stageSeconds * 1000);
+										const base = stageMediaMs();
 										for (let i = 0; i < gifs.length; i++) {
 											void addLayerFromGifLib(
 												gifs[i]!,
@@ -6959,7 +7746,7 @@
 										}
 									}}
 									onBrowse={() => {
-										pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
+										pendingLayerAtMs = timelineActive ? stageMediaMs() : null;
 										layerInput?.click();
 									}}
 									layerSlots={Math.max(0, MAX_IMAGE_OVERLAYS - imageLayers.length)}
@@ -6981,7 +7768,7 @@
 												motionId: figure.motion === 'none' ? undefined : figure.motion
 											},
 											1,
-											{ atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined }
+											{ atMs: timelineActive ? stageMediaMs() : undefined }
 										);
 									}}
 								/>
@@ -7002,7 +7789,7 @@
 									loading={layerBusy}
 									urlBusy={layerUrlBusy}
 									onBrowse={() => {
-										pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
+										pendingLayerAtMs = timelineActive ? stageMediaMs() : null;
 										layerInput?.click();
 									}}
 									onInsertFrame={() => void insertFrameLayer()}
@@ -7060,6 +7847,8 @@
 									onRemove={removeSpeedWindow}
 									onEnableTimeline={activateTimeline}
 								/>
+							{:else if activeTool === 'ai'}
+								<StudioAiPanel context={aiContext} host={aiHost} />
 							{/if}
 						</div>
 					{/snippet}
@@ -7077,6 +7866,8 @@
 							onOpenCropLayer={openLayerCrop}
 							canRemoveBgFor={(src) => !layerAssets.isAnimatedSource(src)}
 							onRemoveBg={(layer) => void enableLayerCutout(layer)}
+							{erasingLayerId}
+							onEraseLayer={(layer) => startLayerErase(layer.id)}
 							onArrangeLayer={arrangeLayer}
 							onReplaceLayer={(id) => {
 								replaceLayerForId = id;
@@ -7252,6 +8043,7 @@
 					mediaLoaded={!!file}
 					{busy}
 					{canPost}
+					signedIn={!!me}
 					{progressLabel}
 					{progress}
 					{phase}
