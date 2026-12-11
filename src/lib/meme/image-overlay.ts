@@ -16,6 +16,7 @@
 
 import { isBuddySrc } from './bitz-buddy';
 import { isBitzverseSrc } from './bitzverse';
+import { eraseDigest, normalizeErase, type LayerEraseStroke } from './layer-erase';
 import { layerMotionOf } from './layer-motion';
 import { memeLookOf } from './look';
 
@@ -67,6 +68,12 @@ export interface MemeImageOverlay {
 	 * original src stays untouched and the cut-out is re-derived on load.
 	 */
 	bg?: { color: string; tolerance: number };
+	/**
+	 * Eraser-brush strokes rubbed out of the rendered image (normalized image
+	 * space, see layer-erase.ts). Local-only: drafts and exports keep them,
+	 * the remix wire drops them (the 700-char tag cannot carry a mask).
+	 */
+	erase?: LayerEraseStroke[];
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -118,12 +125,14 @@ export function normalizeBg(raw: unknown): { color: string; tolerance: number } 
 	return { color, tolerance: Math.round(tolerance) };
 }
 
-/** Asset-cache key for a layer's rendered source (cut-outs get their own key
- *  so the original bytes stay cached for a different tolerance). */
-export function layerRenderKey(layer: Pick<MemeImageOverlay, 'src' | 'bg'>): string {
-	return layer.bg
-		? `${layer.src}#bg:${layer.bg.color}:${Math.round(layer.bg.tolerance)}`
-		: layer.src;
+/** Asset-cache key for a layer's rendered source (cut-outs and eraser masks
+ *  get their own key so the original bytes stay cached for another variant). */
+export function layerRenderKey(layer: Pick<MemeImageOverlay, 'src' | 'bg' | 'erase'>): string {
+	const parts: string[] = [];
+	if (layer.bg) parts.push(`bg:${layer.bg.color}:${Math.round(layer.bg.tolerance)}`);
+	const digest = eraseDigest(layer.erase);
+	if (digest) parts.push(`er:${digest}`);
+	return parts.length ? `${layer.src}#${parts.join('+')}` : layer.src;
 }
 
 /**
@@ -170,6 +179,7 @@ export function normalizeImageOverlay(raw: unknown): MemeImageOverlay | null {
 	const motionId = layerMotionOf(o.motionId);
 	const crop = normalizeCrop(o.crop);
 	const bg = normalizeBg(o.bg);
+	const erase = normalizeErase(o.erase);
 	const overlay: MemeImageOverlay = {
 		id: typeof o.id === 'string' && o.id.trim() ? o.id.slice(0, 64) : newId(),
 		src: src.slice(0, 512),
@@ -189,7 +199,8 @@ export function normalizeImageOverlay(raw: unknown): MemeImageOverlay | null {
 		...(lookId !== 'none' ? { lookId } : {}),
 		...(motionId !== 'none' ? { motionId } : {}),
 		...(crop ? { crop } : {}),
-		...(bg ? { bg } : {})
+		...(bg ? { bg } : {}),
+		...(erase ? { erase } : {})
 	};
 	if (
 		overlay.startMs !== undefined &&
@@ -252,6 +263,8 @@ export interface WireImageOverlay {
 	m?: string; // ambient motion preset id (only when set)
 	c?: [number, number, number, number]; // source crop [x, y, w, h] (only when set)
 	b?: [string, number]; // background cut-out [hex color, tolerance] (only when set)
+	// NOTE: `erase` is deliberately NOT on the wire — a brush mask would blow
+	// the compact `meme` tag budget. Drafts keep it; a remix re-erases.
 }
 
 export function encodeImageOverlay(overlay: MemeImageOverlay): WireImageOverlay {

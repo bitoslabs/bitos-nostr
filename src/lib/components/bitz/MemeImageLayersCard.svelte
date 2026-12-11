@@ -35,7 +35,9 @@
 		onOpenCrop,
 		onArrange,
 		canRemoveBgFor,
-		onRemoveBg
+		onRemoveBg,
+		erasingLayerId = null,
+		onErase
 	}: {
 		layers: MemeImageOverlay[];
 		selectedLayerId: string | null;
@@ -62,6 +64,9 @@
 		/** Animated sources can't be cut out (frame 1 would freeze). */
 		canRemoveBgFor?: (src: string) => boolean;
 		onRemoveBg?: (layer: MemeImageOverlay) => void;
+		/** Layer whose erase brush is active on the stage. */
+		erasingLayerId?: string | null;
+		onErase?: (layer: MemeImageOverlay) => void;
 	} = $props();
 
 	const selectedLayer = $derived(layers.find((l) => l.id === selectedLayerId) ?? null);
@@ -280,7 +285,9 @@
 								{busy}
 								canArrange={layers.length > 1}
 								canRemoveBg={canRemoveBgFor?.(selectedLayer.src) ?? true}
+								erasing={erasingLayerId === selectedLayer.id}
 								onToggleBg={() => onRemoveBg?.(selectedLayer)}
+								onErase={() => onErase?.(selectedLayer)}
 								{onPatch}
 								{onDuplicate}
 								{onOpenCrop}

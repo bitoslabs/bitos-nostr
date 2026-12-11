@@ -43,12 +43,14 @@ describe('settings sections', () => {
 		expect(guestSettingsSections.map((section) => section.key)).toEqual([
 			'appearance',
 			'algorithm',
+			'ai',
 			'media',
 			'language',
 			'help',
 			'about'
 		]);
 		expect(isGuestSettingsSection('appearance')).toBe(true);
+		expect(isGuestSettingsSection('ai')).toBe(true);
 		expect(isGuestSettingsSection('account')).toBe(false);
 	});
 

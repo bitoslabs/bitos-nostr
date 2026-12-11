@@ -58,6 +58,15 @@ export const settingsSections = [
 		guest: true
 	},
 	{
+		key: 'ai',
+		label: 'Studio AI',
+		icon: 'i-lucide-sparkles',
+		tint: '#AF52DE',
+		group: 'preferences',
+		// Device-local consent/preferences; the built-in provider asks for a sign-in itself.
+		guest: true
+	},
+	{
 		key: 'security',
 		label: 'Security & Relay',
 		icon: 'i-lucide-shield-check',
@@ -105,7 +114,7 @@ export type SettingsSectionKey = (typeof settingsSections)[number]['key'];
 export const guestSettingsSections = settingsSections.filter((section) => section.guest);
 export type GuestSettingsSectionKey = Extract<
 	SettingsSectionKey,
-	'appearance' | 'algorithm' | 'media' | 'language' | 'help' | 'about'
+	'appearance' | 'algorithm' | 'ai' | 'media' | 'language' | 'help' | 'about'
 >;
 
 export function isSettingsSectionKey(value: string | undefined): value is SettingsSectionKey {

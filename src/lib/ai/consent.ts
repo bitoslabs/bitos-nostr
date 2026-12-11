@@ -17,15 +17,35 @@ import type { CaptionTextDetector, FaceDetector, FaceBox, SpeechSegment } from '
 
 export type MemeAiConsentMode = 'local-only' | 'cloud-allowed';
 
+/** What the creator additionally allows to leave the device. */
+export interface MemeAiScopes {
+	/** Downscaled frame / thumbnail for vision requests. */
+	media: boolean;
+	/** An audio span for transcription. */
+	audio: boolean;
+}
+
 export interface MemeAiConsentState {
 	mode: MemeAiConsentMode;
 	/** When cloud was granted, for settings display; cleared on revoke. */
 	grantedAt: number | null;
+	/** Which provider the grant covers — switching provider re-prompts. */
+	providerId: string | null;
+	scopes: MemeAiScopes;
 }
 
 const STORAGE_KEY = 'bitos:meme-ai-consent';
 
-let state: MemeAiConsentState = { mode: 'local-only', grantedAt: null };
+function localOnly(): MemeAiConsentState {
+	return {
+		mode: 'local-only',
+		grantedAt: null,
+		providerId: null,
+		scopes: { media: false, audio: false }
+	};
+}
+
+let state: MemeAiConsentState = localOnly();
 const listeners = new Set<(state: MemeAiConsentState) => void>();
 
 function persist() {
@@ -39,19 +59,51 @@ function persist() {
 
 /** Current consent snapshot (defensive copy). */
 export function memeAiConsent(): MemeAiConsentState {
-	return { ...state };
+	return { ...state, scopes: { ...state.scopes } };
 }
 
-export function allowCloudAi() {
-	state = { mode: 'cloud-allowed', grantedAt: Date.now() };
+/** Grant cloud AI for one provider, with optional extra scopes. */
+export function allowCloudAi(providerId?: string, scopes?: Partial<MemeAiScopes>) {
+	state = {
+		mode: 'cloud-allowed',
+		grantedAt: Date.now(),
+		providerId: providerId?.trim() || null,
+		scopes: { ...state.scopes, ...scopes }
+	};
 	persist();
 	for (const listener of listeners) listener(memeAiConsent());
 }
 
 export function revokeCloudAi() {
-	state = { mode: 'local-only', grantedAt: null };
+	state = localOnly();
 	persist();
 	for (const listener of listeners) listener(memeAiConsent());
+}
+
+/** Update one scope (media/audio) without changing the grant itself. */
+export function setConsentScope(scope: keyof MemeAiScopes, allowed: boolean) {
+	if (state.mode !== 'cloud-allowed') return;
+	state = { ...state, scopes: { ...state.scopes, [scope]: allowed } };
+	persist();
+	for (const listener of listeners) listener(memeAiConsent());
+}
+
+/**
+ * True only when cloud AI is granted AND the grant covers this provider.
+ * A legacy grant with no provider id keeps working (older builds stored one).
+ */
+export function consentAllows(providerId?: string): boolean {
+	return coversProvider(state, providerId);
+}
+
+/** Pure predicate so reactive mirrors can reuse the same rule. */
+export function coversProvider(
+	state: Pick<MemeAiConsentState, 'mode' | 'providerId'>,
+	providerId?: string
+): boolean {
+	if (state.mode !== 'cloud-allowed') return false;
+	if (!providerId || !state.providerId) return true;
+	return state.providerId === providerId;
 }
 
 export function onMemeAiConsentChange(listener: (state: MemeAiConsentState) => void): () => void {
@@ -65,9 +117,18 @@ export function restoreMemeAiConsent(): boolean {
 	const raw = localStorage.getItem(STORAGE_KEY);
 	if (!raw) return false;
 	try {
-		const parsed = JSON.parse(raw) as MemeAiConsentState;
+		const parsed = JSON.parse(raw) as Partial<MemeAiConsentState>;
 		if (parsed.mode === 'cloud-allowed' && typeof parsed.grantedAt === 'number') {
-			state = { mode: 'cloud-allowed', grantedAt: parsed.grantedAt };
+			const scopes: Partial<MemeAiScopes> = parsed.scopes ?? {};
+			state = {
+				mode: 'cloud-allowed',
+				grantedAt: parsed.grantedAt,
+				providerId:
+					typeof parsed.providerId === 'string' && parsed.providerId.trim()
+						? parsed.providerId
+						: null,
+				scopes: { media: scopes.media === true, audio: scopes.audio === true }
+			};
 			return true;
 		}
 	} catch {

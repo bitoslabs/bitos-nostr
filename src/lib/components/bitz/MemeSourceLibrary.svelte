@@ -31,7 +31,7 @@
 
 	const KIND_META: Record<MediaSource['kind'], { icon: string; label: string }> = {
 		image: { icon: 'i-lucide-image', label: 'Image' },
-		gif: { icon: 'i-lucide-film', label: 'GIF' },
+		gif: { icon: 'iconoven:gif', label: 'GIF' },
 		video: { icon: 'i-lucide-clapperboard', label: 'Video' }
 	};
 </script>

@@ -2,7 +2,11 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import HashViz from '$lib/components/ui/HashViz.svelte';
 	import type { PowProgress } from '$lib/nostr/feed.svelte';
-	import { powPrefs } from '$lib/stores/pow-prefs.svelte';
+	import {
+		powEstimateLabel as estimateLabel,
+		powPrefs,
+		powTierFor
+	} from '$lib/stores/pow-prefs.svelte';
 	import { cn } from '$lib/utils/cn';
 
 	/**
@@ -51,10 +55,6 @@
 		oncancel?: () => void;
 	} = $props();
 
-	/** Fallback hashrate (H/s) for time estimates before this device has
-	 * ever mined — typical for a browser Web Worker on a mid-range laptop. */
-	const ASSUMED_HASHRATE = 500_000;
-
 	/** Semantic effort presets — the default path. The slider is for power users. */
 	const PRESETS = [
 		{
@@ -88,43 +88,26 @@
 
 	const activePreset = $derived(PRESETS.find((preset) => preset.bits === pow) ?? null);
 
-	/** Named rank bands covering every difficulty 1–32, so scrubbing the bar
-	 * always reads like a rank ladder (Trace → Light → … → Max) — never a
-	 * bare "custom". Presets land on their bands (20 = Shielded, 24 = Forged). */
-	const TIERS = [
-		{ min: 1, max: 5, label: 'Trace', icon: 'i-lucide-shield' },
-		{ min: 6, max: 9, label: 'Light', icon: 'i-lucide-shield' },
-		{ min: 10, max: 13, label: 'Steady', icon: 'i-lucide-shield' },
-		{ min: 14, max: 17, label: 'Solid', icon: 'i-lucide-shield' },
-		{ min: 18, max: 19, label: 'Strong', icon: 'i-lucide-shield-check' },
-		{ min: 20, max: 23, label: 'Shielded', icon: 'i-lucide-shield-check' },
-		{ min: 24, max: 27, label: 'Forged', icon: 'i-lucide-pickaxe' },
-		{ min: 28, max: 32, label: 'Max', icon: 'i-lucide-gem' }
-	] as const;
-	const tier = $derived(pow > 0 ? (TIERS.find((t) => pow >= t.min && pow <= t.max) ?? null) : null);
+	/** Named rank bands (shared with every other PoW surface) so any value
+	 * reads like a rank ladder — never a bare "custom". */
+	const tier = $derived(powTierFor(pow));
 	const effCompact = $derived(compact || mini);
 
 	// Device-calibrated time estimates (hashrate is measured live while mining).
 	const calibrated = $derived(powPrefs.state.lastHashrate > 0);
-	const deviceHashrate = $derived(powPrefs.state.lastHashrate || ASSUMED_HASHRATE);
 
-	function estimateMs(bits: number) {
-		return bits <= 0 ? 0 : (2 ** bits / deviceHashrate) * 1000;
-	}
+	/** Fine-tune shortcuts: one tap to a named band instead of dragging a
+	 * 30-step slider. Reaching the far end (28+) stays one extra tap away. */
+	const QUICK_JUMPS = [
+		{ bits: 16, label: 'Solid' },
+		{ bits: 20, label: 'Shielded' },
+		{ bits: 24, label: 'Forged' },
+		{ bits: 28, label: 'Max' }
+	] as const;
 
-	/** Human time estimate: 'instant' | 'under 1 s' | '≈ 35 s' | '≈ 3 min' | '≈ 2 h'. */
-	function estimateLabel(bits: number) {
-		const ms = estimateMs(bits);
-		if (ms <= 0) return 'instant';
-		const s = ms / 1000;
-		if (s < 1) return 'under 1 s';
-		if (s < 60) return `≈ ${Math.round(s)} s`;
-		if (s < 3600) {
-			const m = Math.max(1, Math.round(s / 60));
-			return `≈ ${m} min`;
-		}
-		const h = Math.floor(s / 3600);
-		return `≈ ${h} h ${Math.floor((s % 3600) / 60)} min`;
+	function nudgePow(delta: number) {
+		if (mining) return;
+		pow = Math.min(max, Math.max(0, pow + delta));
 	}
 
 	function applyPreset(bits: number) {
@@ -365,6 +348,17 @@
 						<Icon name="i-lucide-chevron-up" class="size-4" />
 					</button>
 				{/if}
+				<!-- One tap for "what am I looking at?" — the explainer opens in place. -->
+				<button
+					type="button"
+					onclick={() => (about = !about)}
+					aria-expanded={about}
+					aria-label="What is Proof of Work?"
+					title="What is Proof of Work?"
+					class="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-color-primary-500)] active:scale-95"
+				>
+					<Icon name="i-lucide-circle-help" class="size-4" />
+				</button>
 				<div class="text-right leading-tight">
 					<span class="block font-mono text-base font-bold sm:text-lg">
 						<span class="text-[var(--ui-color-primary-500)]">{pow}</span>
@@ -384,6 +378,26 @@
 				{/if}
 			</div>
 		</div>
+
+		<!-- The inevitable question, answered in plain words. Lives above the
+		     state branches so it also works while mining. -->
+		{#if about}
+			<div
+				class="mt-2.5 rounded-lg bg-[var(--ui-bg-muted)] p-2.5 text-[11px] leading-relaxed text-[var(--ui-text-muted)]"
+			>
+				<p>
+					Before publishing, your browser solves a tiny hashing puzzle. The note's ID then starts
+					with zeros — <span class="font-semibold text-[var(--ui-text)]"
+						>proof that real work went into it</span
+					>. Relays use that proof to welcome your note and filter out cheap spam bots — no
+					accounts, no fees.
+				</p>
+				<p class="mt-1.5">
+					More bits = stronger proof, longer wait. Mining runs in a background worker — just keep
+					this tab open while it finishes.
+				</p>
+			</div>
+		{/if}
 
 		{#if mining}
 			<!-- ================= Mining: big, calm telemetry ================= -->
@@ -512,11 +526,19 @@
 					>
 					{calibrated ? 'on this device' : '(rough guess — your first mined note calibrates it)'}.
 				{:else}
-					Mining starts only after you post — right now it will publish instantly.
+					Publishes instantly. Most people pick
+					<button
+						type="button"
+						onclick={() => applyPreset(20)}
+						class="font-semibold text-[var(--ui-color-primary-500)] underline decoration-dotted underline-offset-2 hover:decoration-solid"
+						>Shielded · 20 bits</button
+					>
+					to keep spam bots out.
 				{/if}
 			</p>
 
-			<!-- Power users: raw bits slider behind a disclosure. -->
+			<!-- Power users: precise bits behind a disclosure, but the controls
+			     are tap-first — ±1 steppers and tier jumps, not just a drag. -->
 			<div class="mt-2">
 				<button
 					type="button"
@@ -529,17 +551,41 @@
 						class="size-3"
 					/>
 					Fine-tune difficulty
-					{#if tier === null && pow > 0}
-						<span class="font-mono">· custom {pow} bits</span>
-					{/if}
+					<span class="font-mono font-semibold">· {pow === 0 ? 'off' : `${pow} bits`}</span>
 				</button>
 				{#if advanced}
 					<div class="mt-1.5 rounded-lg bg-[var(--ui-bg-muted)] p-2.5">
-						<div
-							class="flex items-baseline justify-between font-mono text-[10.5px] text-[var(--ui-text-dimmed)]"
-						>
-							<span class="font-bold text-[var(--ui-color-primary-500)]">{pow} bits</span>
-							<span>{pow === 0 ? 'instant' : estimateLabel(pow)}</span>
+						<!-- 1-bit stepper: a tap is faster and more precise than dragging. -->
+						<div class="flex items-center gap-2">
+							<button
+								type="button"
+								onclick={() => nudgePow(-1)}
+								disabled={pow <= 0}
+								aria-label="Lower difficulty by one bit"
+								class="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] transition hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_35%,transparent)] hover:text-[var(--ui-color-primary-500)] active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+							>
+								<Icon name="i-lucide-minus" class="size-4" />
+							</button>
+							<div class="min-w-0 flex-1 text-center leading-tight">
+								<p class="font-mono text-[13px] font-bold text-[var(--ui-color-primary-500)]">
+									{pow} bits
+									<span class="font-sans text-[10px] font-semibold text-[var(--ui-text-muted)]">
+										· {pow === 0 ? 'mining off' : (tier?.label ?? 'Custom')}
+									</span>
+								</p>
+								<p class="mt-0.5 text-[10px] text-[var(--ui-text-dimmed)]">
+									{estimateLabel(pow)}{calibrated ? ' on this device' : ' (estimate)'}
+								</p>
+							</div>
+							<button
+								type="button"
+								onclick={() => nudgePow(1)}
+								disabled={pow >= max}
+								aria-label="Raise difficulty by one bit"
+								class="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] transition hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_35%,transparent)] hover:text-[var(--ui-color-primary-500)] active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+							>
+								<Icon name="i-lucide-plus" class="size-4" />
+							</button>
 						</div>
 						<input
 							type="range"
@@ -555,36 +601,26 @@
 						>
 							<span>0</span><span>{Math.round(max / 2)}</span><span>{max}</span>
 						</div>
-					</div>
-				{/if}
-			</div>
-
-			<!-- The inevitable question, answered in plain words. -->
-			<div class="mt-2">
-				<button
-					type="button"
-					onclick={() => (about = !about)}
-					aria-expanded={about}
-					class="flex items-center gap-1 text-[10.5px] font-bold text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-color-primary-500)]"
-				>
-					<Icon name="i-lucide-circle-help" class="size-3" />
-					What is this?
-				</button>
-				{#if about}
-					<div
-						class="mt-1.5 rounded-lg bg-[var(--ui-bg-muted)] p-2.5 text-[11px] leading-relaxed text-[var(--ui-text-muted)]"
-					>
-						<p>
-							Before publishing, your browser solves a tiny hashing puzzle. The note's ID then
-							starts with zeros — <span class="font-semibold text-[var(--ui-text)]"
-								>proof that real work went into it</span
-							>. Relays use that proof to welcome your note and filter out cheap spam bots — no
-							accounts, no fees.
-						</p>
-						<p class="mt-1.5">
-							More bits = stronger proof, longer wait. Mining runs in a background worker — just
-							keep this tab open while it finishes.
-						</p>
+						<!-- Named jumps: no pixel-hunting for the common bands. -->
+						<div class="mt-2 flex flex-wrap gap-1">
+							{#each QUICK_JUMPS as jump (jump.bits)}
+								<button
+									type="button"
+									onclick={() => (pow = jump.bits)}
+									aria-pressed={pow === jump.bits}
+									title={`${jump.bits} bits · ${jump.label} · ${estimateLabel(jump.bits)}`}
+									class={cn(
+										'rounded-full border px-2 py-1 text-[10px] font-bold transition active:scale-95',
+										pow === jump.bits
+											? 'border-[color-mix(in_oklab,var(--ui-color-primary-500)_45%,transparent)] bg-[color-mix(in_oklab,var(--ui-color-primary-500)_12%,transparent)] text-[var(--ui-color-primary-500)]'
+											: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_30%,transparent)] hover:text-[var(--ui-color-primary-500)]'
+									)}
+								>
+									<span class="font-mono">{jump.bits}</span>
+									{jump.label}
+								</button>
+							{/each}
+						</div>
 					</div>
 				{/if}
 			</div>

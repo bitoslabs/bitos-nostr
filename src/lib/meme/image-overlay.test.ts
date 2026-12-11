@@ -294,4 +294,44 @@ describe('image-overlay', () => {
 			layerRenderKey({ src: 'https://x/sticker.png', bg: { color: '#fff', tolerance: 18 } })
 		).toBe('https://x/sticker.png#bg:#fff:18');
 	});
+
+	it('layerRenderKey changes with the eraser mask and keeps bg + mask distinct', () => {
+		const base = { src: 'https://x/sticker.png', bg: { color: '#fff', tolerance: 18 } };
+		const erased = layerRenderKey({
+			...base,
+			erase: [{ r: 0.05, points: [[0.1, 0.2]] }]
+		});
+		expect(erased.startsWith('https://x/sticker.png#bg:#fff:18+er:')).toBe(true);
+		expect(erased).not.toBe(layerRenderKey(base));
+		expect(layerRenderKey({ src: base.src, erase: [{ r: 0.05, points: [[0.1, 0.2]] }] })).toMatch(
+			/^https:\/\/x\/sticker\.png#er:/
+		);
+	});
+
+	it('round-trips the eraser mask through normalize (wire omits it)', () => {
+		const layer = normalizeImageOverlay({
+			src: 'https://x/sticker.png',
+			erase: [
+				{
+					r: 0.05,
+					points: [
+						[0.1, 0.2],
+						[0.3, 0.4]
+					]
+				}
+			]
+		})!;
+		expect(layer.erase).toEqual([
+			{
+				r: 0.05,
+				points: [
+					[0.1, 0.2],
+					[0.3, 0.4]
+				]
+			}
+		]);
+		// Local-only by design: the compact `meme` tag carries no brush mask.
+		expect('e' in encodeImageOverlay(layer)).toBe(false);
+		expect(decodeImageOverlay(encodeImageOverlay(layer))!.erase).toBeUndefined();
+	});
 });

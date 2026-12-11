@@ -21,6 +21,14 @@ export function registerIcons() {
 		height: 24,
 		body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 20.5s-7.5-4.55-9.45-9.05C1.1 8.1 3.08 4.5 6.62 4.5c2 0 3.42 1.08 4.28 2.25.44.6 1.76.6 2.2 0 .86-1.17 2.28-2.25 4.28-2.25 3.54 0 5.52 3.6 4.07 6.95C19.5 15.95 12 20.5 12 20.5z"/>'
 	});
+	// IconOven "gif" — the shared glyph for every GIF affordance (composer
+	// buttons, story/reply toolbars, GIF picker tabs, Meme Studio surfaces).
+	// Inlined instead of pulling the whole 18k-icon collection.
+	addIcon('iconoven:gif', {
+		width: 24,
+		height: 24,
+		body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><rect width="18.5" height="12.5" x="2.75" y="5.75" rx="3"/><path d="M9.27 10.23A2.5 2.5 0 1 0 10 12H8.25m4.5-2.5v5m2.75 0v-5h3m-3 2.5h2.25"/></g>'
+	});
 	registered = true;
 }
 
@@ -31,5 +39,6 @@ export function toIconify(name: string): string {
 	if (name.startsWith('i-lucide-')) return 'lucide:' + name.slice('i-lucide-'.length);
 	if (name.startsWith('i-solar-')) return 'solar:' + name.slice('i-solar-'.length);
 	if (name.startsWith('i-mdi-')) return 'mdi:' + name.slice('i-mdi-'.length);
+	if (name.startsWith('i-iconoven-')) return 'iconoven:' + name.slice('i-iconoven-'.length);
 	return name;
 }

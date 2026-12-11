@@ -24,7 +24,7 @@
 		readMemeDraft
 	} from '$lib/stores/meme-drafts';
 	import { MemeBatchQueue } from '$lib/stores/meme-batch-queue.svelte';
-	import { powPrefs } from '$lib/stores/pow-prefs.svelte';
+	import { powEstimateLabel, powPrefs } from '$lib/stores/pow-prefs.svelte';
 	import { exportSettings } from '$lib/stores/export-settings.svelte';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
 	import {
@@ -39,6 +39,13 @@
 	import { rewriteMentions } from '$lib/utils/nip27';
 	import type { TrackedMention } from '$lib/utils/mentions';
 	import MemeDrawingSurface from '$lib/components/bitz/MemeDrawingSurface.svelte';
+	import MemeEraseSurface from '$lib/components/bitz/MemeEraseSurface.svelte';
+	import {
+		addEraseStroke,
+		DEFAULT_ERASE_RADIUS,
+		MAX_ERASE_STROKES,
+		removeLastEraseStroke
+	} from '$lib/meme/layer-erase';
 	import { BUDDY_FIGURES, type BuddyFigure } from '$lib/meme/bitz-buddy';
 	import { BITZVERSE_PROPS } from '$lib/meme/bitzverse';
 	import {
@@ -62,9 +69,11 @@
 	import type { StudioSoundSeed } from '$lib/stores/studio-handoff.svelte';
 	import {
 		CUSTOM_SOUND_KEY,
+		MAX_OVERLAYS,
 		MAX_SFX_CUES,
 		MEME_COLORS,
 		makeOverlay,
+		normalizeOverlay,
 		normalizeSfxCue,
 		type MemeFont,
 		type MemeSfxCue,
@@ -94,7 +103,15 @@
 		paintMemeBase,
 		recordMeme
 	} from '$lib/meme/export-pipeline';
-	import { renderVideoMeme } from '$lib/meme/render';
+	import { renderVideoMeme, grabVideoFrame } from '$lib/meme/render';
+	import StudioAiPanel from '$lib/components/studio/ai/StudioAiPanel.svelte';
+	import { audioBlobToClip, bitmapToJpegDataUrl } from '$lib/ai/media-capture';
+	import type {
+		ApplyResult,
+		MemeToolHost,
+		StudioProposalBatch,
+		StudioSnapshot
+	} from '$lib/ai/tools/host';
 	import { exportErrorMessage } from '$lib/meme/export-support';
 	import {
 		DEFAULT_FX_INTENSITY,
@@ -239,7 +256,8 @@
 		| 'draw'
 		| 'gif'
 		| 'fx'
-		| 'templates';
+		| 'templates'
+		| 'ai';
 
 	let {
 		onexit,
@@ -304,30 +322,41 @@
 	const layerAssets = new LayerAssetCache();
 	const layerBitmapFor = (src: string) => layerAssets.bitmaps.get(src) ?? null;
 
-	/** Layers as RENDERED: background cut-outs swap in a processed bitmap key. */
+	/** Layers as RENDERED: cut-outs and brush masks swap in a processed key. */
 	const renderImageLayers = $derived(
-		imageLayers.map((layer) => (layer.bg ? { ...layer, src: layerRenderKey(layer) } : layer))
+		imageLayers.map((layer) => {
+			const key = layerRenderKey(layer);
+			return key === layer.src ? layer : { ...layer, src: key };
+		})
 	);
 
-	/** Keep cut-outs warm when a layer carries a bg hint (add/restore/toggle). */
+	/** Keep processed bitmaps warm when a layer carries a cut-out or mask.
+	 *  Debounced so a fast brush stroke does not encode every intermediate
+	 *  mask (each render allocates a full-size canvas). */
+	let layerRenderTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
-		for (const layer of imageLayers) {
-			if (layer.bg) {
-				void layerAssets.ensureCutout(layer.src, layer.bg, () => {
+		const jobs = imageLayers
+			.filter((layer) => layer.bg || layer.erase?.length)
+			.map((layer) => ({ src: layer.src, bg: layer.bg, erase: layer.erase }));
+		clearTimeout(layerRenderTimer);
+		if (!jobs.length) return;
+		layerRenderTimer = setTimeout(() => {
+			for (const job of jobs) {
+				void layerAssets.ensureLayerRender(job.src, { bg: job.bg, erase: job.erase }, () => {
 					imageLayers = [...imageLayers];
 				});
 			}
-		}
+		}, 120);
+		return () => clearTimeout(layerRenderTimer);
 	});
 
 	/** Exports must not race a still-processing cut-out. */
 	async function ensureCutouts(): Promise<void> {
 		for (const layer of imageLayers) {
-			if (layer.bg) {
-				await layerAssets.ensureCutout(layer.src, layer.bg, () => {
-					imageLayers = [...imageLayers];
-				});
-			}
+			if (!layer.bg && !layer.erase?.length) continue;
+			await layerAssets.ensureLayerRender(layer.src, { bg: layer.bg, erase: layer.erase }, () => {
+				imageLayers = [...imageLayers];
+			});
 		}
 	}
 
@@ -389,6 +418,45 @@
 			})) ?? '#ffffff';
 		patchLayer(layer.id, { bg: { color, tolerance: 24 } });
 	}
+
+	// ---- eraser brush (cut-out cleanup, desktop parity) -----------------------
+	let erasingLayerId = $state<string | null>(null);
+	let eraseBrushPct = $state(Math.round(DEFAULT_ERASE_RADIUS * 100));
+
+	function startLayerErase(id: string): void {
+		selectedLayerId = id;
+		erasingLayerId = id;
+		haptic();
+	}
+
+	function stopLayerErase(): void {
+		erasingLayerId = null;
+	}
+
+	function commitLayerErase(
+		layerId: string,
+		stroke: { points: Array<[number, number]>; r: number }
+	): void {
+		const layer = imageLayers.find((item) => item.id === layerId);
+		if (!layer) return;
+		const patch = addEraseStroke(layer, stroke);
+		if (!patch) {
+			toasts.info(`Eraser strokes cap out at ${MAX_ERASE_STROKES} — undo or clear some`);
+			return;
+		}
+		patchLayer(layerId, patch);
+	}
+
+	function undoLayerErase(layerId: string): void {
+		const layer = imageLayers.find((item) => item.id === layerId);
+		if (!layer?.erase?.length) return;
+		patchLayer(layerId, removeLastEraseStroke(layer.erase));
+	}
+
+	// Selecting another layer (or losing this one) ends the brush.
+	$effect(() => {
+		if (erasingLayerId && selectedLayerId !== erasingLayerId) erasingLayerId = null;
+	});
 
 	function patchLayer(id: string, patch: Partial<MemeImageOverlay>) {
 		imageLayers = imageLayers.map((l) => (l.id === id ? { ...l, ...patch } : l));
@@ -693,7 +761,8 @@
 			panelParam === 'draw' ||
 			panelParam === 'gif' ||
 			panelParam === 'fx' ||
-			panelParam === 'templates'
+			panelParam === 'templates' ||
+			panelParam === 'ai'
 				? panelParam
 				: null
 		)
@@ -1385,6 +1454,225 @@
 		undoDepth = undoStack.length;
 		redoDepth = 0;
 	}
+
+	/* ------------------------------------------------------------------ *
+	 * Studio AI host (mobile parity)
+	 * ------------------------------------------------------------------ */
+
+	/** Captions from an unapplied proposal — ghost-rendered, never exported. */
+	let aiPreviewOverlays = $state<MemeTextOverlay[]>([]);
+
+	function aiHash(parts: unknown): string {
+		const text = JSON.stringify(parts);
+		let hash = 5381;
+		for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+		return (hash >>> 0).toString(36);
+	}
+
+	function aiSnapshot(): StudioSnapshot {
+		const captions = overlays.map((overlay) => ({
+			id: overlay.id,
+			text: overlay.text,
+			x: overlay.x,
+			y: overlay.y,
+			size: overlay.size,
+			color: overlay.color,
+			font: overlay.font,
+			caps: overlay.caps,
+			stroke: overlay.stroke,
+			bar: overlay.bar,
+			...(overlay.startMs !== undefined ? { startMs: overlay.startMs } : {}),
+			...(overlay.endMs !== undefined ? { endMs: overlay.endMs } : {})
+		}));
+		return {
+			mediaKind,
+			durationSec: duration,
+			artboard: artboardId,
+			look: lookId,
+			trim: { startSec: trimStart, endSec: trimEnd ?? duration },
+			playbackRate,
+			captions,
+			counts: {
+				sfx: sfxCues.length,
+				zoom: zoomWindows.length,
+				fx: fxWindows.length,
+				speed: speedWindows.length,
+				layers: imageLayers.length,
+				drawings: drawingGroups.length
+			},
+			// Mobile has no template catalog UI; desktop-only tool stays empty.
+			templates: [],
+			captionLimit: MAX_OVERLAYS,
+			hash: aiHash([
+				mediaKind,
+				Math.round(duration * 10),
+				trimStart,
+				trimEnd,
+				lookId,
+				playbackRate,
+				captions,
+				zoomWindows.length,
+				sfxCues.length
+			])
+		};
+	}
+
+	/** Compact project summary for the assistant (no media bytes). */
+	function aiContext(): string {
+		const lines = [
+			`media: ${mediaKind ?? 'none'}`,
+			`duration: ${duration.toFixed(1)}s`,
+			`artboard: ${artboardId}`,
+			`look: ${lookId}`,
+			`trim: ${trimStart.toFixed(1)}s-${(trimEnd ?? duration).toFixed(1)}s`,
+			`playback: ${playbackRate}x`,
+			`captions: ${overlays.length}/${MAX_OVERLAYS}`
+		];
+		for (const overlay of overlays) {
+			const window =
+				overlay.startMs !== undefined
+					? ` @${(overlay.startMs / 1000).toFixed(1)}-${((overlay.endMs ?? overlay.startMs) / 1000).toFixed(1)}s`
+					: '';
+			lines.push(
+				`- "${overlay.text.slice(0, 80)}" pos(${overlay.x.toFixed(2)},${overlay.y.toFixed(2)}) size=${overlay.size.toFixed(2)} ${overlay.font}${overlay.caps ? ' caps' : ''}${window}`
+			);
+		}
+		lines.push(
+			`tracks: ${sfxCues.length} sfx, ${zoomWindows.length} zoom, ${fxWindows.length} fx, ${speedWindows.length} speed, ${imageLayers.length} image layers`
+		);
+		return lines.join('\n');
+	}
+
+	/** Apply one approved batch as a single mobile undo step. */
+	function applyAiBatch(batch: StudioProposalBatch): ApplyResult {
+		let changed = false;
+		let firstNewId: string | null = null;
+		// Mobile history is snapshot-before-edit (not debounced like desktop).
+		snapshot();
+
+		for (const change of batch.changes) {
+			if (change.op === 'add-captions') {
+				const room = Math.max(0, MAX_OVERLAYS - overlays.length);
+				const take = change.captions
+					.slice(0, room)
+					.map((overlay) => ({ ...overlay, id: crypto.randomUUID() }));
+				if (!take.length) continue;
+				overlays = [...overlays, ...take];
+				firstNewId ??= take[0].id;
+				changed = true;
+			} else if (change.op === 'set-captions') {
+				const next = change.captions
+					.slice(0, MAX_OVERLAYS)
+					.map((overlay) => ({ ...overlay, id: crypto.randomUUID() }));
+				overlays = next;
+				firstNewId = next[0]?.id ?? null;
+				changed = true;
+			} else if (change.op === 'update-caption') {
+				let hit = false;
+				overlays = overlays.map((overlay) => {
+					if (overlay.id !== change.id) return overlay;
+					const normalized = normalizeOverlay({ ...overlay, ...change.patch });
+					if (!normalized) return overlay;
+					hit = true;
+					return normalized;
+				});
+				changed = changed || hit;
+			} else if (change.op === 'remove-captions') {
+				const ids = new Set(change.ids);
+				const next = overlays.filter((overlay) => !ids.has(overlay.id));
+				if (next.length !== overlays.length) {
+					overlays = next;
+					changed = true;
+				}
+			} else if (change.op === 'trim') {
+				const start = Math.max(0, Math.min(change.startSec, Math.max(0, duration - 0.5)));
+				const end = Math.max(start + 0.5, Math.min(change.endSec, duration));
+				trimStart = start;
+				trimEnd = end;
+				if (change.playbackRate) {
+					playbackRate = Math.min(3, Math.max(0.25, change.playbackRate));
+				}
+				changed = true;
+			} else if (change.op === 'look') {
+				lookId = change.lookId;
+				changed = true;
+			} else if (change.op === 'zoom') {
+				const next = normalizeZoomWindows([...zoomWindows, ...change.windows]);
+				if (next.length !== zoomWindows.length) {
+					zoomWindows = next;
+					changed = true;
+				}
+			}
+		}
+
+		aiPreviewOverlays = [];
+		if (!changed) {
+			// Nothing landed: drop the snapshot we just pushed.
+			undoStack.pop();
+			undoDepth = undoStack.length;
+			return { ok: false, reason: 'There was nothing to change.' };
+		}
+		if (firstNewId) selectedId = firstNewId;
+		aiAssisted = true;
+		toasts.success(`${batch.title} — undo with the ↶ button`, 3000);
+		return { ok: true };
+	}
+
+	function aiPreviewCaptions(batch: StudioProposalBatch): MemeTextOverlay[] {
+		const rows: MemeTextOverlay[] = [];
+		for (const change of batch.changes) {
+			if (change.op === 'add-captions' || change.op === 'set-captions') {
+				rows.push(...change.captions);
+			}
+		}
+		return rows.slice(0, MAX_OVERLAYS);
+	}
+
+	/** Small JPEG of the current frame (media scope only). */
+	async function aiCaptureFrame(maxSide = 512): Promise<string | null> {
+		let bitmap: ImageBitmap | null = null;
+		try {
+			if (mediaKind === 'video' && videoEl) {
+				const blob = await grabVideoFrame(videoEl, currentTime);
+				bitmap = await createImageBitmap(blob);
+			} else if (mediaUrl) {
+				const response = await fetch(mediaUrl);
+				if (!response.ok) return null;
+				bitmap = await createImageBitmap(await response.blob());
+			}
+			if (!bitmap) return null;
+			return bitmapToJpegDataUrl(bitmap, maxSide);
+		} catch {
+			return null;
+		} finally {
+			bitmap?.close();
+		}
+	}
+
+	/** Mono WAV clip of the source audio (audio scope only). */
+	async function aiExtractAudio() {
+		if (!mediaUrl) return null;
+		try {
+			const response = await fetch(mediaUrl);
+			if (!response.ok) return null;
+			return await audioBlobToClip(await response.blob());
+		} catch {
+			return null;
+		}
+	}
+
+	const aiHost: MemeToolHost = {
+		snapshot: aiSnapshot,
+		applyBatch: applyAiBatch,
+		previewBatch: (batch) => {
+			aiPreviewOverlays = aiPreviewCaptions(batch);
+		},
+		clearPreview: () => {
+			aiPreviewOverlays = [];
+		},
+		captureFrame: aiCaptureFrame,
+		extractAudioClip: aiExtractAudio
+	};
 
 	function undo() {
 		const prev = undoStack.pop();
@@ -3342,6 +3630,7 @@
 		accent?: boolean;
 	}[] = [
 		{ id: 'meme', icon: 'i-lucide-laugh', label: 'Meme', accent: true },
+		{ id: 'ai', icon: 'i-lucide-bot', label: 'AI', accent: true },
 		{ id: 'text', icon: 'i-lucide-type', label: 'Text' },
 		{ id: 'sticker', icon: 'i-lucide-smile-plus', label: 'Sticker' },
 		{ id: 'draw', icon: 'i-lucide-pencil', label: 'Draw' },
@@ -3389,7 +3678,7 @@
 		],
 		gif: [
 			{ icon: 'i-lucide-gauge', label: 'Speed', action: () => openPanel('trim') },
-			{ icon: 'i-lucide-library', label: 'Library', action: () => openPanel('gif') },
+			{ icon: 'iconoven:gif', label: 'Library', action: () => openPanel('gif') },
 			{ icon: 'i-lucide-droplet', label: 'Looks', action: () => openPanel('look') },
 			{ icon: 'i-lucide-type', label: 'Text', action: () => openPanel('text') },
 			{ icon: 'i-lucide-sticker', label: 'Sticker', action: () => openPanel('sticker') }
@@ -3589,7 +3878,22 @@
 						onpointerup={onLayerPointerUp}
 						onpointercancel={onLayerPointerUp}
 					/>
-					{#if selectedLayerId === layer.id}
+					{#if erasingLayerId === layer.id}
+						<!-- Eraser brush: same box geometry as the image so the trail
+						     lands exactly where the pixels are removed. -->
+						<div
+							class="absolute z-[16] touch-none"
+							style="left:{layer.x * 100}%; top:{layer.y * 100}%; height:{layer.size *
+								100}cqh; aspect-ratio: {layer.aspect || 1}; transform: translate(-50%, -50%)
+							rotate({layer.rotate ?? 0}deg) scaleX({layer.flipH ? -1 : 1}) scaleY({layer.flipV ? -1 : 1});"
+						>
+							<MemeEraseSurface
+								radius={eraseBrushPct / 100}
+								onCommit={(stroke) => commitLayerErase(layer.id, stroke)}
+							/>
+						</div>
+					{/if}
+					{#if selectedLayerId === layer.id && erasingLayerId !== layer.id}
 						<button
 							type="button"
 							onclick={() => removeLayer(layer.id)}
@@ -3642,6 +3946,16 @@
 						{o.caps ? o.text.toUpperCase() : o.text}
 					</div>
 				{/if}
+			{/each}
+
+			<!-- AI proposal preview: ghost captions, never exported. -->
+			{#each aiPreviewOverlays as o (o.id)}
+				<div
+					class="pointer-events-none absolute z-10 max-w-[94%] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-dashed border-warm-500/70 px-1 text-center leading-[1.1] font-bold whitespace-pre-wrap opacity-85"
+					style={overlayStyle(o)}
+				>
+					{o.caps ? o.text.toUpperCase() : o.text}
+				</div>
 			{/each}
 
 			<!-- Draw layer: the shared surface stages strokes live on the artboard
@@ -4177,6 +4491,8 @@
 								<img src={thumb} alt="" class="size-full object-cover" />
 							{:else if item.file && item.file.type.startsWith('video/')}
 								<Icon name="i-lucide-film" class="size-3.5 text-white/50" />
+							{:else if item.file?.type === 'image/gif'}
+								<Icon name="iconoven:gif" class="size-3.5 text-white/50" />
 							{:else}
 								<Icon name="i-lucide-image" class="size-3.5 text-white/50" />
 							{/if}
@@ -4225,6 +4541,11 @@
 	</div>
 
 	<!-- ================= 4. Bottom sheets (URL-driven) ================= -->
+	<StudioSheet open={panel === 'ai'} title="Studio AI" icon="i-lucide-bot" onclose={closeSheet}>
+		<div class="flex h-[68vh] min-h-0 flex-col">
+			<StudioAiPanel context={aiContext} host={aiHost} />
+		</div>
+	</StudioSheet>
 	<StudioSheet
 		open={panel === 'meme'}
 		title="Meme generator"
@@ -4799,6 +5120,65 @@
 								/>
 							</label>
 						{/if}
+						<!-- Eraser brush: rub out what the color fill missed. -->
+						<div class="mt-2 flex items-center gap-2">
+							<button
+								type="button"
+								onclick={() => (erasingLayerId === id ? stopLayerErase() : startLayerErase(id))}
+								aria-pressed={erasingLayerId === id}
+								class="rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {erasingLayerId ===
+								id
+									? 'bg-warm-500 text-white'
+									: 'bg-white/10 text-white/70'}"
+							>
+								{erasingLayerId === id ? 'Erasing…' : 'Erase edges'}
+							</button>
+							{#if layerEditing.erase?.length}
+								<span class="ml-auto text-[10px] text-white/45">
+									{layerEditing.erase.length} stroke{layerEditing.erase.length === 1 ? '' : 's'}
+								</span>
+							{/if}
+						</div>
+						{#if erasingLayerId === id}
+							<label class="mt-2 flex flex-col gap-1">
+								<span class="text-[10.5px] font-bold text-white/45 uppercase">
+									Brush · {eraseBrushPct}%
+								</span>
+								<input
+									type="range"
+									min="1"
+									max="30"
+									step="1"
+									bind:value={eraseBrushPct}
+									class="accent-warm-500"
+								/>
+							</label>
+							<div class="mt-2 flex items-center gap-2">
+								<button
+									type="button"
+									disabled={!layerEditing.erase?.length}
+									onclick={() => undoLayerErase(id)}
+									class="rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white/75 disabled:opacity-30"
+								>
+									Undo
+								</button>
+								<button
+									type="button"
+									disabled={!layerEditing.erase?.length}
+									onclick={() => patchLayer(id, { erase: undefined })}
+									class="rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white/75 disabled:opacity-30"
+								>
+									Clear
+								</button>
+								<button
+									type="button"
+									onclick={stopLayerErase}
+									class="ml-auto rounded-full bg-warm-500 px-2.5 py-1 text-[10.5px] font-bold text-white"
+								>
+									Done
+								</button>
+							</div>
+						{/if}
 					</div>
 				{/if}
 
@@ -5169,12 +5549,7 @@
 	<!-- GIF library sheet (`?panel=gif`): the shared Giphy picker (inline
 	     variant) — trending + search + stickers. Single pick stages through
 	     the fetcher; multi-pick queues the rest for mass production. -->
-	<StudioSheet
-		open={panel === 'gif'}
-		title="GIF library"
-		icon="i-lucide-library"
-		onclose={closeSheet}
-	>
+	<StudioSheet open={panel === 'gif'} title="GIF library" icon="iconoven:gif" onclose={closeSheet}>
 		<div class="mb-2 flex rounded-full bg-black/40 p-1">
 			<button
 				type="button"
@@ -6091,7 +6466,11 @@
 				<div class="rounded-xl bg-black/40 p-2.5">
 					<button
 						type="button"
-						onclick={() => (showPow = !showPow)}
+						onclick={() => {
+							showPow = !showPow;
+							// The switch promises mining; never leave it armed at 0 bits.
+							if (showPow && pow < 8) pow = 20;
+						}}
 						aria-pressed={showPow}
 						class="flex w-full items-center justify-between gap-2 text-left"
 					>
@@ -6108,9 +6487,9 @@
 						</span>
 					</button>
 					{#if showPow}
-						<label class="mt-2.5 flex flex-col gap-1.5">
+						<div class="mt-2.5 flex flex-col gap-1.5">
 							<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
-								Difficulty · {pow} bits
+								Difficulty · {pow} bits · {powEstimateLabel(pow)}
 							</span>
 							<input
 								type="range"
@@ -6118,13 +6497,30 @@
 								max="32"
 								step="1"
 								value={pow}
+								aria-label="Proof of Work difficulty"
 								oninput={(e) => (pow = Number(e.currentTarget.value))}
 								class="accent-warm-500"
 							/>
+							<!-- Named jumps: the slider alone is fiddly on a phone. -->
+							<div class="flex flex-wrap gap-1.5">
+								{#each [16, 20, 24] as bits (bits)}
+									<button
+										type="button"
+										onclick={() => (pow = bits)}
+										aria-pressed={pow === bits}
+										class="rounded-full border px-2 py-1 text-[10px] font-bold transition {pow ===
+										bits
+											? 'border-warm-500 bg-warm-500/15 text-warm-400'
+											: 'border-white/15 text-white/50'}"
+									>
+										{bits} bits
+									</button>
+								{/each}
+							</div>
 							<span class="text-[10.5px] leading-relaxed text-white/40">
 								Higher = rarer and slower to mine. Progress shows live while publishing.
 							</span>
-						</label>
+						</div>
 					{/if}
 				</div>
 			{/if}

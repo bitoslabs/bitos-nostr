@@ -10,6 +10,7 @@
 	import AccountIdentityBadges from '$lib/components/ui/AccountIdentityBadges.svelte';
 	import AppearanceSettings from '$lib/components/settings/AppearanceSettings.svelte';
 	import AlgorithmSettings from '$lib/components/settings/AlgorithmSettings.svelte';
+	import AiSettings from '$lib/components/settings/AiSettings.svelte';
 	import MediaSettings from '$lib/components/settings/MediaSettings.svelte';
 	import PrivacyNotificationSettings from '$lib/components/settings/PrivacyNotificationSettings.svelte';
 	import SecuritySettings from '$lib/components/settings/SecuritySettings.svelte';
@@ -815,6 +816,11 @@
 			<!-- MEDIA & UPLOADS -->
 			{#if section === 'media'}
 				<MediaSettings />
+			{/if}
+
+			<!-- STUDIO AI (provider, consent, model) -->
+			{#if section === 'ai'}
+				<AiSettings />
 			{/if}
 			{#if section === 'language' || section === 'help' || section === 'about'}
 				<SupportSettings {section} />

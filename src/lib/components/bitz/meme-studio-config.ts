@@ -113,7 +113,7 @@ export const PICK_FORMATS: Array<MemeMediaFormatOption & { id: MemeMediaFormat; 
 			id: 'gif',
 			label: 'GIF meme',
 			hint: 'animated, keeps motion',
-			icon: 'i-lucide-film',
+			icon: 'iconoven:gif',
 			accept: 'image/gif'
 		},
 		{

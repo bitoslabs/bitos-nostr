@@ -149,7 +149,7 @@
 			triggerActiveClass="border-warm-500/50 text-warm-600"
 		>
 			{#snippet trigger()}
-				<Icon name="i-lucide-image-play" class="size-4 text-warm-500" />
+				<Icon name="iconoven:gif" class="size-4 text-warm-500" />
 				<span class="flex-1 text-left">GIF &amp; sticker library</span>
 				<Icon name="i-lucide-chevron-right" class="size-3.5 text-[var(--ui-text-muted)]" />
 			{/snippet}

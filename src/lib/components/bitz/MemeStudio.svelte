@@ -41,7 +41,13 @@
 	import { toasts } from '$lib/stores/toasts.svelte';
 	import { soundIO } from '$lib/stores/meme-sound-io.svelte';
 	import { bitzSession, type ReelNote } from '$lib/stores/bitz-session.svelte';
-	import { extractVideoAudio } from '$lib/meme/sound-from-video';
+	import {
+		encodeWav,
+		extractVideoAudio,
+		MAX_VIDEO_SOUND_SECONDS,
+		monoMix,
+		trimTo
+	} from '$lib/meme/sound-from-video';
 	import { sharedSoundsStore } from '$lib/stores/meme-shared-sounds.svelte';
 	import { fetchSourceFile, MAX_SOURCE_BYTES } from '$lib/meme/source-fetch';
 	import { memeTemplates } from '$lib/stores/meme-templates.svelte';
@@ -56,6 +62,8 @@
 	} from '$lib/meme/suggestion-audio';
 	import type { MemeSuggestion, ZoomWindow } from '$lib/ai/suggest';
 	import type { SmartResolution } from '$lib/ai/smart-templates';
+	import { AI_ENABLED } from '$lib/ai/config';
+	import StudioAiPanel from '$lib/components/studio/ai/StudioAiPanel.svelte';
 	import {
 		createMemeDraftWriter,
 		draftDrawingGroups,
@@ -69,11 +77,18 @@
 	import { formatDuration } from '$lib/utils/format';
 	import {
 		MAX_OVERLAYS,
+		normalizeOverlay,
 		overlayVisibleAt,
 		makeOverlay,
 		type MemeFont,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
+	import type {
+		MemeToolHost,
+		StudioAudioClip,
+		StudioProposalBatch,
+		StudioSnapshot
+	} from '$lib/ai/tools/host';
 	import {
 		canRenderVideoMeme,
 		grabVideoFrame,
@@ -95,6 +110,12 @@
 		layerRenderKey,
 		type MemeImageOverlay
 	} from '$lib/meme/image-overlay';
+	import {
+		addEraseStroke,
+		DEFAULT_ERASE_RADIUS,
+		MAX_ERASE_STROKES,
+		removeLastEraseStroke
+	} from '$lib/meme/layer-erase';
 	import { buddyFigure, isBuddySrc } from '$lib/meme/bitz-buddy';
 	import { layerMotionCss, layerMotionOf } from '$lib/meme/layer-motion';
 	import {
@@ -236,6 +257,7 @@
 	import MemeExpertClipPanel from '$lib/components/bitz/MemeExpertClipPanel.svelte';
 	import MemeStageMediaControls from '$lib/components/bitz/MemeStageMediaControls.svelte';
 	import MemeDrawingSurface from '$lib/components/bitz/MemeDrawingSurface.svelte';
+	import MemeEraseSurface from '$lib/components/bitz/MemeEraseSurface.svelte';
 	import MemeTimelineQuickActions from '$lib/components/bitz/MemeTimelineQuickActions.svelte';
 	import MemeTimelineImagePicker from '$lib/components/bitz/MemeTimelineImagePicker.svelte';
 	import MemeImageLayerTools from '$lib/components/bitz/MemeImageLayerTools.svelte';
@@ -981,7 +1003,8 @@
 		| 'fx'
 		| 'zoom'
 		| 'speed'
-		| 'draw';
+		| 'draw'
+		| 'ai';
 	let activeTool = $state<ToolId | null>(null);
 	const toolTitle = $derived(
 		activeTool === 'templates'
@@ -1004,12 +1027,266 @@
 											? 'Speed ramps'
 											: activeTool === 'draw'
 												? 'Draw'
-												: ''
+												: activeTool === 'ai'
+													? 'Studio AI'
+													: ''
 	);
 	function openTool(tool: ToolId) {
 		popovers.close();
 		activeTool = tool;
 	}
+
+	/** Compact project summary for the assistant (no media bytes, no keys). */
+	function aiContext(): string {
+		const lines = [
+			`media: ${mediaKind ?? 'none'}`,
+			`duration: ${timelineDurationSec.toFixed(1)}s`,
+			`artboard: ${artboardId}`,
+			`look: ${lookId}`,
+			`trim: ${trimStartSec.toFixed(1)}s-${(trimEndSec ?? timelineDurationSec).toFixed(1)}s`,
+			`playback: ${playbackRate}x`,
+			`captions: ${overlays.length}/${MAX_OVERLAYS}`
+		];
+		for (const overlay of overlays) {
+			const window =
+				overlay.startMs !== undefined
+					? ` @${(overlay.startMs / 1000).toFixed(1)}-${((overlay.endMs ?? overlay.startMs) / 1000).toFixed(1)}s`
+					: '';
+			lines.push(
+				`- "${overlay.text.slice(0, 80)}" pos(${overlay.x.toFixed(2)},${overlay.y.toFixed(2)}) size=${overlay.size.toFixed(2)} ${overlay.font}${overlay.caps ? ' caps' : ''}${window}`
+			);
+		}
+		lines.push(
+			`tracks: ${sfxCues.length} sfx, ${zoomWindows.length} zoom, ${fxWindows.length} fx, ${speedWindows.length} speed, ${imageLayers.length} image layers`
+		);
+		if (caption.trim()) lines.push(`post caption: "${caption.slice(0, 160)}"`);
+		return lines.join('\n');
+	}
+
+	// ---- Studio AI host (P2/P3) -------------------------------------------------
+	/** Captions from an unapplied proposal — ghost-rendered, never exported. */
+	let aiPreviewOverlays = $state<MemeTextOverlay[]>([]);
+
+	/** Stable-ish fingerprint so a proposal dies if the project moves. */
+	function aiHash(parts: unknown): string {
+		const text = JSON.stringify(parts);
+		let hash = 5381;
+		for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+		return (hash >>> 0).toString(36);
+	}
+
+	function aiSnapshot(): StudioSnapshot {
+		const captions = overlays.map((overlay) => ({
+			id: overlay.id,
+			text: overlay.text,
+			x: overlay.x,
+			y: overlay.y,
+			size: overlay.size,
+			color: overlay.color,
+			font: overlay.font,
+			caps: overlay.caps,
+			stroke: overlay.stroke,
+			bar: overlay.bar,
+			...(overlay.startMs !== undefined ? { startMs: overlay.startMs } : {}),
+			...(overlay.endMs !== undefined ? { endMs: overlay.endMs } : {})
+		}));
+		return {
+			mediaKind,
+			durationSec: timelineDurationSec,
+			artboard: artboardId,
+			look: lookId,
+			trim: { startSec: trimStartSec, endSec: trimEndSec ?? timelineDurationSec },
+			playbackRate,
+			captions,
+			counts: {
+				sfx: sfxCues.length,
+				zoom: zoomWindows.length,
+				fx: fxWindows.length,
+				speed: speedWindows.length,
+				layers: imageLayers.length,
+				drawings: drawingGroups.length
+			},
+			templates: TEMPLATES.map((template) => ({
+				id: template.id,
+				label: template.label,
+				slots: template.overlays().length
+			})),
+			captionLimit: MAX_OVERLAYS,
+			hash: aiHash([
+				mediaKind,
+				Math.round(timelineDurationSec * 10),
+				trimStartSec,
+				trimEndSec,
+				lookId,
+				playbackRate,
+				captions,
+				zoomWindows.length,
+				sfxCues.length
+			])
+		};
+	}
+
+	/** Apply one approved batch as a single undoable history step. */
+	function applyAiBatch(batch: StudioProposalBatch): { ok: true } | { ok: false; reason: string } {
+		let changed = false;
+		let firstNewId: string | null = null;
+
+		for (const change of batch.changes) {
+			if (change.op === 'add-captions') {
+				const room = Math.max(0, MAX_OVERLAYS - overlays.length);
+				const take = change.captions.slice(0, room).map((overlay) => ({
+					...overlay,
+					id: crypto.randomUUID()
+				}));
+				if (!take.length) continue;
+				overlays = [...overlays, ...take];
+				firstNewId ??= take[0].id;
+				changed = true;
+			} else if (change.op === 'set-captions') {
+				const next = change.captions
+					.slice(0, MAX_OVERLAYS)
+					.map((overlay) => ({ ...overlay, id: crypto.randomUUID() }));
+				overlays = next;
+				firstNewId = next[0]?.id ?? null;
+				changed = true;
+			} else if (change.op === 'update-caption') {
+				let hit = false;
+				overlays = overlays.map((overlay) => {
+					if (overlay.id !== change.id) return overlay;
+					const normalized = normalizeOverlay({ ...overlay, ...change.patch });
+					if (!normalized) return overlay;
+					hit = true;
+					return normalized;
+				});
+				changed = changed || hit;
+			} else if (change.op === 'remove-captions') {
+				const ids = new Set(change.ids);
+				const next = overlays.filter((overlay) => !ids.has(overlay.id));
+				if (next.length !== overlays.length) {
+					overlays = next;
+					changed = true;
+				}
+			} else if (change.op === 'trim') {
+				const duration = timelineDurationSec;
+				const start = Math.max(0, Math.min(change.startSec, Math.max(0, duration - 0.5)));
+				const end = Math.max(start + 0.5, Math.min(change.endSec, duration));
+				trimStartSec = start;
+				trimEndSec = end;
+				if (change.playbackRate) {
+					playbackRate = Math.min(3, Math.max(0.25, change.playbackRate));
+				}
+				clampPlayheadToTrimWindow();
+				changed = true;
+			} else if (change.op === 'look') {
+				lookId = change.lookId;
+				changed = true;
+			} else if (change.op === 'zoom') {
+				const next = normalizeZoomWindows([...zoomWindows, ...change.windows]);
+				if (next.length !== zoomWindows.length) {
+					zoomWindows = next;
+					changed = true;
+				}
+			}
+		}
+
+		aiPreviewOverlays = [];
+		if (!changed) return { ok: false, reason: 'There was nothing to change.' };
+
+		if (firstNewId) {
+			selectedId = firstNewId;
+			timingId = null;
+		}
+		// Provenance (AI-004): the creator accepted a machine-assisted edit.
+		aiAssisted = true;
+		toasts.success(`${batch.title} — undo with ⌘Z`, 3500);
+		return { ok: true };
+	}
+
+	function aiPreviewCaptions(batch: StudioProposalBatch): MemeTextOverlay[] {
+		const rows: MemeTextOverlay[] = [];
+		for (const change of batch.changes) {
+			if (change.op === 'add-captions' || change.op === 'set-captions') {
+				rows.push(...change.captions);
+			}
+		}
+		return rows.slice(0, MAX_OVERLAYS);
+	}
+
+	/** Base64 for transport (no data: prefix) — chunked to avoid arg limits. */
+	function aiBase64(bytes: Uint8Array): string {
+		let binary = '';
+		const chunk = 0x8000;
+		for (let i = 0; i < bytes.length; i += chunk) {
+			binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+		}
+		return btoa(binary);
+	}
+
+	/** Small JPEG of the current frame — only called with the media scope on. */
+	async function aiCaptureFrame(maxSide = 512): Promise<string | null> {
+		let bitmap: ImageBitmap | null = null;
+		try {
+			if (mediaKind === 'video' && stageVideo) {
+				const blob = await grabVideoFrame(stageVideo, currentSourceSec());
+				bitmap = await createImageBitmap(blob);
+			} else if (file) {
+				bitmap = await createImageBitmap(file);
+			}
+			if (!bitmap) return null;
+			const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+			canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+			const ctx = canvas.getContext('2d');
+			if (!ctx) return null;
+			ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+			return canvas.toDataURL('image/jpeg', 0.72);
+		} catch {
+			return null;
+		} finally {
+			bitmap?.close();
+		}
+	}
+
+	/** Mono WAV clip of the source audio — only called with the audio scope on. */
+	async function aiExtractAudio(): Promise<StudioAudioClip | null> {
+		if (!file) return null;
+		let ctx: AudioContext | null = null;
+		try {
+			ctx = new AudioContext();
+			const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+			if (!buffer.length) return null;
+			const channels: Float32Array[] = [];
+			for (let c = 0; c < buffer.numberOfChannels; c += 1) {
+				channels.push(buffer.getChannelData(c).slice());
+			}
+			const mono = trimTo(monoMix(channels), buffer.sampleRate, MAX_VIDEO_SOUND_SECONDS);
+			const wav = encodeWav(mono, buffer.sampleRate);
+			return {
+				base64: aiBase64(wav),
+				mimeType: 'audio/wav',
+				fileName: 'studio-clip.wav',
+				durationSec: mono.length / buffer.sampleRate
+			};
+		} catch {
+			return null;
+		} finally {
+			void ctx?.close().catch(() => undefined);
+		}
+	}
+
+	const aiHost: MemeToolHost = {
+		snapshot: aiSnapshot,
+		applyBatch: applyAiBatch,
+		previewBatch: (batch) => {
+			aiPreviewOverlays = aiPreviewCaptions(batch);
+		},
+		clearPreview: () => {
+			aiPreviewOverlays = [];
+		},
+		captureFrame: aiCaptureFrame,
+		extractAudioClip: aiExtractAudio
+	};
 
 	let drawingTool = $state<DrawingTool>('pen');
 	let drawingColor = $state('#ffffff');
@@ -2016,24 +2293,38 @@
 	const layerAssets = new LayerAssetCache();
 
 	/**
-	 * Layers as RENDERED: a background cut-out swaps the asset key to the
-	 * processed bitmap (`src#bg:color:tolerance`) while the layer's real src
-	 * stays untouched for drafts/remix. Everything that paints or exports uses
-	 * this array; editing keeps using `imageLayers`.
+	 * Layers as RENDERED: a background cut-out or eraser mask swaps the asset
+	 * key to the processed bitmap (`src#…`) while the layer's real src stays
+	 * untouched for drafts/remix. `baseSrc` lets the stage keep showing the
+	 * unprocessed bitmap while the new variant is still encoding (no
+	 * placeholder flash between brush strokes).
 	 */
-	const renderImageLayers = $derived(
-		imageLayers.map((layer) => (layer.bg ? { ...layer, src: layerRenderKey(layer) } : layer))
+	type RenderLayer = MemeImageOverlay & { baseSrc?: string };
+	const renderImageLayers = $derived.by<RenderLayer[]>(() =>
+		imageLayers.map((layer) => {
+			const key = layerRenderKey(layer);
+			return key === layer.src ? layer : { ...layer, src: key, baseSrc: layer.src };
+		})
 	);
 
-	/** Keep the cut-out cache warm whenever a layer's bg hint exists/changes. */
+	/** Keep the processed-bitmap cache warm whenever a layer's edits change.
+	 *  Debounced: every brush stroke is a new key, and encoding each
+	 *  intermediate mask would allocate a full-size canvas per stroke. */
+	let layerRenderTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
-		for (const layer of imageLayers) {
-			if (layer.bg) {
-				void layerAssets.ensureCutout(layer.src, layer.bg, () => {
+		const jobs = imageLayers
+			.filter((layer) => layer.bg || layer.erase?.length)
+			.map((layer) => ({ src: layer.src, bg: layer.bg, erase: layer.erase }));
+		clearTimeout(layerRenderTimer);
+		if (!jobs.length) return;
+		layerRenderTimer = setTimeout(() => {
+			for (const job of jobs) {
+				void layerAssets.ensureLayerRender(job.src, { bg: job.bg, erase: job.erase }, () => {
 					imageLayers = [...imageLayers];
 				});
 			}
-		}
+		}, 120);
+		return () => clearTimeout(layerRenderTimer);
 	});
 
 	/** Bitmap decode -> cache; reallocates imageLayers so the layer rows and
@@ -2210,6 +2501,61 @@
 		patchLayer(layer.id, { bg: { color, tolerance: 24 } });
 	}
 
+	// ---- eraser brush (cut-out cleanup) ---------------------------------------
+	/** Layer whose box shows the brush surface; null = not erasing. */
+	let erasingLayerId = $state<string | null>(null);
+	/** Brush size as a percentage of the layer box's shorter side. */
+	let eraseBrushPct = $state(Math.round(DEFAULT_ERASE_RADIUS * 100));
+	const erasingLayer = $derived(imageLayers.find((layer) => layer.id === erasingLayerId) ?? null);
+
+	function startLayerErase(id: string): void {
+		const layer = imageLayers.find((item) => item.id === id);
+		if (!layer) return;
+		selectedLayerId = id;
+		selectedId = null;
+		selectedDrawingGroupId = null;
+		selectedCueId = null;
+		selectedBaseTrack = false;
+		timingId = null;
+		extraSelection = [];
+		erasingLayerId = id;
+	}
+
+	function stopLayerErase(): void {
+		erasingLayerId = null;
+	}
+
+	/** Commit one brush stroke: local box points → normalized image space. */
+	function commitLayerErase(
+		layerId: string,
+		stroke: { points: Array<[number, number]>; r: number }
+	): void {
+		const layer = imageLayers.find((item) => item.id === layerId);
+		if (!layer) return;
+		const patch = addEraseStroke(layer, stroke);
+		if (!patch) {
+			toasts.info(`Eraser strokes cap out at ${MAX_ERASE_STROKES} — undo or clear some`);
+			return;
+		}
+		patchLayer(layerId, patch);
+	}
+
+	function undoLayerErase(layerId: string): void {
+		const layer = imageLayers.find((item) => item.id === layerId);
+		if (!layer?.erase?.length) return;
+		patchLayer(layerId, removeLastEraseStroke(layer.erase));
+	}
+
+	function clearLayerErase(layerId: string): void {
+		patchLayer(layerId, { erase: undefined });
+	}
+
+	// Leaving the layer (or losing it) ends the brush — the surface follows
+	// the selection, so a stale id would paint the wrong image.
+	$effect(() => {
+		if (erasingLayerId && selectedLayerId !== erasingLayerId) erasingLayerId = null;
+	});
+
 	function patchLayer(id: string, patch: Partial<MemeImageOverlay>) {
 		imageLayers = imageLayers.map((l) => (l.id === id ? { ...l, ...patch } : l));
 	}
@@ -2332,7 +2678,10 @@
 		}
 		// Swap the row; per-src assets follow (release the old src when this
 		// was its last reference, remember bytes + decode the new bitmap).
-		imageLayers = imageLayers.map((l) => (l.id === id ? { ...l, src, aspect } : l));
+		// The brush mask belonged to the OLD pixels, so it does not carry over.
+		imageLayers = imageLayers.map((l) =>
+			l.id === id ? { ...l, src, aspect, erase: undefined } : l
+		);
 		if (!imageLayers.some((l) => l.src === original.src && l.id !== id)) {
 			layerAssets.release(original.src);
 		}
@@ -2798,6 +3147,7 @@
 		selectedCueId = null;
 		selectedDrawingGroupId = null;
 		selectedBaseTrack = false;
+		erasingLayerId = null;
 	}
 
 	/** ⌘/⇧-click: add or remove one object without losing the primary one. */
@@ -2853,7 +3203,7 @@
 	}
 
 	function startMarquee(event: PointerEvent): void {
-		if (busy || drawActive) return;
+		if (busy || drawActive || erasingLayerId) return;
 		// Objects own their own pointerdown (and stop it); anything else is the
 		// stage surface, including the media itself.
 		const target = event.target as HTMLElement | null;
@@ -3265,6 +3615,17 @@
 	function overlayPx(overlay: MemeTextOverlay): number {
 		const height = stageBox?.clientHeight || 480;
 		return Math.max(10, overlay.size * height);
+	}
+
+	/** One styling expression for real overlays and AI ghost previews. */
+	function overlayCss(overlay: MemeTextOverlay): string {
+		const shadow = overlay.stroke
+			? 'text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8);'
+			: '';
+		const bar = overlay.bar
+			? 'background: rgba(0,0,0,0.55); border-radius: 0.25em; padding: 0.1em 0.35em;'
+			: '';
+		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${overlayPx(overlay)}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`
@@ -4539,9 +4900,14 @@
 				const src = layer.src;
 				// Cut-out layers export from the processed PNG — make sure it exists
 				// before recording starts (the stage effect may still be running).
-				const ready = layer.bg
-					? await layerAssets.ensureCutout(src, layer.bg, () => (imageLayers = [...imageLayers]))
-					: await cacheLayerBitmap(src);
+				const ready =
+					layer.bg || layer.erase?.length
+						? await layerAssets.ensureLayerRender(
+								src,
+								{ bg: layer.bg, erase: layer.erase },
+								() => (imageLayers = [...imageLayers])
+							)
+						: await cacheLayerBitmap(src);
 				if (!ready) missing.push(i + 1);
 				// Animated-image decode retry right before recording — held bytes make this
 				// local and certain; failure means the layer freezes at frame 1.
@@ -5212,6 +5578,20 @@
 			return;
 		}
 		if (isTypingTarget(event.target)) return;
+		// The eraser brush owns the stage while active: Escape leaves it, and
+		// ⌫ steps back one stroke instead of deleting the whole layer.
+		if (erasingLayerId) {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				erasingLayerId = null;
+				return;
+			}
+			if (event.key === 'Delete' || event.key === 'Backspace') {
+				event.preventDefault();
+				undoLayerErase(erasingLayerId);
+				return;
+			}
+		}
 		if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
 			event.preventDefault();
 			void submit();
@@ -5743,6 +6123,56 @@
 										onpointerup={endStagePointer}
 										onpointercancel={endStagePointer}
 									>
+										<!-- Eraser brush bar: brush size + stroke undo, floating over
+										     the image being painted. `data-stage-object` keeps its
+										     clicks from starting a marquee. -->
+										{#if erasingLayer}
+											<div
+												data-stage-object="erase-tools"
+												class="absolute top-2 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-warm-500/40 bg-black/80 px-2.5 py-1.5 text-white shadow-lg backdrop-blur"
+											>
+												<Icon name="i-lucide-eraser" class="size-3.5 shrink-0 text-warm-400" />
+												<input
+													type="range"
+													min="1"
+													max="30"
+													step="1"
+													bind:value={eraseBrushPct}
+													aria-label="Eraser brush size"
+													title="Brush size"
+													class="w-14 accent-warm-500"
+												/>
+												<span class="w-6 text-right font-mono text-[9px] text-white/60"
+													>{eraseBrushPct}%</span
+												>
+												<button
+													type="button"
+													disabled={!erasingLayer.erase?.length}
+													onclick={() => undoLayerErase(erasingLayer.id)}
+													title="Undo the last stroke (⌫)"
+													class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold text-white/75 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+												>
+													Undo
+												</button>
+												<button
+													type="button"
+													disabled={!erasingLayer.erase?.length}
+													onclick={() => clearLayerErase(erasingLayer.id)}
+													title="Remove every erased stroke"
+													class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold text-white/75 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+												>
+													Clear
+												</button>
+												<button
+													type="button"
+													onclick={stopLayerErase}
+													title="Leave the eraser (Esc)"
+													class="rounded-full bg-warm-500 px-2 py-0.5 text-[9.5px] font-bold text-white transition hover:bg-warm-600"
+												>
+													Done
+												</button>
+											</div>
+										{/if}
 										<!-- Center guides: only while a caption/layer is snapped. -->
 										{#if stageSnap.x || stageSnap.y}
 											<div class="pointer-events-none absolute inset-0 z-40">
@@ -5981,19 +6411,23 @@
 													)
 														? 'bg-warm-500/15 ring-1 ring-warm-500/60'
 														: 'hover:bg-white/5'}"
-													style="left:{overlay.x * 100}%; top:{overlay.y *
-														100}%; color:{overlay.color}; font-family:{fontStack(
-														overlay.font
-													)}; font-size:{overlayPx(overlay)}px; {overlay.stroke
-														? 'text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8);'
-														: ''}{overlay.bar
-														? 'background: rgba(0,0,0,0.55); border-radius: 0.25em; padding: 0.1em 0.35em;'
-														: ''}{overlayFxStyle(overlay)}"
+													style={overlayCss(overlay)}
 													aria-label={`Caption ${i + 1}: ${overlay.text}`}
 												>
 													{overlay.caps ? overlay.text.toUpperCase() : overlay.text}
 												</button>
 											{/if}
+										{/each}
+
+										<!-- AI proposal preview: ghost captions from an unapplied
+										     suggestion. Pointer-events off, never exported. -->
+										{#each aiPreviewOverlays as overlay (overlay.id)}
+											<div
+												class="pointer-events-none absolute max-w-[94%] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-dashed border-warm-500/70 px-1 text-center leading-[1.12] font-bold whitespace-pre-wrap opacity-85"
+												style={overlayCss(overlay)}
+											>
+												{overlay.caps ? overlay.text.toUpperCase() : overlay.text}
+											</div>
 										{/each}
 
 										<!-- Live image layers: movable + resizable via the shared
@@ -6032,15 +6466,17 @@
 														1}; filter:{layerLookCss(layer)};"
 													aria-label={`Image layer ${li + 1}`}
 												>
-													{#if layerAssets.bitmaps.has(layer.src)}
+													{#if layerAssets.bitmaps.has(layer.src) || (layer.baseSrc && layerAssets.bitmaps.has(layer.baseSrc))}
 														<!-- Crop preview (user ask 2026-08-26): with a crop, the box
-												     shows ONLY the cropped region — the full bitmap sits inside
-												     at scaled negative insets, mirroring the exact source-rect
-												     the export draws (paintImageOverlays). -->
+													     shows ONLY the cropped region — the full bitmap sits inside
+													     at scaled negative insets, mirroring the exact source-rect
+													     the export draws (paintImageOverlays). -->
 														{#if layer.crop}
 															<div class="pointer-events-none relative size-full overflow-hidden">
 																<img
-																	src={layerAssets.renderSrcs.get(layer.src) ?? layer.src}
+																	src={layerAssets.renderSrcs.get(layer.src) ??
+																		layerAssets.renderSrcs.get(layer.baseSrc ?? '') ??
+																		layer.src}
 																	alt=""
 																	crossOrigin="anonymous"
 																	class="absolute max-h-none max-w-none select-none {layerAssets.bitmaps.get(
@@ -6059,7 +6495,9 @@
 															</div>
 														{:else}
 															<img
-																src={layerAssets.renderSrcs.get(layer.src) ?? layer.src}
+																src={layerAssets.renderSrcs.get(layer.src) ??
+																	layerAssets.renderSrcs.get(layer.baseSrc ?? '') ??
+																	layer.src}
 																alt=""
 																crossOrigin="anonymous"
 																class="pointer-events-none max-h-full max-w-full select-none {layerAssets.bitmaps.get(
@@ -6077,7 +6515,15 @@
 															{layerBusy ? 'loading…' : 'IMG'}
 														</span>
 													{/if}
-													{#if selectedLayerId === layer.id}
+													{#if erasingLayerId === layer.id}
+														<!-- Brush surface: sits INSIDE the box, so its local
+													     coordinates already include rotation/flip. -->
+														<MemeEraseSurface
+															radius={eraseBrushPct / 100}
+															onCommit={(stroke) => commitLayerErase(layer.id, stroke)}
+														/>
+													{/if}
+													{#if selectedLayerId === layer.id && erasingLayerId !== layer.id}
 														<!-- Resize handle: bottom-right corner, pointer-down starts
 											     size mode (patched via the stage move handler).
 											     stopPropagation keeps the layer's own move-grab from
@@ -6343,6 +6789,25 @@
 							{:else}
 								<!-- Tool grid: two columns of tiles with live hints. -->
 								<div class="grid shrink-0 grid-cols-2 gap-1.5">
+									{#if AI_ENABLED}
+										<button
+											type="button"
+											onclick={() => openTool('ai')}
+											class="group flex flex-col items-start gap-1 rounded-xl border border-warm-500/30 bg-warm-500/10 px-2 py-2 text-left transition hover:border-warm-500/50 hover:bg-warm-500/15 active:scale-[0.98]"
+										>
+											<span
+												class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											>
+												<Icon name="i-lucide-sparkles" class="size-4" />
+											</span>
+											<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+												Studio AI
+											</span>
+											<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+												ask · approve
+											</span>
+										</button>
+									{/if}
 									<button
 										type="button"
 										onclick={() => openTool('templates')}
@@ -7223,6 +7688,8 @@
 									onRemove={removeSpeedWindow}
 									onEnableTimeline={activateTimeline}
 								/>
+							{:else if activeTool === 'ai'}
+								<StudioAiPanel context={aiContext} host={aiHost} />
 							{/if}
 						</div>
 					{/snippet}
@@ -7240,6 +7707,8 @@
 							onOpenCropLayer={openLayerCrop}
 							canRemoveBgFor={(src) => !layerAssets.isAnimatedSource(src)}
 							onRemoveBg={(layer) => void enableLayerCutout(layer)}
+							{erasingLayerId}
+							onEraseLayer={(layer) => startLayerErase(layer.id)}
 							onArrangeLayer={arrangeLayer}
 							onReplaceLayer={(id) => {
 								replaceLayerForId = id;

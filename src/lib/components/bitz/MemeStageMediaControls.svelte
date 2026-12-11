@@ -80,7 +80,7 @@
 			triggerClass="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 			triggerActiveClass="bg-warm-500/15 text-warm-600"
 		>
-			{#snippet trigger()}<Icon name="i-lucide-film" class="size-3" /> GIFs {#if staging}<Icon
+			{#snippet trigger()}<Icon name="iconoven:gif" class="size-3" /> GIFs {#if staging}<Icon
 						name="i-lucide-loader-circle"
 						class="size-3 animate-spin"
 					/>{/if}{/snippet}

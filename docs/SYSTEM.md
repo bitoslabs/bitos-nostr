@@ -153,6 +153,30 @@ account switcher. Protected prefixes (`lib/auth/access.ts`): `/messages`,
   editor objects (never direct-to-wire). Smart templates self-score per clip.
 - No network AI calls exist in the codebase. `ai/consent.ts` is a consent
   gate for a future cloud tier — currently unwired (§9).
+- **Studio AI (cloud, opt-in)**: `lib/ai/` adds a consent-gated assistant backed
+  by `bdgo-ai-service` (`POST /v1/ai/chat`, SSE, Nostr challenge→JWT,
+  `zeroRetention`). The service runs a client-side tool loop: `get_*` tools
+  auto-read the project, `propose_*` tools only open an approval card, and
+  Apply is one undoable history step with the `aiAssisted` provenance flag.
+  A stale proposal (project changed) expires rather than clobbering. Pixel and
+  audio data are separate opt-in scopes: a 512px frame is attached to a turn
+  only when the media scope is on, and `transcribe_clip` (≤15s mono WAV) only
+  runs with the audio scope — otherwise it returns `audio_scope_disabled`
+  without touching the media. Credits
+  are prepaid: the panel shows the balance, a 402 offers an inline top-up
+  (Lightning invoice QR or bank QR + slip upload), and a paid order unlocks
+  chat again — the AI can never start a payment. Providers are switchable:
+  the built-in service, or OpenAI / DeepSeek / OpenRouter / any
+  OpenAI-compatible endpoint using the creator's own key (device-local,
+  excluded from the settings backup, billed by that vendor). Remote MCP
+  servers can add external tools (`lib/ai/mcp/`): read-only tools run
+  directly, every other call waits for a Run card showing its arguments. Both
+  shells use the same panel/session: desktop through the tool rail, mobile
+  through the AI quick tool + bottom sheet (`?panel=ai`).
+  Off by default: consent stays `local-only` until granted per provider, and
+  `PUBLIC_AI_ENABLED=false` removes the panel while
+  `PUBLIC_AI_MOCK=1` swaps in a scripted adapter for dev/e2e. See
+  [ai-assistant-integration.md](source/ai-assistant-integration.md).
 
 ### Messages, groups & calls
 - DMs: NIP-17 gift wrap preferred (kinds 1059/14 via `nip17`), NIP-04
@@ -220,7 +244,7 @@ account switcher. Protected prefixes (`lib/auth/access.ts`): `/messages`,
 | `lib/components/` | 15 groups | `ui` (design system, 36), `feed` (31), `bitz` (48: studio + reel composer), `shell` (16), `premium` (12, showcase-only), `settings` (10), `profile` (6), `studio` (+mobile), `groups`, `zaps`, `calls`, `support`, `media`, `public`, `auth` |
 | `lib/algorithm/` | 13 + signals | Ranking pipeline, signals, presets, preferences, interaction profile, penalties, diversity |
 | `lib/media/` | 13 | Uploaders, publish machine, video probe/trim/cut, codec policy, upload privacy |
-| `lib/ai/` | 8 | Auto Meme: extract, suggest, smart templates, consent (unwired) |
+| `lib/ai/` | 16 | Auto Meme (extract, suggest, smart templates) + Studio AI transport (SSE, bdgo auth/adapter), consent, redaction, settings, session |
 | `lib/messages/` | 6 | Group/call wire protocol, call admission/lifecycle guards |
 | `lib/auth/` | 4 | `NostrSigner` seam (Local + Test signers; NIP-46 anticipated), route access rules |
 | `lib/utils/` | 25 | NIP-27 entities, note tokenizer, mentions autocomplete, imeta, blurhash, sensitive media, profile stats, verification badges, formatting, share inbox |
@@ -289,7 +313,8 @@ _USERNAME / _CREDENTIAL` (optional TURN). See `.env.example`.
 - Uploads strip EXIF + neutral filenames; sensitive media is blurred until
   tapped; "private account" and read-receipt toggles in privacy settings.
 - Server proxy is SSRF-guarded and HTTPS-only; no server-side user state.
-- AI is local-only; no cloud provider calls exist.
+- AI is local-only by default; the opt-in Studio AI assistant (`lib/ai/`) is
+  the only cloud path, gated by per-provider consent and `zeroRetention`.
 
 ## 9. Dev-only & known-unused code
 
@@ -302,7 +327,7 @@ Kept deliberately; do not mistake for product features:
   `TrendingGrid`, `RelayCard`, `ZapRow`).
 - `components/ui/Slideover.svelte`, `components/feed/NotesRail.svelte` —
   unreferenced.
-- `ai/consent.ts` — implemented consent gate, unwired at call sites.
+- `ai/consent.ts` — consent gate now wired to Studio AI (`consent-state.svelte.ts` mirrors it reactively).
 - `nostr/nwc-capabilities.ts` — NIP-47 vocabulary, imported only by its test.
 - `nostr/protocol-fixtures.ts` — node-only fixture loader for tests.
 - `nostr/group-sync.svelte.ts` — legacy local groups, superseded by NIP-29

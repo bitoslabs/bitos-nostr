@@ -338,7 +338,7 @@
 	const TABS: { key: HubTab; label: string; icon: string }[] = [
 		{ key: 'emoji', label: 'Emoji', icon: 'i-lucide-smile' },
 		{ key: 'packs', label: 'Packs', icon: 'i-lucide-package-open' },
-		{ key: 'gifs', label: 'GIFs', icon: 'i-lucide-image-play' },
+		{ key: 'gifs', label: 'GIFs', icon: 'iconoven:gif' },
 		{ key: 'icons', label: 'Icons', icon: 'i-lucide-shapes' },
 		{ key: 'build', label: 'My pack', icon: 'i-lucide-package-plus' }
 	];

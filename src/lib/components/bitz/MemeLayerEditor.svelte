@@ -19,7 +19,9 @@
 		busy = false,
 		canArrange = true,
 		canRemoveBg = true,
+		erasing = false,
 		onToggleBg,
+		onErase,
 		onPatch,
 		onDuplicate,
 		onOpenCrop,
@@ -35,8 +37,12 @@
 		canArrange?: boolean;
 		/** Animated sources would freeze on frame 1 — hide the cut-out tool. */
 		canRemoveBg?: boolean;
+		/** The stage is in erase mode for this layer right now. */
+		erasing?: boolean;
 		/** Parent samples the image's real border color before enabling. */
 		onToggleBg?: () => void;
+		/** Enter the stage eraser brush (works with or without a cut-out). */
+		onErase?: () => void;
 		onPatch: (id: string, patch: Partial<MemeImageOverlay>) => void;
 		onDuplicate: (id: string) => void;
 		/** Open the source-crop editor for this layer. */
@@ -201,6 +207,29 @@
 					</span>
 				</label>
 			{/if}
+			<!-- Eraser brush: rub out what the color fill could not reach (or any
+			     part of a plain image). Strokes stay local to drafts; remix
+			     re-derives the cut-out without the brush mask. -->
+			<div class="mt-1.5 flex items-center gap-1.5">
+				<button
+					type="button"
+					disabled={busy}
+					onclick={() => onErase?.()}
+					aria-pressed={erasing}
+					title="Paint on the image to rub parts of it away"
+					class="flex h-6 items-center gap-1 rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {erasing
+						? 'bg-warm-500 text-white'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+				>
+					<Icon name="i-lucide-eraser" class="size-3" />
+					{erasing ? 'Erasing…' : 'Erase brush'}
+				</button>
+				{#if layer.erase?.length}
+					<span class="ml-auto text-[9.5px] text-[var(--ui-text-muted)]">
+						{layer.erase.length} stroke{layer.erase.length === 1 ? '' : 's'} erased
+					</span>
+				{/if}
+			</div>
 		</div>
 	{/if}
 

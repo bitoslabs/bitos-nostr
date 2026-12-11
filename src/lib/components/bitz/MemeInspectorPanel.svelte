@@ -113,6 +113,8 @@
 		onOpenCropLayer,
 		canRemoveBgFor,
 		onRemoveBg,
+		erasingLayerId,
+		onEraseLayer,
 		onArrangeLayer,
 		onPublish,
 		exportFormat,
@@ -217,6 +219,9 @@
 		onOpenCropLayer: (id: string) => void;
 		canRemoveBgFor?: (src: string) => boolean;
 		onRemoveBg?: (layer: MemeImageOverlay) => void;
+		/** Layer whose eraser brush is active on the stage (null = none). */
+		erasingLayerId?: string | null;
+		onEraseLayer?: (layer: MemeImageOverlay) => void;
 		onArrangeLayer: (id: string, to: 'front' | 'back' | 'up' | 'down') => void;
 		onPublish: () => void;
 		exportFormat: import('./meme-studio-config').MemeExportFormat;
@@ -248,6 +253,8 @@
 		onOpenCrop={onOpenCropLayer}
 		{canRemoveBgFor}
 		{onRemoveBg}
+		{erasingLayerId}
+		onErase={onEraseLayer}
 		onArrange={onArrangeLayer}
 	/>
 	{#if !videoMemeSupported}
