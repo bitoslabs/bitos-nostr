@@ -7,7 +7,7 @@
 	import type { SmartResolution } from '$lib/ai/smart-templates';
 	import { identity } from '$lib/nostr/identity.svelte';
 	import { CUSTOM_SOUND_KEY, type MemeSfxCue, type MemeSfxId } from '$lib/meme/schema';
-	import { SFX_LABELS } from '$lib/meme/sound-catalog';
+	import { SFX_DURATIONS, SFX_LABELS } from '$lib/meme/sound-catalog';
 	import { soundIO } from '$lib/stores/meme-sound-io.svelte';
 	import { sharedSoundsStore } from '$lib/stores/meme-shared-sounds.svelte';
 	import { soundLibrary, type LibrarySound } from '$lib/stores/meme-sounds.svelte';
@@ -38,7 +38,10 @@
 		onBuildSuggestions,
 		onApplySuggestion,
 		onSeek,
-		onRemoveCue
+		onRemoveCue,
+		selectedCueId = null,
+		onSelectCue,
+		onPatchCueTrim
 	}: {
 		mediaKind: 'image' | 'video';
 		menuId: string;
@@ -55,7 +58,7 @@
 		onApplySmartMatch: (match: SmartResolution) => void;
 		onOpenStudio: () => void;
 		onOpenShareSound: () => void;
-		onPreviewSynth: (sfx: MemeSfxId, limitMs?: number) => void;
+		onPreviewSynth: (sfx: MemeSfxId, limitMs?: number, offsetMs?: number) => void;
 		onStopPreview: () => void;
 		onAddSynth: (sfx: MemeSfxId) => void;
 		onAddCustom: (sound: LibrarySound) => void;
@@ -66,7 +69,21 @@
 		onApplySuggestion: (suggestion: MemeSuggestion) => void;
 		onSeek: (seconds: number) => void;
 		onRemoveCue: (id: string) => void;
+		selectedCueId?: string | null;
+		onSelectCue: (id: string) => void;
+		onPatchCueTrim: (
+			id: string,
+			trim: { offsetMs: number | null; durationMs: number | null }
+		) => void;
 	} = $props();
+
+	/** Untrimmed length of a cue's sound — the waveform strip spans it. */
+	function naturalSecFor(cue: MemeSfxCue): number {
+		if (cue.sfx === CUSTOM_SOUND_KEY) {
+			return soundLibrary.list.find((sound) => sound.id === cue.soundId)?.durationSec ?? 0;
+		}
+		return SFX_DURATIONS[cue.sfx] ?? 0;
+	}
 
 	function cueLabel(cue: MemeSfxCue): string {
 		if (cue.sfx !== CUSTOM_SOUND_KEY) return SFX_LABELS[cue.sfx];
@@ -80,13 +97,13 @@
 	function previewCue(cue: MemeSfxCue): void {
 		const limitSec = cue.durationMs ? cue.durationMs / 1000 : undefined;
 		if (cue.sfx !== CUSTOM_SOUND_KEY) {
-			onPreviewSynth(cue.sfx, cue.durationMs);
+			onPreviewSynth(cue.sfx, cue.durationMs, cue.offsetMs);
 			return;
 		}
 		const sound = soundLibrary.list.find((item) => item.id === cue.soundId);
 		if (sound) {
 			onStopPreview();
-			void soundIO.preview(sound, limitSec);
+			void soundIO.preview(sound, limitSec, (cue.offsetMs ?? 0) / 1000);
 		}
 	}
 </script>
@@ -188,6 +205,10 @@
 		labelFor={cueLabel}
 		iconFor={cueIcon}
 		{onSeek}
+		{selectedCueId}
+		{onSelectCue}
+		{onPatchCueTrim}
+		{naturalSecFor}
 		onPreview={previewCue}
 		{onStopPreview}
 		onRemove={onRemoveCue}

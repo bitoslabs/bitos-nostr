@@ -332,6 +332,29 @@ export function sfxCueLimitSec(cue: Pick<MemeSfxCue, 'durationMs'>): number {
 	return cue.durationMs && cue.durationMs > 0 ? cue.durationMs / 1000 : Infinity;
 }
 
+/** A cue's in-point (how far into the sound playback starts), in seconds. */
+export function sfxCueOffsetSec(cue: Pick<MemeSfxCue, 'offsetMs'>): number {
+	return cue.offsetMs && cue.offsetMs > 0 ? cue.offsetMs / 1000 : 0;
+}
+
+/** Recipe notes inside the [offset, offset+limit) window, shifted to start at
+ *  0 — this is the in/out trim for synthesized cues. Notes fully before the
+ *  in-point drop; notes straddling an edge are shortened. */
+export function sliceRecipeNotes(notes: SfxNote[], offsetSec: number, limitSec: number): SfxNote[] {
+	const start = Math.max(0, offsetSec);
+	const end = Number.isFinite(limitSec) ? start + limitSec : Infinity;
+	if (start === 0 && end === Infinity) return notes;
+	const out: SfxNote[] = [];
+	for (const note of notes) {
+		const noteEnd = note.t + note.d;
+		if (noteEnd <= start || note.t >= end) continue;
+		const t = Math.max(note.t, start) - start;
+		const d = Math.min(noteEnd, end) - Math.max(note.t, start);
+		if (d > 0) out.push({ ...note, t, d });
+	}
+	return out;
+}
+
 /** Recipe notes that fit inside a trim limit — notes starting past the cut
  *  drop; notes straddling it play shortened (the envelope compresses into
  *  the shorter window, so the cut fades instead of clicking). */
@@ -362,8 +385,15 @@ export async function renderSfxTrack(
 		// one-shot comedy cues) at the cue's gain, full band.
 		if (pcm && sampleRate) {
 			// Output length: the remaining window at render rate, capped by
-			// however many source samples exist and the cue's length cut.
-			const maxOut = Math.floor((pcm.length * renderRate) / sampleRate);
+			// however many source samples exist after the in-point and the
+			// cue's play-length cut.
+			const offsetSec = sfxCueOffsetSec(cue);
+			const srcStart = Math.min(
+				Math.max(0, pcm.length - 1),
+				Math.max(0, Math.round(offsetSec * sampleRate))
+			);
+			const remainingSamples = Math.max(1, pcm.length - srcStart);
+			const maxOut = Math.floor((remainingSamples * renderRate) / sampleRate);
 			const limitSec = sfxCueLimitSec(cue);
 			const limitOut = Number.isFinite(limitSec)
 				? Math.max(1, Math.floor(limitSec * renderRate))
@@ -376,7 +406,7 @@ export async function renderSfxTrack(
 			const channel = buffer.getChannelData(0);
 			const ratio = sampleRate / renderRate;
 			for (let i = 0; i < target; i++) {
-				const source = Math.min(pcm.length - 1, Math.round(i * ratio));
+				const source = Math.min(pcm.length - 1, srcStart + Math.round(i * ratio));
 				const decay = i / target; // gentle fade over the window edge
 				channel[i] = pcm[source] * cue.gain * (1 - decay * 0.15);
 			}
@@ -389,7 +419,7 @@ export async function renderSfxTrack(
 			continue;
 		}
 		if (!recipe) continue;
-		for (const note of notesWithinLimit(recipe.notes, sfxCueLimitSec(cue))) {
+		for (const note of sliceRecipeNotes(recipe.notes, sfxCueOffsetSec(cue), sfxCueLimitSec(cue))) {
 			const osc = offline.createOscillator();
 			const gain = offline.createGain();
 			osc.type = note.type;

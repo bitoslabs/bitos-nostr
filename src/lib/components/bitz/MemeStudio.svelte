@@ -92,6 +92,7 @@
 		MAX_IMAGE_OVERLAYS,
 		MAX_IMAGE_OVERLAY_BYTES,
 		wholeImageAspect,
+		layerRenderKey,
 		type MemeImageOverlay
 	} from '$lib/meme/image-overlay';
 	import { buddyFigure, isBuddySrc } from '$lib/meme/bitz-buddy';
@@ -131,11 +132,14 @@
 	import MemeLookPicker from '$lib/components/bitz/MemeLookPicker.svelte';
 	import MemeFxPicker from '$lib/components/bitz/MemeFxPicker.svelte';
 	import MemeZoomPicker from '$lib/components/bitz/MemeZoomPicker.svelte';
+	import MemeDraftsPanel from '$lib/components/bitz/MemeDraftsPanel.svelte';
 	import MemeBuddyPicker from '$lib/components/bitz/MemeBuddyPicker.svelte';
 	import MemeMediaHubDialog from '$lib/components/bitz/MemeMediaHubDialog.svelte';
 	import { mediaLibrary } from '$lib/stores/media-library.svelte';
 	import { encodeAnimatedGif, type GifEncodeFrame } from '$lib/meme/gif-encode';
 	import { snapToCenter } from '$lib/meme/stage-snap';
+	import { normalizeRect, pointInRect, type StageRect } from '$lib/meme/stage-marquee';
+	import { exportSettings } from '$lib/stores/export-settings.svelte';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
 	import {
 		composeZoomWithFraming,
@@ -957,28 +961,39 @@
 	 * Standard editor IA — the rail never stacks every picker at once.
 	 */
 	type ToolId =
-		'templates' | 'stickers' | 'image' | 'buddy' | 'look' | 'fx' | 'zoom' | 'speed' | 'draw';
+		| 'templates'
+		| 'drafts'
+		| 'stickers'
+		| 'image'
+		| 'buddy'
+		| 'look'
+		| 'fx'
+		| 'zoom'
+		| 'speed'
+		| 'draw';
 	let activeTool = $state<ToolId | null>(null);
 	const toolTitle = $derived(
 		activeTool === 'templates'
 			? 'Templates'
-			: activeTool === 'stickers'
-				? 'Stickers & emoji'
-				: activeTool === 'image'
-					? 'Image layers'
-					: activeTool === 'buddy'
-						? 'Bitz Buddy'
-						: activeTool === 'look'
-							? 'Looks'
-							: activeTool === 'fx'
-								? 'Effects'
-								: activeTool === 'zoom'
-									? 'Zoom punches'
-									: activeTool === 'speed'
-										? 'Speed ramps'
-										: activeTool === 'draw'
-											? 'Draw'
-											: ''
+			: activeTool === 'drafts'
+				? 'Drafts'
+				: activeTool === 'stickers'
+					? 'Stickers & emoji'
+					: activeTool === 'image'
+						? 'Image layers'
+						: activeTool === 'buddy'
+							? 'Bitz Buddy'
+							: activeTool === 'look'
+								? 'Looks'
+								: activeTool === 'fx'
+									? 'Effects'
+									: activeTool === 'zoom'
+										? 'Zoom punches'
+										: activeTool === 'speed'
+											? 'Speed ramps'
+											: activeTool === 'draw'
+												? 'Draw'
+												: ''
 	);
 	function openTool(tool: ToolId) {
 		popovers.close();
@@ -1920,6 +1935,8 @@
 	/** Draft-slot popover: named WIP snapshots (save now, resume later). */
 	let slotName = $state('');
 	let slotBusyId = $state('');
+	/** Draft the editor is on — the panel badges it and Save updates it in place. */
+	let currentSlotId = $state<string | null>(null);
 
 	// ---- sticker picker (#3) --------------------------------------------------
 	// (UI lives in the inline Stickers tool panel — this is the state it drives.)
@@ -1986,6 +2003,27 @@
 	 *  GIF decoders and export painters (stores/meme-layer-assets.svelte).
 	 *  The component owns the layer ROWS; the store owns the bytes they use. */
 	const layerAssets = new LayerAssetCache();
+
+	/**
+	 * Layers as RENDERED: a background cut-out swaps the asset key to the
+	 * processed bitmap (`src#bg:color:tolerance`) while the layer's real src
+	 * stays untouched for drafts/remix. Everything that paints or exports uses
+	 * this array; editing keeps using `imageLayers`.
+	 */
+	const renderImageLayers = $derived(
+		imageLayers.map((layer) => (layer.bg ? { ...layer, src: layerRenderKey(layer) } : layer))
+	);
+
+	/** Keep the cut-out cache warm whenever a layer's bg hint exists/changes. */
+	$effect(() => {
+		for (const layer of imageLayers) {
+			if (layer.bg) {
+				void layerAssets.ensureCutout(layer.src, layer.bg, () => {
+					imageLayers = [...imageLayers];
+				});
+			}
+		}
+	});
 
 	/** Bitmap decode -> cache; reallocates imageLayers so the layer rows and
 	 *  the stage repaint once the bitmap lands (store owns bytes, the
@@ -2149,6 +2187,16 @@
 		selectedLayerId = copy.id;
 		selectedId = null;
 		toasts.success('Image layer duplicated');
+	}
+
+	/** Enable the cut-out with the image's REAL border color (white was only a
+	 *  guess — a cream or transparent-ish background removed nothing). */
+	async function enableLayerCutout(layer: MemeImageOverlay): Promise<void> {
+		const color =
+			(await layerAssets.sampleCornerColor(layer.src, () => {
+				imageLayers = [...imageLayers];
+			})) ?? '#ffffff';
+		patchLayer(layer.id, { bg: { color, tolerance: 24 } });
 	}
 
 	function patchLayer(id: string, patch: Partial<MemeImageOverlay>) {
@@ -2394,6 +2442,16 @@
 		mode: 'move' | 'resize' = 'move'
 	) {
 		if (busy) return;
+		event.stopPropagation();
+		const ref: StageRef = { kind: 'layer', id: layer.id };
+		if (mode === 'move' && (event.metaKey || event.ctrlKey || event.shiftKey)) {
+			toggleRefSelection(event, ref);
+			return;
+		}
+		if (mode === 'move' && isSelectedRef('layer', layer.id) && selectionCount > 1) {
+			beginGroupDrag(event, ref);
+			return;
+		}
 		const box = stageBox?.getBoundingClientRect();
 		if (!box) return;
 		selectedLayerId = layer.id;
@@ -2401,6 +2459,7 @@
 		selectedCueId = null;
 		selectedBaseTrack = false;
 		timingId = null;
+		extraSelection = [];
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 		layerDrag = {
 			id: layer.id,
@@ -2627,6 +2686,10 @@
 	let stageSnap = $state<{ x: boolean; y: boolean }>({ x: false, y: false });
 
 	function duplicateSelection(): void {
+		if (selectionCount > 1) {
+			duplicateSelectionGroup();
+			return;
+		}
 		if (selectedId) {
 			const original = overlays.find((o) => o.id === selectedId);
 			if (!original) return;
@@ -2648,11 +2711,345 @@
 		}
 	}
 
+	// ---- stage multi-selection (marquee + modifier click) ---------------------
+	interface StageRef {
+		kind: 'overlay' | 'layer';
+		id: string;
+	}
+	/** Extra selected objects beyond the primary selection. The inspector still
+	 *  edits the primary one; these ride along for group move/duplicate/delete. */
+	let extraSelection = $state<StageRef[]>([]);
+	const selectionRefs = $derived.by<StageRef[]>(() => {
+		const refs: StageRef[] = [];
+		if (selectedId) refs.push({ kind: 'overlay', id: selectedId });
+		if (selectedLayerId) refs.push({ kind: 'layer', id: selectedLayerId });
+		for (const ref of extraSelection) {
+			if (!refs.some((item) => item.kind === ref.kind && item.id === ref.id)) refs.push(ref);
+		}
+		return refs;
+	});
+	const selectionCount = $derived(selectionRefs.length);
+
+	$effect(() => {
+		void overlays;
+		void imageLayers;
+		const next = extraSelection.filter((ref) =>
+			ref.kind === 'overlay'
+				? overlays.some((overlay) => overlay.id === ref.id)
+				: imageLayers.some((layer) => layer.id === ref.id)
+		);
+		// Only write when something actually vanished, so this cannot loop.
+		if (next.length !== extraSelection.length) extraSelection = next;
+	});
+
+	function isSelectedRef(kind: StageRef['kind'], id: string): boolean {
+		if (kind === 'overlay' && selectedId === id) return true;
+		if (kind === 'layer' && selectedLayerId === id) return true;
+		return extraSelection.some((ref) => ref.kind === kind && ref.id === id);
+	}
+
+	function clearStageSelection(): void {
+		selectedId = null;
+		selectedLayerId = null;
+		extraSelection = [];
+		timingId = null;
+		selectedCueId = null;
+		selectedDrawingGroupId = null;
+		selectedBaseTrack = false;
+	}
+
+	/** ⌘/⇧-click: add or remove one object without losing the primary one. */
+	function toggleRefSelection(event: PointerEvent, ref: StageRef): void {
+		event.stopPropagation();
+		const inExtras = extraSelection.some((item) => item.kind === ref.kind && item.id === ref.id);
+		if (inExtras) {
+			extraSelection = extraSelection.filter(
+				(item) => !(item.kind === ref.kind && item.id === ref.id)
+			);
+			return;
+		}
+		const isPrimary =
+			(ref.kind === 'overlay' && selectedId === ref.id) ||
+			(ref.kind === 'layer' && selectedLayerId === ref.id);
+		if (isPrimary) {
+			// Demote the primary and promote the first extra (if any).
+			const [next, ...rest] = extraSelection;
+			extraSelection = rest;
+			if (next?.kind === 'overlay') {
+				selectedId = next.id;
+				selectedLayerId = null;
+			} else if (next) {
+				selectedLayerId = next.id;
+				selectedId = null;
+			} else {
+				selectedId = null;
+				selectedLayerId = null;
+			}
+			return;
+		}
+		extraSelection = [...extraSelection, ref];
+	}
+
+	// ---- marquee selection ------------------------------------------------------
+	let marquee = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+
+	function stagePoint(event: PointerEvent): { x: number; y: number } | null {
+		const box = stageBox?.getBoundingClientRect();
+		if (!box) return null;
+		return {
+			x: (event.clientX - box.left) / box.width,
+			y: (event.clientY - box.top) / box.height
+		};
+	}
+
+	function startMarquee(event: PointerEvent): void {
+		if (busy || drawActive) return;
+		// Objects own their own pointerdown (and stop it); anything else is the
+		// stage surface, including the media itself.
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('[data-stage-object]')) return;
+		const point = stagePoint(event);
+		if (!point) return;
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		marquee = { x0: point.x, y0: point.y, x1: point.x, y1: point.y };
+	}
+
+	function moveMarquee(event: PointerEvent): void {
+		if (!marquee) return;
+		const point = stagePoint(event);
+		if (!point) return;
+		marquee = { ...marquee, x1: point.x, y1: point.y };
+	}
+
+	function endMarquee(): void {
+		const m: StageRect | null = marquee;
+		marquee = null;
+		if (!m) return;
+		const rect = normalizeRect(m);
+		// A click (not a drag) on empty space clears the selection.
+		if (rect.tiny) {
+			clearStageSelection();
+			return;
+		}
+		const hits: StageRef[] = [
+			...overlays
+				.filter((o) => pointInRect(o.x, o.y, rect))
+				.map((o) => ({ kind: 'overlay' as const, id: o.id })),
+			...imageLayers
+				.filter((l) => pointInRect(l.x, l.y, rect))
+				.map((l) => ({ kind: 'layer' as const, id: l.id }))
+		];
+		if (!hits.length) {
+			clearStageSelection();
+			return;
+		}
+		const [first, ...rest] = hits;
+		if (first!.kind === 'overlay') {
+			selectedId = first!.id;
+			selectedLayerId = null;
+		} else {
+			selectedLayerId = first!.id;
+			selectedId = null;
+		}
+		extraSelection = rest;
+		timingId = null;
+		selectedCueId = null;
+		selectedDrawingGroupId = null;
+		selectedBaseTrack = false;
+	}
+
+	// ---- group drag (multi-selection) --------------------------------------------
+	let groupDrag: {
+		startX: number;
+		startY: number;
+		items: Array<{ kind: StageRef['kind']; id: string; x: number; y: number }>;
+		primary: StageRef;
+	} | null = null;
+
+	function beginGroupDrag(event: PointerEvent, primary: StageRef): void {
+		const point = stagePoint(event);
+		if (!point) return;
+		const items: Array<{ kind: StageRef['kind']; id: string; x: number; y: number }> = [];
+		for (const ref of selectionRefs) {
+			if (ref.kind === 'overlay') {
+				const overlay = overlays.find((o) => o.id === ref.id);
+				if (overlay) items.push({ kind: 'overlay', id: ref.id, x: overlay.x, y: overlay.y });
+			} else {
+				const layer = imageLayers.find((l) => l.id === ref.id);
+				if (layer) items.push({ kind: 'layer', id: ref.id, x: layer.x, y: layer.y });
+			}
+		}
+		if (items.length < 2) return;
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		groupDrag = { startX: point.x, startY: point.y, items, primary };
+	}
+
+	function moveGroupDrag(event: PointerEvent): void {
+		const group = groupDrag;
+		const point = stagePoint(event);
+		if (!group || !point) return;
+		const origin = group.items.find(
+			(item) => item.kind === group.primary.kind && item.id === group.primary.id
+		);
+		if (!origin) return;
+		const sx = snapToCenter(clamp01(origin.x + (point.x - group.startX)));
+		const sy = snapToCenter(clamp01(origin.y + (point.y - group.startY)));
+		stageSnap = { x: sx.snapped, y: sy.snapped };
+		const dx = sx.value - origin.x;
+		const dy = sy.value - origin.y;
+		const next = new Map(group.items.map((item) => [item.id, item]));
+		overlays = overlays.map((overlay) => {
+			const item = next.get(overlay.id);
+			return item && item.kind === 'overlay'
+				? { ...overlay, x: clamp01(item.x + dx), y: clamp01(item.y + dy) }
+				: overlay;
+		});
+		imageLayers = imageLayers.map((layer) => {
+			const item = next.get(layer.id);
+			return item && item.kind === 'layer'
+				? { ...layer, x: clamp01(item.x + dx), y: clamp01(item.y + dy) }
+				: layer;
+		});
+	}
+
+	function endGroupDrag(): void {
+		groupDrag = null;
+	}
+
+	// ---- style clipboard + group actions ------------------------------------------
+	type CopiedStyle =
+		| {
+				kind: 'overlay';
+				size: number;
+				color: string;
+				font: MemeFont;
+				caps: boolean;
+				stroke: boolean;
+				bar: boolean;
+				fx?: MemeTextOverlay['fx'];
+		  }
+		| {
+				kind: 'layer';
+				opacity?: number;
+				rotate?: number;
+				flipH?: boolean;
+				flipV?: boolean;
+				lookId?: string;
+				motionId?: string;
+		  };
+	let copiedStyle = $state<CopiedStyle | null>(null);
+
+	function copySelectionStyle(): void {
+		const overlay = overlays.find((o) => o.id === selectedId);
+		if (overlay) {
+			copiedStyle = {
+				kind: 'overlay',
+				size: overlay.size,
+				color: overlay.color,
+				font: overlay.font,
+				caps: overlay.caps,
+				stroke: overlay.stroke,
+				bar: overlay.bar,
+				fx: overlay.fx
+			};
+			toasts.info('Caption style copied');
+			return;
+		}
+		const layer = imageLayers.find((l) => l.id === selectedLayerId);
+		if (layer) {
+			copiedStyle = {
+				kind: 'layer',
+				opacity: layer.opacity,
+				rotate: layer.rotate,
+				flipH: layer.flipH,
+				flipV: layer.flipV,
+				lookId: layer.lookId,
+				motionId: layer.motionId
+			};
+			toasts.info('Layer style copied');
+			return;
+		}
+		toasts.info('Select a caption or layer to copy its style');
+	}
+
+	function pasteSelectionStyle(): void {
+		const style = copiedStyle;
+		if (!style) return;
+		if (style.kind === 'overlay') {
+			const ids = selectionRefs.filter((ref) => ref.kind === 'overlay').map((ref) => ref.id);
+			if (!ids.length) {
+				toasts.info('Select a caption to paste the style');
+				return;
+			}
+			const { kind: _kind, ...patch } = style;
+			void _kind;
+			overlays = overlays.map((overlay) =>
+				ids.includes(overlay.id) ? { ...overlay, ...patch } : overlay
+			);
+			toasts.success(`Style applied to ${ids.length} caption${ids.length === 1 ? '' : 's'}`);
+			return;
+		}
+		const ids = selectionRefs.filter((ref) => ref.kind === 'layer').map((ref) => ref.id);
+		if (!ids.length) {
+			toasts.info('Select an image layer to paste the style');
+			return;
+		}
+		const { kind: _kind, ...patch } = style;
+		void _kind;
+		for (const id of ids) patchLayer(id, patch);
+		toasts.success(`Style applied to ${ids.length} layer${ids.length === 1 ? '' : 's'}`);
+	}
+
+	function duplicateSelectionGroup(): void {
+		const overlayIds = selectionRefs.filter((ref) => ref.kind === 'overlay').map((ref) => ref.id);
+		const layerIds = selectionRefs.filter((ref) => ref.kind === 'layer').map((ref) => ref.id);
+		const clones: string[] = [];
+		const copies: MemeTextOverlay[] = [];
+		for (const overlay of overlays) {
+			if (!overlayIds.includes(overlay.id)) continue;
+			const { id: _drop, ...copy } = overlay;
+			void _drop;
+			const clone = makeOverlay({
+				...copy,
+				x: clamp01(overlay.x + 0.03),
+				y: clamp01(overlay.y + 0.03)
+			});
+			clones.push(clone.id);
+			copies.push(clone);
+		}
+		if (copies.length) overlays = [...overlays, ...copies];
+		for (const id of layerIds) duplicateLayer(id);
+		if (clones.length) {
+			selectedId = clones[0]!;
+			selectedLayerId = null;
+			extraSelection = clones.slice(1).map((id) => ({ kind: 'overlay' as const, id }));
+		}
+	}
+
+	function deleteSelectionGroup(): void {
+		const refs = [...selectionRefs];
+		for (const ref of refs) {
+			if (ref.kind === 'overlay') removeOverlay(ref.id);
+			else removeLayer(ref.id);
+		}
+		clearStageSelection();
+	}
+
 	// ---- drag logic (pointer events, works with touch) -----------------------
 	let dragState: { id: string; dx: number; dy: number } | null = null;
 
 	function onOverlayPointerDown(event: PointerEvent, overlay: MemeTextOverlay) {
 		if (busy) return;
+		event.stopPropagation();
+		const ref: StageRef = { kind: 'overlay', id: overlay.id };
+		if (event.metaKey || event.ctrlKey || event.shiftKey) {
+			toggleRefSelection(event, ref);
+			return;
+		}
+		if (isSelectedRef('overlay', overlay.id) && selectionCount > 1) {
+			beginGroupDrag(event, ref);
+			return;
+		}
 		const box = stageBox?.getBoundingClientRect();
 		if (!box) return;
 		selectedId = overlay.id;
@@ -2660,6 +3057,7 @@
 		selectedCueId = null;
 		selectedBaseTrack = false;
 		timingId = null;
+		extraSelection = [];
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 		dragState = {
 			id: overlay.id,
@@ -2669,6 +3067,14 @@
 	}
 
 	function onStagePointerMove(event: PointerEvent) {
+		if (marquee) {
+			moveMarquee(event);
+			return;
+		}
+		if (groupDrag) {
+			moveGroupDrag(event);
+			return;
+		}
 		if (layerDrag) {
 			const box = stageBox?.getBoundingClientRect();
 			const layer = box ? imageLayers.find((l) => l.id === layerDrag!.id) : undefined;
@@ -2707,6 +3113,13 @@
 		stageSnap = { x: false, y: false };
 		dragState = null;
 		layerDrag = null;
+	}
+
+	/** One pointer-up path: group drag, marquee and single drag all clean up. */
+	function endStagePointer(): void {
+		endGroupDrag();
+		endMarquee();
+		endDrag();
 	}
 
 	/** Copy the renderer's own font stack so DOM preview ≙ canvas export. */
@@ -2751,6 +3164,7 @@
 		drawingUndo = [];
 		drawingRedo = [];
 		clearProjectHistory();
+		currentSlotId = null;
 		performanceTakes = [];
 		performanceReviewId = null;
 		selectedDrawingGroupId = null;
@@ -3418,8 +3832,14 @@
 					);
 			}
 		}
+		// Updating an existing draft with an empty name field keeps its label;
+		// the store would otherwise fall back to "Slot N" and silently rename it.
+		const existingLabel = currentSlotId
+			? memeSlots.list.find((slot) => slot.id === currentSlotId)?.label
+			: undefined;
 		const saved = memeSlots.save({
-			label: slotName,
+			...(currentSlotId ? { id: currentSlotId } : {}),
+			label: slotName.trim() || existingLabel || '',
 			media,
 			mediaKindValue: mediaKind,
 			overlays,
@@ -3433,10 +3853,15 @@
 			lookId,
 			trimStartSec,
 			trimEndSec,
-			playbackRate
+			playbackRate,
+			// Timed tracks are part of the work — a draft that drops them is a lie.
+			...(fxWindows.length ? { fxWindows } : {}),
+			...(speedWindows.length ? { speedWindows } : {}),
+			...(zoomWindows.length ? { zoomWindows } : {})
 		});
 		slotName = '';
-		toasts.success(`Save point “${saved.label}” created`);
+		currentSlotId = saved.id;
+		toasts.success(`Draft “${saved.label}” saved`);
 	}
 
 	/** Restore a slot onto the stage — a full WIP handoff, not a layout swap. */
@@ -3466,6 +3891,9 @@
 				void cacheLayerBitmap(layer.src);
 				void layerAssets.cacheGif(layer.src);
 			}
+			fxWindows = normalizeFxWindows(slot.fxWindows);
+			speedWindows = normalizeSpeedWindows(slot.speedWindows);
+			zoomWindows = normalizeZoomWindows(slot.zoomWindows);
 			caption = slot.caption;
 			sensitive = slot.sensitive;
 			destinations = slot.destinations?.length ? [...slot.destinations] : [slot.destination];
@@ -3478,7 +3906,8 @@
 				trimEndSec = slot.trimEndSec;
 				playbackRate = slot.playbackRate;
 			}
-			toasts.info(`Save point “${slot.label}” restored`);
+			currentSlotId = id;
+			toasts.info(`Draft “${slot.label}” restored`);
 			popovers.close();
 		} finally {
 			slotBusyId = '';
@@ -3487,6 +3916,7 @@
 
 	function removeSlot(id: string) {
 		memeSlots.remove(id);
+		if (currentSlotId === id) currentSlotId = null;
 	}
 
 	function duplicateSlot(id: string) {
@@ -3564,6 +3994,23 @@
 
 	/** Timeline trim-handle drag: cut a cue's play length. `null` (or a
 	 *  ~full-length value) resets to the sound's natural length. */
+	/** In/out trim from the waveform editor: offset = start inside the sound,
+	 *  duration = play length. null clears that side. */
+	function setSfxCueTrim(
+		id: string,
+		trim: { offsetMs: number | null; durationMs: number | null }
+	): void {
+		sfxCues = sfxCues.map((cue) => {
+			if (cue.id !== id) return cue;
+			const next = { ...cue };
+			if (trim.offsetMs === null) delete next.offsetMs;
+			else next.offsetMs = Math.max(0, Math.round(trim.offsetMs));
+			if (trim.durationMs === null) delete next.durationMs;
+			else next.durationMs = Math.max(50, Math.round(trim.durationMs));
+			return next;
+		});
+	}
+
 	function trimSfxCue(id: string, durationMs: number | null) {
 		sfxCues = sfxCues.map((c) => {
 			if (c.id !== id) return c;
@@ -3652,13 +4099,15 @@
 
 	/** Audition one recipe immediately so placement isn't guesswork. An
 	 *  optional `limitMs` plays only the cue's cut of the recipe. */
-	function previewSfx(sfx: MemeSfxId, limitMs?: number) {
+	function previewSfx(sfx: MemeSfxId, limitMs?: number, offsetMs?: number) {
 		void (async () => {
 			stopSoundPreview();
 			const run = previewSfxRun;
 			const { renderSfxTrack, scheduleSfx } = await import('$lib/meme/sfx');
-			const limitSec = limitMs ? Math.min(SFX_RECIPES[sfx].duration, limitMs / 1000) : undefined;
-			const playSec = limitSec ?? SFX_RECIPES[sfx].duration;
+			const offsetSec = offsetMs && offsetMs > 0 ? offsetMs / 1000 : 0;
+			const naturalSec = SFX_RECIPES[sfx].duration;
+			const limitSec = limitMs ? Math.min(naturalSec - offsetSec, limitMs / 1000) : undefined;
+			const playSec = limitSec ?? Math.max(0.05, naturalSec - offsetSec);
 			const schedule = scheduleSfx(
 				[
 					{
@@ -3666,6 +4115,7 @@
 						sfx,
 						atMs: 0,
 						gain: 1,
+						...(offsetSec > 0 ? { offsetMs: Math.round(offsetSec * 1000) } : {}),
 						...(limitSec ? { durationMs: Math.round(limitSec * 1000) } : {})
 					}
 				],
@@ -3835,7 +4285,7 @@
 		});
 		paintImageOverlays(
 			ctx,
-			imageLayers,
+			renderImageLayers,
 			(src) => layerAssets.bitmaps.get(src) ?? null,
 			a,
 			undefined,
@@ -3930,7 +4380,7 @@
 			});
 			paintImageOverlays(
 				ctx,
-				imageLayers,
+				renderImageLayers,
 				(src) => layerAssets.bitmaps.get(src) ?? null,
 				a,
 				t * 1000,
@@ -3957,8 +4407,14 @@
 			const missing: number[] = [];
 			const frozen: number[] = [];
 			for (let i = 0; i < imageLayers.length; i++) {
-				const src = imageLayers[i]!.src;
-				if (!(await cacheLayerBitmap(src))) missing.push(i + 1);
+				const layer = imageLayers[i]!;
+				const src = layer.src;
+				// Cut-out layers export from the processed PNG — make sure it exists
+				// before recording starts (the stage effect may still be running).
+				const ready = layer.bg
+					? await layerAssets.ensureCutout(src, layer.bg, () => (imageLayers = [...imageLayers]))
+					: await cacheLayerBitmap(src);
+				if (!ready) missing.push(i + 1);
 				// Animated-image decode retry right before recording — held bytes make this
 				// local and certain; failure means the layer freezes at frame 1.
 				if ((await layerAssets.cacheGif(src)) === false && layerAssets.isAnimatedSource(src))
@@ -4012,9 +4468,10 @@
 			await tick();
 			const blob = await renderImageMeme(stageImg, overlays, {
 				lookCss,
-				imageLayers,
+				imageLayers: renderImageLayers,
 				bitmaps: layerAssets.bitmaps,
 				target: renderTarget,
+				quality: exportSettings.jpegQuality,
 				mediaTransform,
 				fxWindows: fxWindows.length ? fxWindows : undefined,
 				// The still is the CURRENT frame — fx evaluate at the stage
@@ -4048,11 +4505,13 @@
 		if (cueTrack) extraTracks.push(cueTrack);
 		const { blob, mimeType } = await renderVideoMeme(stageVideo, overlays, {
 			signal: mineController?.signal,
+			fps: exportSettings.fps,
+			videoBitsPerSecond: exportSettings.videoBitsPerSecond,
 			extraTracks,
 			sourceAudio: includeSourceAudio,
 			sourceAudioGain,
 			lookCss,
-			imageLayers,
+			imageLayers: renderImageLayers,
 			drawingGroups,
 			bitmaps: layerAssets.bitmaps,
 			animPainters: layerAssets.painterFor,
@@ -4112,6 +4571,8 @@
 		// repeats the GIF instead of freezing on its last frame.
 		return recordMeme({
 			canvas: a,
+			fps: exportSettings.fps,
+			videoBitsPerSecond: exportSettings.videoBitsPerSecond,
 			totalMs: exportLengthSec * 1000,
 			signal: mineController?.signal,
 			extraTracks: cueTrack ? [cueTrack] : [],
@@ -4142,7 +4603,7 @@
 				});
 				paintImageOverlays(
 					ctx,
-					imageLayers,
+					renderImageLayers,
 					(src) => layerAssets.bitmaps.get(src) ?? null,
 					a,
 					elapsedMs,
@@ -4182,6 +4643,8 @@
 		// windows and cue-synced captions behave exactly like GIF export.
 		return recordMeme({
 			canvas: a,
+			fps: exportSettings.fps,
+			videoBitsPerSecond: exportSettings.videoBitsPerSecond,
 			totalMs: durationSec * 1000,
 			signal: mineController?.signal,
 			extraTracks: cueTrack ? [cueTrack] : [],
@@ -4207,7 +4670,7 @@
 				});
 				paintImageOverlays(
 					ctx,
-					imageLayers,
+					renderImageLayers,
 					(src) => layerAssets.bitmaps.get(src) ?? null,
 					a,
 					elapsedMs,
@@ -4642,6 +5105,21 @@
 			duplicateSelection();
 			return;
 		}
+		if ((event.metaKey || event.ctrlKey) && event.altKey && event.key.toLowerCase() === 'c') {
+			event.preventDefault();
+			copySelectionStyle();
+			return;
+		}
+		if ((event.metaKey || event.ctrlKey) && event.altKey && event.key.toLowerCase() === 'v') {
+			event.preventDefault();
+			pasteSelectionStyle();
+			return;
+		}
+		if ((event.key === 'Delete' || event.key === 'Backspace') && selectionCount > 1) {
+			event.preventDefault();
+			deleteSelectionGroup();
+			return;
+		}
 		if (busy) return;
 		// Selected image layer: arrows nudge (Shift = 10×), ⌥/Alt+↑/↓ arranges
 		// z-order, Delete/Backspace removes (mirrors the drawing shortcuts).
@@ -5045,6 +5523,62 @@
 							</div>
 							<!-- Keep the canvas at its readable artboard size while the
 							     preview header and source toolbar use the full center pane. -->
+							{#if selectionCount > 0}
+								<div
+									class="mb-1.5 flex shrink-0 items-center gap-1 rounded-xl border border-warm-500/35 bg-warm-500/10 px-2 py-1"
+								>
+									<span class="text-[11px] font-bold text-[var(--ui-text)]">
+										{selectionCount} selected
+									</span>
+									<span class="flex-1"></span>
+									<button
+										type="button"
+										onclick={copySelectionStyle}
+										title="Copy style (⌥⌘C)"
+										aria-label="Copy style"
+										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+									>
+										<Icon name="i-lucide-paintbrush" class="size-3.5" />
+									</button>
+									<button
+										type="button"
+										onclick={pasteSelectionStyle}
+										disabled={!copiedStyle}
+										title="Paste style (⌥⌘V)"
+										aria-label="Paste style"
+										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-30"
+									>
+										<Icon name="i-lucide-paint-bucket" class="size-3.5" />
+									</button>
+									<button
+										type="button"
+										onclick={duplicateSelectionGroup}
+										title="Duplicate the selection"
+										aria-label="Duplicate selection"
+										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+									>
+										<Icon name="i-lucide-copy-plus" class="size-3.5" />
+									</button>
+									<button
+										type="button"
+										onclick={deleteSelectionGroup}
+										title="Delete the selection (⌫)"
+										aria-label="Delete selection"
+										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--tone-error-text)]"
+									>
+										<Icon name="i-lucide-trash-2" class="size-3.5" />
+									</button>
+									<button
+										type="button"
+										onclick={clearStageSelection}
+										title="Deselect"
+										aria-label="Deselect"
+										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--ui-text)]"
+									>
+										<Icon name="i-lucide-x" class="size-3.5" />
+									</button>
+								</div>
+							{/if}
 							<div class="flex min-h-0 flex-1 items-center justify-center overflow-auto py-2">
 								<div
 									class="mx-auto shrink-0"
@@ -5056,9 +5590,10 @@
 										aria-label="Meme preview — drag captions to position them"
 										class="relative max-h-full touch-none overflow-hidden rounded-2xl border border-[var(--ui-border-muted)] bg-black select-none"
 										style="aspect-ratio:{stageAspect};"
+										onpointerdown={startMarquee}
 										onpointermove={onStagePointerMove}
-										onpointerup={endDrag}
-										onpointercancel={endDrag}
+										onpointerup={endStagePointer}
+										onpointercancel={endStagePointer}
 									>
 										<!-- Center guides: only while a caption/layer is snapped. -->
 										{#if stageSnap.x || stageSnap.y}
@@ -5253,6 +5788,18 @@
 											onAddStroke={addDrawingStroke}
 										/>
 
+										<!-- Marquee selection rectangle (pointer-events-none). -->
+										{#if marquee}
+											<div
+												class="pointer-events-none absolute z-30 rounded-sm border border-warm-500/80 bg-warm-500/10"
+												style="left:{Math.min(marquee.x0, marquee.x1) * 100}%; top:{Math.min(
+													marquee.y0,
+													marquee.y1
+												) * 100}%; width:{Math.abs(marquee.x1 - marquee.x0) *
+													100}%; height:{Math.abs(marquee.y1 - marquee.y0) * 100}%;"
+											></div>
+										{/if}
+
 										<!-- Live draggable overlay previews (video overlays honor
 							     their timing windows via the stage clock above). -->
 										{#each overlays as overlay, i (overlay.id)}
@@ -5263,9 +5810,12 @@
 											{#if visible}
 												<button
 													type="button"
+													data-stage-object="overlay"
 													onpointerdown={(e) => onOverlayPointerDown(e, overlay)}
-													class="absolute max-w-[94%] -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-md px-1 text-center leading-[1.12] font-bold whitespace-pre-wrap {selectedId ===
-													overlay.id
+													class="absolute max-w-[94%] -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-md px-1 text-center leading-[1.12] font-bold whitespace-pre-wrap {isSelectedRef(
+														'overlay',
+														overlay.id
+													)
 														? 'bg-warm-500/15 ring-1 ring-warm-500/60'
 														: 'hover:bg-white/5'}"
 													style="left:{overlay.x * 100}%; top:{overlay.y *
@@ -5286,7 +5836,7 @@
 										<!-- Live image layers: movable + resizable via the shared
 							     stage pointer plumbing. Bitmap shows once decoded;
 							     unresolved srcs sit as a dashed placeholder. -->
-										{#each imageLayers as layer, li (layer.id)}
+										{#each renderImageLayers as layer, li (layer.id)}
 											{@const layerOn =
 												(mediaKind !== 'video' && !gif) ||
 												(layer.startMs === undefined && layer.endMs === undefined) ||
@@ -5298,9 +5848,12 @@
 												<div
 													role="button"
 													tabindex="-1"
+													data-stage-object="layer"
 													onpointerdown={(e) => onLayerPointerDown(e, layer)}
-													class="absolute flex cursor-grab items-center justify-center {selectedLayerId ===
-													layer.id
+													class="absolute flex cursor-grab items-center justify-center {isSelectedRef(
+														'layer',
+														layer.id
+													)
 														? 'ring-2 ring-warm-500/80'
 														: 'hover:ring-1 hover:ring-white/40'}"
 													style="left:{layer.x * 100}%; top:{layer.y * 100}%; height:{layer.size *
@@ -5817,29 +6370,50 @@
 										</span>
 									</button>
 								</div>
+								<!-- Drafts live under the add-tools: it's the resume surface,
+								     not another thing to add. -->
+								<button
+									type="button"
+									onclick={() => openTool('drafts')}
+									class="flex h-9 w-full shrink-0 items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)]"
+								>
+									<Icon name="i-lucide-folder-open" class="size-4 text-warm-500" />
+									<span class="flex-1 text-[11.5px] font-bold text-[var(--ui-text)]">Drafts</span>
+									<span
+										class="rounded-full bg-[var(--ui-bg)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
+									>
+										{memeSlots.list.length}
+									</span>
+								</button>
 							{/if}
 
-							{#if activeTool === 'templates'}
+							{#if activeTool === 'drafts'}
+								<MemeDraftsPanel
+									{busy}
+									{dirty}
+									{slotBusyId}
+									{currentSlotId}
+									bind:slotName
+									onSave={saveCurrentSlot}
+									onNewDraft={requestNew}
+									onOpen={openSlot}
+									onDuplicate={duplicateSlot}
+									onRename={renameSlot}
+									onRemove={removeSlot}
+								/>
+							{:else if activeTool === 'templates'}
 								<MemeTemplateSlotTools
 									{overlays}
 									mediaKind={mediaKind ?? undefined}
 									{busy}
-									{dirty}
-									{slotBusyId}
 									bind:templateName
 									bind:showTemplateSave
-									bind:slotName
 									{applyTemplate}
 									{applyImageLayout}
 									{applySavedTemplate}
 									{newDraftFromSavedTemplate}
 									{removeSavedTemplate}
 									{saveCurrentTemplate}
-									{openSlot}
-									{duplicateSlot}
-									{renameSlot}
-									{removeSlot}
-									{saveCurrentSlot}
 									currentPubkey={me?.pk ?? ''}
 								/>
 							{:else if activeTool === 'draw'}
@@ -6501,6 +7075,8 @@
 							onAddLayerImage={() => layerInput?.click()}
 							onMoveLayer={moveLayerRow}
 							onOpenCropLayer={openLayerCrop}
+							canRemoveBgFor={(src) => !layerAssets.isAnimatedSource(src)}
+							onRemoveBg={(layer) => void enableLayerCutout(layer)}
 							onArrangeLayer={arrangeLayer}
 							onReplaceLayer={(id) => {
 								replaceLayerForId = id;
@@ -6512,6 +7088,14 @@
 							bind:selectedId
 							bind:timingId
 							bind:fxId
+							{selectedCueId}
+							onSelectCue={(id) => {
+								selectedCueId = id;
+								selectedId = null;
+								selectedLayerId = null;
+								selectedBaseTrack = false;
+							}}
+							onPatchCueTrim={setSfxCueTrim}
 							{mediaKind}
 							{timelineActive}
 							{patchOverlay}

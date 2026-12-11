@@ -102,6 +102,10 @@ export async function recordMeme(opts: {
 	paint: (ctx: CanvasRenderingContext2D, elapsedMs: number) => void;
 	onProgress?: (percent: number) => void;
 	unsupportedMessage?: string;
+	/** Capture frame rate (default 30 — the browser default). */
+	fps?: number;
+	/** Target video bitrate (default 6 Mbps). */
+	videoBitsPerSecond?: number;
 }): Promise<File> {
 	const mimeType = pickRecorderMime();
 	if (!mimeType)
@@ -109,6 +113,8 @@ export async function recordMeme(opts: {
 	const session = new RecorderSession({
 		canvas: opts.canvas,
 		mimeType,
+		fps: opts.fps,
+		videoBitsPerSecond: opts.videoBitsPerSecond,
 		signal: opts.signal,
 		extraTracks: opts.extraTracks ?? []
 	});

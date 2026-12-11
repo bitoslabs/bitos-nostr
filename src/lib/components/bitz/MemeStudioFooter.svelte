@@ -1,6 +1,19 @@
 <script lang="ts">
 	import Icon from '$lib/components/ui/Icon.svelte';
-	import { OUTPUT_FORMATS, type MemeExportFormat, type MemeStudioPhase } from './meme-studio-config';
+	import Popover from '$lib/components/ui/Popover.svelte';
+	import {
+		EXPORT_FPS_OPTIONS,
+		EXPORT_IMAGE_QUALITY_OPTIONS,
+		EXPORT_QUALITY_OPTIONS,
+		exportSettings
+	} from '$lib/stores/export-settings.svelte';
+	import {
+		OUTPUT_FORMATS,
+		type MemeExportFormat,
+		type MemeStudioPhase
+	} from './meme-studio-config';
+
+	const settingsPopoverId = `export-settings-${Math.random().toString(36).slice(2, 8)}`;
 
 	let {
 		captionCount,
@@ -95,6 +108,83 @@
 		{/each}
 	</div>
 	<div class="flex items-center gap-2">
+		<Popover
+			id={settingsPopoverId}
+			float
+			placement="top-end"
+			width="auto"
+			label="Export settings"
+			triggerClass="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+			triggerActiveClass="bg-warm-500/15 text-warm-600"
+		>
+			{#snippet trigger()}
+				<Icon name="i-lucide-sliders-horizontal" class="size-4" />
+			{/snippet}
+			<div class="w-64 max-w-[80vw] p-3">
+				<p class="mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase">
+					Frame rate
+				</p>
+				<div class="grid grid-cols-3 gap-1">
+					{#each EXPORT_FPS_OPTIONS as fps (fps)}
+						<button
+							type="button"
+							onclick={() => exportSettings.setFps(fps)}
+							aria-pressed={exportSettings.fps === fps}
+							class="h-7 rounded-lg font-mono text-[11px] font-bold transition {exportSettings.fps ===
+							fps
+								? 'bg-warm-500 text-white'
+								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						>
+							{fps} fps
+						</button>
+					{/each}
+				</div>
+				<p
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				>
+					Video quality
+				</p>
+				<div class="grid grid-cols-3 gap-1">
+					{#each EXPORT_QUALITY_OPTIONS as option (option.id)}
+						<button
+							type="button"
+							onclick={() => exportSettings.setQuality(option.id)}
+							aria-pressed={exportSettings.quality === option.id}
+							title="{option.mbps} Mbps"
+							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.quality ===
+							option.id
+								? 'bg-warm-500 text-white'
+								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						>
+							{option.label}
+						</button>
+					{/each}
+				</div>
+				<p
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				>
+					Image quality (JPEG)
+				</p>
+				<div class="grid grid-cols-3 gap-1">
+					{#each EXPORT_IMAGE_QUALITY_OPTIONS as option (option.id)}
+						<button
+							type="button"
+							onclick={() => exportSettings.setImageQuality(option.id)}
+							aria-pressed={exportSettings.imageQuality === option.id}
+							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.imageQuality ===
+							option.id
+								? 'bg-warm-500 text-white'
+								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						>
+							{option.label}
+						</button>
+					{/each}
+				</div>
+				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
+					Applies to exports and publishing. GIF timing follows the source frames.
+				</p>
+			</div>
+		</Popover>
 		<button
 			type="button"
 			onclick={onCancel}
@@ -122,7 +212,8 @@
 		>
 			{#if busy}
 				<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-				{progressLabel || 'Working…'}{#if phase === 'rendering' || phase === 'uploading'} · {Math.round(progress)}%{/if}
+				{progressLabel || 'Working…'}{#if phase === 'rendering' || phase === 'uploading'}
+					· {Math.round(progress)}%{/if}
 			{:else}
 				<Icon name="i-lucide-send" class="size-4" />
 				{publishActionLabel}

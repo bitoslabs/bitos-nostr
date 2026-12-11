@@ -8,6 +8,7 @@ import {
 	makeOverlay,
 	normalizeOverlay,
 	normalizeProject,
+	normalizeSfxCue,
 	overlayVisibleAt,
 	type MemeTextOverlay
 } from './schema';
@@ -193,5 +194,14 @@ describe('overlay round-trip', () => {
 		expect(timed.text).toBe('');
 		expect(timed.startMs).toBe(800);
 		expect(timed.endMs).toBe(2800);
+	});
+
+	it('keeps a cue in-point and drops it when zero', () => {
+		const cue = normalizeSfxCue({ sfx: 'boom', atMs: 0, gain: 1, offsetMs: 450, durationMs: 300 });
+		expect(cue?.offsetMs).toBe(450);
+		expect(cue?.durationMs).toBe(300);
+		expect(
+			normalizeSfxCue({ sfx: 'boom', atMs: 0, gain: 1, offsetMs: 0 })?.offsetMs
+		).toBeUndefined();
 	});
 });

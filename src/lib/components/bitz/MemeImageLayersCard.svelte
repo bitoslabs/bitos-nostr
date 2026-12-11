@@ -1,7 +1,11 @@
 <script lang="ts">
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import MemeLayerEditor from './MemeLayerEditor.svelte';
-	import { MAX_IMAGE_OVERLAYS, type MemeImageOverlay } from '$lib/meme/image-overlay';
+	import {
+		layerRenderKey,
+		MAX_IMAGE_OVERLAYS,
+		type MemeImageOverlay
+	} from '$lib/meme/image-overlay';
 
 	/**
 	 * MemeImageLayersCard — the RIGHT-PANEL home for every image layer
@@ -29,7 +33,9 @@
 		onReplace,
 		onDuplicate,
 		onOpenCrop,
-		onArrange
+		onArrange,
+		canRemoveBgFor,
+		onRemoveBg
 	}: {
 		layers: MemeImageOverlay[];
 		selectedLayerId: string | null;
@@ -53,12 +59,15 @@
 		onOpenCrop: (id: string) => void;
 		/** z-order extremes + single steps — later slots paint on top. */
 		onArrange: (id: string, to: 'front' | 'back' | 'up' | 'down') => void;
+		/** Animated sources can't be cut out (frame 1 would freeze). */
+		canRemoveBgFor?: (src: string) => boolean;
+		onRemoveBg?: (layer: MemeImageOverlay) => void;
 	} = $props();
 
 	const selectedLayer = $derived(layers.find((l) => l.id === selectedLayerId) ?? null);
 	const selectedIndex = $derived(layers.findIndex((l) => l.id === selectedLayerId) + 1);
 	const selectedRenderSrc = $derived(
-		selectedLayer ? (renderSrcs.get(selectedLayer.src) ?? null) : null
+		selectedLayer ? (renderSrcs.get(layerRenderKey(selectedLayer)) ?? null) : null
 	);
 </script>
 
@@ -125,9 +134,9 @@
 						<span
 							class="grid size-7 shrink-0 place-items-center overflow-hidden rounded-md bg-black/40"
 						>
-							{#if bitmaps.has(layer.src)}
+							{#if bitmaps.has(layerRenderKey(layer))}
 								<img
-									src={renderSrcs.get(layer.src) ?? layer.src}
+									src={renderSrcs.get(layerRenderKey(layer)) ?? layer.src}
 									alt=""
 									class="max-h-full max-w-full"
 								/>
@@ -270,6 +279,8 @@
 								renderSrc={selectedRenderSrc}
 								{busy}
 								canArrange={layers.length > 1}
+								canRemoveBg={canRemoveBgFor?.(selectedLayer.src) ?? true}
+								onToggleBg={() => onRemoveBg?.(selectedLayer)}
 								{onPatch}
 								{onDuplicate}
 								{onOpenCrop}

@@ -235,6 +235,21 @@
 					{/each}
 				</div>
 			</div>
+			<div class="border-t border-[var(--ui-border-muted)] pt-5">
+				<div class="flex items-center justify-between gap-3">
+					<div>
+						<p class="text-[13.5px] font-semibold">Sidebar labels</p>
+						<p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">
+							Show text next to icons in the desktop menu. Off keeps a compact icon-only rail.
+						</p>
+					</div>
+					<Toggle
+						checked={preferences.state.navRail === 'labeled'}
+						onToggle={(v) => preferences.setNavRail(v ? 'labeled' : 'icons')}
+						label="Sidebar labels"
+					/>
+				</div>
+			</div>
 		</div>
 	</SectionCard>
 

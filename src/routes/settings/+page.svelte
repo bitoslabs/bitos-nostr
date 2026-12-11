@@ -16,6 +16,9 @@
 	import LightningSettings from '$lib/components/settings/LightningSettings.svelte';
 	import SupportSettings from '$lib/components/settings/SupportSettings.svelte';
 	import {
+		defaultSettingsSection,
+		guestSettingsSections,
+		isGuestSettingsSection,
 		isSettingsSectionKey,
 		settingsSections,
 		mobileSettingsGroups
@@ -46,11 +49,14 @@
 		});
 	});
 
-	const section = $derived(
-		isSettingsSectionKey(page.params.section) ? page.params.section : 'account'
-	);
-	const sections = settingsSections;
-	const mobileGroups = mobileSettingsGroups();
+	const section = $derived.by(() => {
+		const key = page.params.section;
+		if (isSettingsSectionKey(key) && (me || isGuestSettingsSection(key))) return key;
+		return defaultSettingsSection(!!me);
+	});
+	/** Guests only see device-local sections; account sections gate behind login. */
+	const sections = $derived(me ? settingsSections : guestSettingsSections);
+	const mobileGroups = $derived(mobileSettingsGroups(!!me));
 	/** On mobile, the root `/settings` route shows the iOS index instead of content. */
 	const mobileIndex = $derived(!page.params.section);
 	/** Shared Tailwind class string for the sticky iOS-style nav bar (used twice). */
@@ -250,7 +256,7 @@
 		<div class="border-b border-[var(--ui-border-muted)] p-5">
 			<h1 class="font-display text-[24px] font-extrabold tracking-tight">Settings</h1>
 			<p class="mt-1 text-[12px] text-[var(--ui-text-muted)]">
-				Manage your account and preferences
+				{me ? 'Manage your account and preferences' : 'Customize BitOS on this device'}
 			</p>
 		</div>
 		<div class="flex-1 p-3">
@@ -274,13 +280,22 @@
 				</a>
 			{/each}
 			<div class="my-3 border-t border-[var(--ui-border-muted)]"></div>
-			<button
-				type="button"
-				onclick={logout}
-				class="settings-nav-item w-full text-primary-500 hover:bg-primary-500/5"
-			>
-				<Icon name="i-lucide-log-out" class="size-[18px] shrink-0" /><span>Log out</span>
-			</button>
+			{#if me}
+				<button
+					type="button"
+					onclick={logout}
+					class="settings-nav-item w-full text-primary-500 hover:bg-primary-500/5"
+				>
+					<Icon name="i-lucide-log-out" class="size-[18px] shrink-0" /><span>Log out</span>
+				</button>
+			{:else}
+				<a href="/welcome" class="settings-nav-item w-full text-primary-500 hover:bg-primary-500/5">
+					<Icon name="i-lucide-log-in" class="size-[18px] shrink-0" /><span>Sign in</span>
+				</a>
+				<p class="mt-2 px-3.5 text-[11.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+					Account, privacy, security, and lightning settings unlock with a key.
+				</p>
+			{/if}
 		</div>
 	</aside>
 
@@ -376,13 +391,22 @@
 						<div
 							class="mx-4 flex min-h-[44px] items-center justify-center overflow-hidden rounded-[14px] bg-[var(--surface-bg)]"
 						>
-							<button
-								type="button"
-								class="w-full py-2 text-[16px] font-medium text-[#FF3B30] transition active:bg-[var(--interactive-hover-bg)]"
-								onclick={logout}
-							>
-								Log Out
-							</button>
+							{#if me}
+								<button
+									type="button"
+									class="w-full py-2 text-[16px] font-medium text-[#FF3B30] transition active:bg-[var(--interactive-hover-bg)]"
+									onclick={logout}
+								>
+									Log Out
+								</button>
+							{:else}
+								<a
+									href="/welcome"
+									class="w-full py-2 text-center text-[16px] font-medium text-primary-500 transition active:bg-[var(--interactive-hover-bg)]"
+								>
+									Sign in to unlock everything
+								</a>
+							{/if}
 						</div>
 					</section>
 				</div>

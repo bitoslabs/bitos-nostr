@@ -13,7 +13,9 @@ import {
 	attachCustomPcm,
 	monoNormalize,
 	notesWithinLimit,
+	sliceRecipeNotes,
 	sfxCueLimitSec,
+	sfxCueOffsetSec,
 	SFX_MASTER_GAIN
 } from './sfx';
 
@@ -47,7 +49,9 @@ describe('sfx cue schema', () => {
 		expect(normalizeSfxCue({ sfx: 'boom', atMs: 0, gain: 1, durationMs: 1234.6 })?.durationMs).toBe(
 			1235
 		);
-		expect(normalizeSfxCue({ sfx: 'boom', atMs: 0, gain: 1, durationMs: 0 })?.durationMs).toBeUndefined();
+		expect(
+			normalizeSfxCue({ sfx: 'boom', atMs: 0, gain: 1, durationMs: 0 })?.durationMs
+		).toBeUndefined();
 		expect(
 			normalizeSfxCue({ sfx: 'boom', atMs: 0, gain: 1, durationMs: -200 })?.durationMs
 		).toBeUndefined();
@@ -224,5 +228,27 @@ describe('custom sound cues', () => {
 		expect(sampleRate).toBe(44100);
 		// Mono sum: [0, -0.25, -0.25, 0]; peak ≤ 1 so no scaling applied.
 		expect(Array.from(pcm)).toEqual([0, -0.25, -0.25, 0]);
+	});
+
+	it('in-point: offset shifts the window and drops leading notes', () => {
+		const notes = [
+			{ type: 'sine' as const, t: 0, d: 0.2, f: 200, g: 1 },
+			{ type: 'sine' as const, t: 0.3, d: 0.3, f: 180, g: 0.8 },
+			{ type: 'sine' as const, t: 0.8, d: 0.2, f: 90, g: 0.5 }
+		];
+		// Trim to [0.3, 0.9): the first note drops, the middle starts at 0 and
+		// the last one is clipped by the out point.
+		const sliced = sliceRecipeNotes(notes, 0.3, 0.6);
+		expect(sliced).toHaveLength(2);
+		expect(sliced[0]).toEqual({ ...notes[1], t: 0, d: 0.3 });
+		expect(sliced[1]).toMatchObject({ type: 'sine', t: 0.5, f: 90, g: 0.5 });
+		expect(sliced[1]!.d).toBeCloseTo(0.1);
+		expect(sfxCueOffsetSec({ offsetMs: 250 })).toBeCloseTo(0.25);
+		expect(sfxCueOffsetSec({})).toBe(0);
+	});
+
+	it('in-point passes notes through when there is no trim', () => {
+		const notes = SFX_RECIPES.boom.notes;
+		expect(sliceRecipeNotes(notes, 0, Infinity)).toBe(notes);
 	});
 });

@@ -8,7 +8,8 @@ import {
 	isAnimatedWebp,
 	type DecodedGif
 } from '$lib/meme/gif';
-import { MAX_IMAGE_OVERLAY_BYTES } from '$lib/meme/image-overlay';
+import { MAX_IMAGE_OVERLAY_BYTES, layerRenderKey } from '$lib/meme/image-overlay';
+import { cornerColor, parseHexColor, removeBackground, rgbToHex } from '$lib/meme/bg-removal';
 import { isBuddySrc } from '$lib/meme/bitz-buddy';
 import { isBitzverseSrc } from '$lib/meme/bitzverse';
 import { fetchRemoteMedia } from '$lib/meme/remote-media';
@@ -110,9 +111,95 @@ export class LayerAssetCache {
 		if (!this.renderSrcs.has(src)) this.renderSrcs.set(src, URL.createObjectURL(blob));
 	}
 
+	/** Sample the image's border color (downscaled) — the real background,
+	 *  instead of assuming white. null when the bitmap isn't available. */
+	async sampleCornerColor(src: string, onChange: () => void): Promise<string | null> {
+		const ready = await this.cacheBitmap(src, onChange);
+		if (!ready) return null;
+		const base = this.bitmaps.get(src);
+		if (!(base instanceof HTMLImageElement) || !base.naturalWidth) return null;
+		const size = 96;
+		const canvas = document.createElement('canvas');
+		canvas.width = size;
+		canvas.height = size;
+		const ctx = canvas.getContext('2d', { willReadFrequently: true });
+		if (!ctx) return null;
+		ctx.drawImage(base, 0, 0, size, size);
+		try {
+			const image = ctx.getImageData(0, 0, size, size);
+			return rgbToHex(cornerColor({ data: image.data, width: size, height: size }));
+		} catch {
+			return null;
+		}
+	}
+
+	/**
+	 * Generate (and cache) the cut-out bitmap for a layer's background hint.
+	 * Rendering and export both resolve `layerRenderKey(layer)` from these
+	 * maps, so the original source stays pristine for other tolerances.
+	 */
+	async ensureCutout(
+		src: string,
+		bg: { color: string; tolerance: number },
+		onChange: () => void
+	): Promise<boolean> {
+		const key = layerRenderKey({ src, bg });
+		if (this.bitmaps.has(key)) return true;
+		if (this.isAnimatedSource(src)) return false; // frame 1 would freeze the GIF
+		const ready = await this.cacheBitmap(src, onChange);
+		if (!ready) return false;
+		const base = this.bitmaps.get(src);
+		if (!(base instanceof HTMLImageElement) || !base.naturalWidth || !base.naturalHeight) {
+			return false;
+		}
+		const width = base.naturalWidth;
+		const height = base.naturalHeight;
+		const canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+		const ctx = canvas.getContext('2d', { willReadFrequently: true });
+		if (!ctx) return false;
+		ctx.drawImage(base, 0, 0);
+		let image: ImageData;
+		try {
+			image = ctx.getImageData(0, 0, width, height);
+		} catch {
+			return false; // tainted canvas (unexpected — blob sources are same-origin)
+		}
+		const rgba = { data: image.data, width, height };
+		const color = parseHexColor(bg.color) ?? cornerColor(rgba);
+		removeBackground(rgba, color, bg.tolerance);
+		ctx.putImageData(image, 0, 0);
+		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+		if (!blob) return false;
+		const url = URL.createObjectURL(blob);
+		const img = await new Promise<HTMLImageElement | null>((resolve) => {
+			const el = new Image();
+			el.onload = () => resolve(el);
+			el.onerror = () => resolve(null);
+			el.src = url;
+		});
+		if (!img) {
+			URL.revokeObjectURL(url);
+			return false;
+		}
+		this.renderSrcs.set(key, url);
+		this.bitmaps.set(key, img);
+		onChange();
+		return true;
+	}
+
 	/** Drop every per-src asset (blob URL, bytes, decoder, painter) — call when
-	 *  no remaining layer references the src. */
+	 *  no remaining layer references the src. Cut-out variants share the base
+	 *  src as a prefix and are dropped with it. */
 	release(src: string): void {
+		for (const key of [...this.renderSrcs.keys()]) {
+			if (key !== src && !key.startsWith(`${src}#bg:`)) continue;
+			if (key === src) continue; // handled below with the blob URL flow
+			URL.revokeObjectURL(this.renderSrcs.get(key)!);
+			this.renderSrcs.delete(key);
+			this.bitmaps.delete(key);
+		}
 		const obj = this.renderSrcs.get(src);
 		if (obj) {
 			URL.revokeObjectURL(obj);
@@ -130,6 +217,9 @@ export class LayerAssetCache {
 	/** Drop every held asset (studio reset / media swap). */
 	releaseAll(): void {
 		for (const src of this.renderSrcs.keys()) URL.revokeObjectURL(this.renderSrcs.get(src)!);
+		for (const key of this.bitmaps.keys()) {
+			if (key.includes('#bg:')) this.bitmaps.delete(key);
+		}
 		for (const gif of this.gifs.values()) gif.close();
 		for (const painter of this.painters.values()) painter.handle.close();
 		this.renderSrcs.clear();

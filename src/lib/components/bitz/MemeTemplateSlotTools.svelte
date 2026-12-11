@@ -2,7 +2,6 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import { memeTemplates } from '$lib/stores/meme-templates.svelte';
-	import { memeSlots } from '$lib/stores/meme-slots.svelte';
 	import { sharedTemplatesStore } from '$lib/stores/meme-shared-templates.svelte';
 	import { toasts } from '$lib/stores/toasts.svelte';
 	import { templateMarketplace } from '$lib/stores/template-marketplace.svelte';
@@ -34,43 +33,27 @@
 		overlays,
 		mediaKind,
 		busy,
-		dirty,
-		slotBusyId,
 		templateName = $bindable(''),
 		showTemplateSave = $bindable(false),
-		slotName = $bindable(''),
 		applyTemplate,
 		applyImageLayout,
 		applySavedTemplate,
 		newDraftFromSavedTemplate,
 		removeSavedTemplate,
 		saveCurrentTemplate,
-		openSlot,
-		duplicateSlot,
-		renameSlot,
-		removeSlot,
-		saveCurrentSlot,
 		currentPubkey = ''
 	}: {
 		overlays: MemeTextOverlay[];
 		mediaKind?: 'image' | 'video';
 		busy: boolean;
-		dirty: boolean;
-		slotBusyId: string | null;
 		templateName: string;
 		showTemplateSave: boolean;
-		slotName: string;
 		applyTemplate: (template: MemeStudioTemplate) => void;
 		applyImageLayout?: (layout: MemeImageLayout) => void;
 		applySavedTemplate: (id: string) => void;
 		newDraftFromSavedTemplate: (id: string) => void;
 		removeSavedTemplate: (id: string) => void;
 		saveCurrentTemplate: () => void;
-		openSlot: (id: string) => void | Promise<void>;
-		duplicateSlot: (id: string) => void;
-		renameSlot: (id: string, label: string) => void;
-		removeSlot: (id: string) => void;
-		saveCurrentSlot: () => void | Promise<void>;
 		currentPubkey?: string;
 	} = $props();
 
@@ -85,10 +68,6 @@
 	let layoutsOpen = $state(false);
 	let savedOpen = $state(false);
 	let sharedOpen = $state(false);
-	let slotsOpen = $state(false);
-
-	let renamingSlotId = $state<string | null>(null);
-	let renamingSlotLabel = $state('');
 
 	const listingBusyId = $derived(
 		listingFor && sharedTemplatesStore.sharingId === listingFor ? listingFor : ''
@@ -109,17 +88,6 @@
 			...(listingPrice ? { priceSats: listingPrice } : {}),
 			category: listingCategory
 		});
-	}
-
-	function beginRenameSlot(id: string, label: string) {
-		renamingSlotId = id;
-		renamingSlotLabel = label;
-	}
-	function commitRenameSlot() {
-		if (!renamingSlotId) return;
-		renameSlot(renamingSlotId, renamingSlotLabel);
-		renamingSlotId = null;
-		renamingSlotLabel = '';
 	}
 
 	/** NIP-78 import: save the shared layout locally, then apply it onto the
@@ -411,144 +379,6 @@
 						</button>
 					{/each}
 				</div>
-			{/if}
-		{/if}
-	</section>
-
-	<!-- Save points: named checkpoints inside the current work. -->
-	<section>
-		<button
-			type="button"
-			onclick={() => (slotsOpen = !slotsOpen)}
-			aria-expanded={slotsOpen}
-			class="flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-left transition hover:bg-[var(--ui-bg-muted)]"
-		>
-			<Icon name="i-lucide-save" class="size-3.5 text-[var(--ui-text-muted)]" />
-			<span class="flex-1 text-[12px] font-bold text-[var(--ui-text)]">Save points</span>
-			<span
-				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
-			>
-				{memeSlots.list.length}
-			</span>
-			<Icon
-				name={slotsOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'}
-				class="size-3.5 text-[var(--ui-text-muted)]"
-			/>
-		</button>
-		{#if slotsOpen}
-			<div class="mt-1 flex items-center gap-1.5">
-				<input
-					type="text"
-					bind:value={slotName}
-					maxlength="40"
-					placeholder="Name this save point"
-					aria-label="Save point name"
-					disabled={busy || !dirty}
-					onkeydown={(e) => {
-						if (e.key === 'Enter') void saveCurrentSlot();
-					}}
-					class="h-9 min-w-0 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 text-[12px] font-semibold outline-none focus:border-primary-500/60 disabled:opacity-40"
-				/>
-				<button
-					type="button"
-					onclick={() => void saveCurrentSlot()}
-					disabled={busy || !dirty}
-					class="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-primary-500 px-2.5 text-[11.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
-				>
-					<Icon name="i-lucide-save" class="size-3.5" /> Save
-				</button>
-			</div>
-			{#if memeSlots.list.length}
-				<div class="mt-1 max-h-64 overflow-y-auto">
-					{#each memeSlots.list as slot (slot.id)}
-						<div class={rowClass}>
-							<button
-								type="button"
-								onclick={() => {
-									if (renamingSlotId !== slot.id) void openSlot(slot.id);
-								}}
-								disabled={busy || !!slotBusyId}
-								title="Restore this save point"
-								class="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left"
-							>
-								<Icon
-									name={slotBusyId === slot.id ? 'i-lucide-loader-circle' : 'i-lucide-history'}
-									class="size-4 shrink-0 text-primary-600 {slotBusyId === slot.id
-										? 'animate-spin'
-										: ''}"
-								/>
-								<span class="min-w-0 flex-1">
-									{#if renamingSlotId === slot.id}
-										<input
-											bind:value={renamingSlotLabel}
-											maxlength="40"
-											aria-label="Save point name"
-											onkeydown={(event) => {
-												if (event.key === 'Enter') commitRenameSlot();
-												if (event.key === 'Escape') renamingSlotId = null;
-											}}
-											class="h-6 w-full rounded border border-primary-500/50 bg-[var(--ui-bg)] px-1.5 text-[12px] font-bold outline-none"
-										/>
-									{:else}
-										<span class="block truncate text-[12px] font-bold text-[var(--ui-text)]">
-											{slot.label}
-										</span>
-									{/if}
-									<span class="block text-[10.5px] text-[var(--ui-text-muted)]">
-										{new Date(slot.savedAt).toLocaleDateString()} ·
-										{slot.overlays.length} caption{slot.overlays.length === 1 ? '' : 's'}
-										{slot.sfxCues.length
-											? ` · ${slot.sfxCues.length} cue${slot.sfxCues.length === 1 ? '' : 's'}`
-											: ''}
-										{#if !slot.media}
-											· no media
-										{/if}
-									</span>
-								</span>
-							</button>
-							<button
-								type="button"
-								onclick={() => duplicateSlot(slot.id)}
-								aria-label={`Duplicate save point ${slot.label}`}
-								title="Duplicate this save point"
-								class="{actionIconClass} opacity-0 group-hover:opacity-100 hover:text-primary-600 focus-visible:opacity-100"
-							>
-								<Icon name="i-lucide-copy" class="size-3.5" />
-							</button>
-							<button
-								type="button"
-								onclick={() => beginRenameSlot(slot.id, slot.label)}
-								aria-label={`Rename save point ${slot.label}`}
-								title="Rename this save point"
-								class="{actionIconClass} opacity-0 group-hover:opacity-100 hover:text-primary-600 focus-visible:opacity-100"
-							>
-								<Icon name="i-lucide-pencil" class="size-3.5" />
-							</button>
-							{#if renamingSlotId === slot.id}
-								<button
-									type="button"
-									onclick={commitRenameSlot}
-									aria-label={`Save name for ${slot.label}`}
-									class="grid size-6 shrink-0 place-items-center rounded-full text-primary-600 hover:bg-primary-500/10"
-								>
-									<Icon name="i-lucide-check" class="size-3.5" />
-								</button>
-							{/if}
-							<button
-								type="button"
-								onclick={() => removeSlot(slot.id)}
-								aria-label={`Delete save point ${slot.label}`}
-								class="{actionIconClass} opacity-0 group-hover:opacity-100 hover:text-[var(--tone-error-text)] focus-visible:opacity-100"
-							>
-								<Icon name="i-lucide-trash-2" class="size-3.5" />
-							</button>
-						</div>
-					{/each}
-				</div>
-			{:else}
-				<p class="px-1 py-2 text-[11.5px] leading-snug text-[var(--ui-text-muted)]">
-					No save points yet — name your work above to return to it later.
-				</p>
 			{/if}
 		{/if}
 	</section>

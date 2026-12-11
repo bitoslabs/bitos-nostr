@@ -113,6 +113,8 @@ export class RecorderSession {
 		/** Audio must be present before MediaRecorder starts; Chromium rejects
 		 * mutating a recorded stream after start(). */
 		extraTracks?: MediaStreamTrack[];
+		/** Target video bitrate — the studio's quality pick (default 6 Mbps). */
+		videoBitsPerSecond?: number;
 	}) {
 		this.canvas = opts.canvas;
 		const ctx = opts.canvas.getContext('2d');
@@ -126,7 +128,7 @@ export class RecorderSession {
 		this.pickedMime = opts.mimeType;
 		this.recorder = new MediaRecorder(this.stream, {
 			mimeType: opts.mimeType,
-			videoBitsPerSecond: 6_000_000
+			videoBitsPerSecond: opts.videoBitsPerSecond ?? 6_000_000
 		});
 		this.recorder.ondataavailable = (e) => {
 			if (e.data.size) this.chunks.push(e.data);

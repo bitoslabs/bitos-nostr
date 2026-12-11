@@ -25,6 +25,7 @@
 	} from '$lib/stores/meme-drafts';
 	import { MemeBatchQueue } from '$lib/stores/meme-batch-queue.svelte';
 	import { powPrefs } from '$lib/stores/pow-prefs.svelte';
+	import { exportSettings } from '$lib/stores/export-settings.svelte';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
 	import {
 		SPLIT_ROLES,
@@ -42,6 +43,7 @@
 	import { BITZVERSE_PROPS } from '$lib/meme/bitzverse';
 	import {
 		imageOverlayVisibleAt,
+		layerRenderKey,
 		makeImageOverlay,
 		type MemeImageOverlay
 	} from '$lib/meme/image-overlay';
@@ -69,7 +71,8 @@
 		type MemeSfxId,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
-	import { SFX_BUCKETS, SFX_LABELS } from '$lib/meme/sound-catalog';
+	import { SFX_BUCKETS, SFX_DURATIONS, SFX_LABELS } from '$lib/meme/sound-catalog';
+	import CueTrimWaveform from '$lib/components/bitz/CueTrimWaveform.svelte';
 	import { soundLibrary, type LibrarySound } from '$lib/stores/meme-sounds.svelte';
 	import { overlayVisibleAt } from '$lib/meme/schema';
 	import { memeTemplates, type SavedMemeTemplate } from '$lib/stores/meme-templates.svelte';
@@ -83,7 +86,8 @@
 	import { soundIO } from '$lib/stores/meme-sound-io.svelte';
 	import { libraryDecodeSound } from '$lib/meme/suggestion-audio';
 	import { MEME_LOOKS, memeLookCss, memeLookOf, type MemeLookId } from '$lib/meme/look';
-	import { STICKER_PACKS, isStickerOverlay, makeSticker } from '$lib/meme/stickers';
+	import { STICKER_PACKS, isStickerOverlay, makeSticker, searchStickers } from '$lib/meme/stickers';
+	import { stickerRecents } from '$lib/stores/sticker-recents.svelte';
 	import {
 		canRenderVideoMeme,
 		cueAudioTrack,
@@ -300,6 +304,33 @@
 	const layerAssets = new LayerAssetCache();
 	const layerBitmapFor = (src: string) => layerAssets.bitmaps.get(src) ?? null;
 
+	/** Layers as RENDERED: background cut-outs swap in a processed bitmap key. */
+	const renderImageLayers = $derived(
+		imageLayers.map((layer) => (layer.bg ? { ...layer, src: layerRenderKey(layer) } : layer))
+	);
+
+	/** Keep cut-outs warm when a layer carries a bg hint (add/restore/toggle). */
+	$effect(() => {
+		for (const layer of imageLayers) {
+			if (layer.bg) {
+				void layerAssets.ensureCutout(layer.src, layer.bg, () => {
+					imageLayers = [...imageLayers];
+				});
+			}
+		}
+	});
+
+	/** Exports must not race a still-processing cut-out. */
+	async function ensureCutouts(): Promise<void> {
+		for (const layer of imageLayers) {
+			if (layer.bg) {
+				await layerAssets.ensureCutout(layer.src, layer.bg, () => {
+					imageLayers = [...imageLayers];
+				});
+			}
+		}
+	}
+
 	async function cacheLayerBitmap(src: string): Promise<boolean> {
 		return layerAssets.cacheBitmap(src, () => (imageLayers = [...imageLayers]));
 	}
@@ -318,6 +349,7 @@
 			toasts.warning('Sticker layers cap out at 24');
 			return;
 		}
+		snapshot();
 		const aspect = gif.width && gif.height ? gif.width / gif.height : 1;
 		const layer = makeImageOverlay(gif.url, aspect, { index: imageLayers.length });
 		if (!layer) return;
@@ -333,6 +365,7 @@
 			toasts.warning('Sticker layers cap out at 24');
 			return;
 		}
+		snapshot();
 		const layer = makeImageOverlay(figure.src, 1, { index: imageLayers.length });
 		if (!layer) return;
 		imageLayers = [...imageLayers, layer];
@@ -346,6 +379,15 @@
 		imageLayers = imageLayers.filter((l) => l.id !== id);
 		if (selectedLayerId === id) selectedLayerId = null;
 		haptic();
+	}
+
+	/** Enable the cut-out with the image's real border color (desktop parity). */
+	async function enableLayerCutout(layer: MemeImageOverlay): Promise<void> {
+		const color =
+			(await layerAssets.sampleCornerColor(layer.src, () => {
+				imageLayers = [...imageLayers];
+			})) ?? '#ffffff';
+		patchLayer(layer.id, { bg: { color, tolerance: 24 } });
 	}
 
 	function patchLayer(id: string, patch: Partial<MemeImageOverlay>) {
@@ -394,6 +436,8 @@
 	 *  overwrites the same slot instead of duplicating it; publishing
 	 *  removes it (a finished meme is no longer work in progress). */
 	let resumedSlotId = $state<string | null>(null);
+	/** Selected cue in the Sounds sheet — the waveform trim editor follows it. */
+	let selectedCueId = $state<string | null>(null);
 	let resumedLabel = $state('');
 	let resumedMedia = $state<MemeSlotMedia | null>(null);
 
@@ -606,8 +650,14 @@
 	let ownedUrl: string | null = null;
 
 	/** Undo/redo history (plain snapshots; depths carry reactivity). */
-	const undoStack: MemeTextOverlay[][] = [];
-	const redoStack: MemeTextOverlay[][] = [];
+	/** Undo covers the whole stage: captions AND sticker layers (layer edits
+	 *  used to be outside history, which made multi-delete unrecoverable). */
+	interface UndoState {
+		overlays: MemeTextOverlay[];
+		imageLayers: MemeImageOverlay[];
+	}
+	const undoStack: UndoState[] = [];
+	const redoStack: UndoState[] = [];
 
 	let videoEl = $state<HTMLVideoElement | null>(null);
 	let playing = $state(false);
@@ -1226,6 +1276,71 @@
 	}
 
 	/** Audition a synth sound (same render path as the desktop studio). */
+	/** Untrimmed length of a cue's sound (synth recipe or library file). */
+	function cueNaturalSec(cue: MemeSfxCue): number {
+		if (cue.sfx === CUSTOM_SOUND_KEY) {
+			return soundLibrary.list.find((sound) => sound.id === cue.soundId)?.durationSec ?? 0;
+		}
+		return SFX_DURATIONS[cue.sfx as MemeSfxId] ?? 0;
+	}
+
+	/** In/out trim from the waveform editor (desktop `setSfxCueTrim` parity). */
+	function setCueTrim(
+		id: string,
+		trim: { offsetMs: number | null; durationMs: number | null }
+	): void {
+		sfxCues = sfxCues.map((cue) => {
+			if (cue.id !== id) return cue;
+			const next = { ...cue };
+			if (trim.offsetMs === null) delete next.offsetMs;
+			else next.offsetMs = Math.max(0, Math.round(trim.offsetMs));
+			if (trim.durationMs === null) delete next.durationMs;
+			else next.durationMs = Math.max(50, Math.round(trim.durationMs));
+			return next;
+		});
+		haptic();
+	}
+
+	/** Audition a cue exactly as it will play (in-point + cut length). */
+	function previewCueSound(cue: MemeSfxCue): void {
+		const limitSec = cue.durationMs ? cue.durationMs / 1000 : undefined;
+		if (cue.sfx !== CUSTOM_SOUND_KEY) {
+			void (async () => {
+				const { renderSfxTrack, scheduleSfx, SFX_RECIPES } = await import('$lib/meme/sfx');
+				const offsetSec = (cue.offsetMs ?? 0) / 1000;
+				const naturalSec = SFX_RECIPES[cue.sfx as MemeSfxId]?.duration ?? 0;
+				const playSec = limitSec ?? Math.max(0.05, naturalSec - offsetSec);
+				const OfflineCtx = window.OfflineAudioContext;
+				if (!OfflineCtx) return;
+				const schedule = scheduleSfx(
+					[
+						{
+							id: 'preview',
+							sfx: cue.sfx,
+							atMs: 0,
+							gain: 1,
+							...(offsetSec > 0 ? { offsetMs: Math.round(offsetSec * 1000) } : {}),
+							...(limitSec ? { durationMs: Math.round(limitSec * 1000) } : {})
+						}
+					],
+					playSec + 0.25
+				);
+				const buffer = await renderSfxTrack(schedule, playSec + 0.25, OfflineCtx);
+				const AudioCtx = window.AudioContext;
+				if (!AudioCtx) return;
+				const ctx = new AudioCtx();
+				const source = ctx.createBufferSource();
+				source.buffer = buffer;
+				source.connect(ctx.destination);
+				source.start();
+				source.onended = () => void ctx.close().catch(() => undefined);
+			})();
+			return;
+		}
+		const sound = soundLibrary.list.find((item) => item.id === cue.soundId);
+		if (sound) void soundIO.preview(sound, limitSec, (cue.offsetMs ?? 0) / 1000);
+	}
+
 	function previewSfx(sfx: MemeSfxId) {
 		void (async () => {
 			const { renderSfxTrack, scheduleSfx, SFX_RECIPES } = await import('$lib/meme/sfx');
@@ -1249,8 +1364,22 @@
 	 * Undo + overlay mutations
 	 * ------------------------------------------------------------------ */
 
+	function captureState(): UndoState {
+		return {
+			overlays: overlays.map((o) => ({ ...o })),
+			imageLayers: imageLayers.map((l) => ({ ...l }))
+		};
+	}
+
+	function applyState(state: UndoState): void {
+		overlays = state.overlays.map((o) => ({ ...o }));
+		imageLayers = state.imageLayers.map((l) => ({ ...l }));
+		selectedId = null;
+		selectedLayerId = null;
+	}
+
 	function snapshot() {
-		undoStack.push(overlays.map((o) => ({ ...o })));
+		undoStack.push(captureState());
 		if (undoStack.length > 50) undoStack.shift();
 		redoStack.length = 0; // a new edit forks history
 		undoDepth = undoStack.length;
@@ -1260,9 +1389,8 @@
 	function undo() {
 		const prev = undoStack.pop();
 		if (!prev) return;
-		redoStack.push(overlays.map((o) => ({ ...o })));
-		overlays = prev;
-		selectedId = null;
+		redoStack.push(captureState());
+		applyState(prev);
 		undoDepth = undoStack.length;
 		redoDepth = redoStack.length;
 		haptic();
@@ -1271,9 +1399,8 @@
 	function redo() {
 		const next = redoStack.pop();
 		if (!next) return;
-		undoStack.push(overlays.map((o) => ({ ...o })));
-		overlays = next;
-		selectedId = null;
+		undoStack.push(captureState());
+		applyState(next);
 		undoDepth = undoStack.length;
 		redoDepth = redoStack.length;
 		haptic();
@@ -1346,6 +1473,52 @@
 		haptic();
 	}
 
+	let stickerQuery = $state('');
+	const stickerResults = $derived(searchStickers(stickerQuery));
+
+	/** Recents are shared with the desktop hub — same store, same picks. */
+	function addRecentImage(url: string): void {
+		if (imageLayers.length >= 24) {
+			toasts.warning('Sticker layers cap out at 24');
+			return;
+		}
+		snapshot();
+		const layer = makeImageOverlay(url, 1, { index: imageLayers.length });
+		if (!layer) return;
+		imageLayers = [...imageLayers, layer];
+		selectedLayerId = layer.id;
+		selectedId = null;
+		void cacheLayerBitmap(url);
+		haptic();
+	}
+
+	function useRecent(
+		entry: { kind: 'glyph'; value: string } | { kind: 'image'; url: string; name: string }
+	): void {
+		if (entry.kind === 'glyph') {
+			stickerRecents.record({ kind: 'glyph', value: entry.value });
+			addSticker(entry.value);
+			return;
+		}
+		stickerRecents.record(entry);
+		addRecentImage(entry.url);
+	}
+
+	function pickGlyph(emoji: string): void {
+		stickerRecents.record({ kind: 'glyph', value: emoji });
+		addSticker(emoji);
+	}
+
+	function pickBuddy(figure: BuddyFigure): void {
+		stickerRecents.record({ kind: 'image', url: figure.src, name: figure.label });
+		addBuddyLayer(figure);
+	}
+
+	function pickGif(gif: GifChoice): void {
+		stickerRecents.record({ kind: 'image', url: gif.url, name: gif.title ?? 'gif' });
+		addGifLayer(gif);
+	}
+
 	function addSticker(emoji: string) {
 		snapshot();
 		const added = makeSticker(emoji, { index: overlays.length });
@@ -1383,6 +1556,80 @@
 	let overlayPinch: { id: string; baseDist: number; baseSize: number } | null = null;
 
 	const clamp01 = (v: number) => Math.min(0.98, Math.max(0.02, v));
+
+	// ---- multi-select (tap-to-toggle) ------------------------------------------
+	/** Select mode turns stage taps into membership toggles (no drag/edit). */
+	let selectMode = $state(false);
+	let multiOverlayIds = $state<string[]>([]);
+	let multiLayerIds = $state<string[]>([]);
+	const multiCount = $derived(multiOverlayIds.length + multiLayerIds.length);
+
+	function toggleSelectMode(): void {
+		selectMode = !selectMode;
+		multiOverlayIds = [];
+		multiLayerIds = [];
+		if (selectMode) {
+			selectedId = null;
+			selectedLayerId = null;
+		}
+		haptic();
+	}
+
+	function toggleMultiOverlay(id: string): void {
+		multiOverlayIds = multiOverlayIds.includes(id)
+			? multiOverlayIds.filter((item) => item !== id)
+			: [...multiOverlayIds, id];
+		haptic();
+	}
+
+	function toggleMultiLayer(id: string): void {
+		multiLayerIds = multiLayerIds.includes(id)
+			? multiLayerIds.filter((item) => item !== id)
+			: [...multiLayerIds, id];
+		haptic();
+	}
+
+	function isMultiSelected(kind: 'overlay' | 'layer', id: string): boolean {
+		return (kind === 'overlay' ? multiOverlayIds : multiLayerIds).includes(id);
+	}
+
+	/** Duplicate the selection with one undo checkpoint; clones stay selected. */
+	function duplicateMultiSelection(): void {
+		if (!multiCount) return;
+		snapshot();
+		const clones: string[] = [];
+		const copies: MemeTextOverlay[] = [];
+		for (const overlay of overlays) {
+			if (!multiOverlayIds.includes(overlay.id)) continue;
+			const { id: _drop, ...rest } = overlay;
+			void _drop;
+			const copy = makeOverlay({
+				...rest,
+				x: clamp01(overlay.x + 0.03),
+				y: clamp01(overlay.y + 0.03)
+			});
+			copies.push(copy);
+			clones.push(copy.id);
+		}
+		if (copies.length) overlays = [...overlays, ...copies];
+		for (const id of multiLayerIds) duplicateLayer(id);
+		multiOverlayIds = clones;
+		multiLayerIds = [];
+		haptic();
+	}
+
+	function deleteMultiSelection(): void {
+		if (!multiCount) return;
+		snapshot();
+		if (multiOverlayIds.length) {
+			overlays = overlays.filter((overlay) => !multiOverlayIds.includes(overlay.id));
+		}
+		for (const id of multiLayerIds) removeLayer(id);
+		multiOverlayIds = [];
+		multiLayerIds = [];
+		selectMode = false;
+		haptic();
+	}
 	const clampSize = (v: number) => Math.min(0.3, Math.max(0.02, v));
 
 	function overlayPointerDist(): number {
@@ -1392,6 +1639,11 @@
 
 	function onOverlayPointerDown(event: PointerEvent, overlay: MemeTextOverlay) {
 		if ((event.target as HTMLElement).closest('button')) return;
+		if (selectMode) {
+			event.preventDefault();
+			toggleMultiOverlay(overlay.id);
+			return;
+		}
 		selectedId = overlay.id;
 		overlayPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 		if (overlayPointers.size === 2) {
@@ -1437,6 +1689,7 @@
 	}
 
 	function onOverlayPointerUp(event: PointerEvent) {
+		if (selectMode) return;
 		overlayPointers.delete(event.pointerId);
 		if (overlayPinch) {
 			// No accidental tap-to-edit after a pinch gesture.
@@ -1470,6 +1723,11 @@
 	}
 
 	function onLayerPointerDown(event: PointerEvent, layer: MemeImageOverlay) {
+		if (selectMode) {
+			event.preventDefault();
+			toggleMultiLayer(layer.id);
+			return;
+		}
 		selectedLayerId = layer.id;
 		selectedId = null;
 		layerPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -1514,6 +1772,7 @@
 	}
 
 	function onLayerPointerUp(event: PointerEvent) {
+		if (selectMode) return;
 		layerPointers.delete(event.pointerId);
 		if (layerPinch) {
 			if (layerPointers.size < 2) layerPinch = null;
@@ -2520,6 +2779,8 @@
 		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound);
 		const file = await recordMeme({
 			canvas,
+			fps: exportSettings.fps,
+			videoBitsPerSecond: exportSettings.videoBitsPerSecond,
 			totalMs: runtimeSec * 1000,
 			extraTracks: cueTrack ? [cueTrack] : [],
 			paint: (c, elapsedMs) => {
@@ -2538,7 +2799,7 @@
 				});
 				paintImageOverlays(
 					c,
-					imageLayers,
+					renderImageLayers,
 					layerBitmapFor,
 					canvas,
 					elapsedMs,
@@ -2576,7 +2837,7 @@
 			ctx.filter = 'none';
 			paintImageOverlays(
 				ctx,
-				imageLayers,
+				renderImageLayers,
 				layerBitmapFor,
 				canvas,
 				frame.timestamp * 1000,
@@ -2619,6 +2880,8 @@
 		const look = memeLookCss(lookId);
 		const file = await recordMeme({
 			canvas,
+			fps: exportSettings.fps,
+			videoBitsPerSecond: exportSettings.videoBitsPerSecond,
 			totalMs: runtimeSec * 1000,
 			extraTracks: cueTrack ? [cueTrack] : [],
 			onProgress: (p) => (pubPercent = p),
@@ -2628,7 +2891,14 @@
 				if (look !== 'none') c.filter = look;
 				paintGifFrameAt(c, decoded, loopMs / 1000, canvas, mediaTransform);
 				c.filter = 'none';
-				paintImageOverlays(c, imageLayers, layerBitmapFor, canvas, loopMs, layerAssets.painterFor);
+				paintImageOverlays(
+					c,
+					renderImageLayers,
+					layerBitmapFor,
+					canvas,
+					loopMs,
+					layerAssets.painterFor
+				);
 				paintDrawingGroups(c, drawingGroups, canvas, loopMs);
 				paintOverlaysAt(c, canvas, loopMs);
 			}
@@ -2674,10 +2944,12 @@
 			: null;
 		video.pause();
 		const { blob, mimeType } = await renderVideoMeme(video, overlays, {
+			fps: exportSettings.fps,
+			videoBitsPerSecond: exportSettings.videoBitsPerSecond,
 			extraTracks: cueTrack ? [cueTrack] : [],
 			sourceAudio: mediaKind === 'video' ? includeSourceAudio : false,
 			lookCss: memeLookCss(lookId),
-			imageLayers,
+			imageLayers: renderImageLayers,
 			drawingGroups,
 			bitmaps: layerAssets.bitmaps,
 			animPainters: layerAssets.painterFor,
@@ -2736,7 +3008,7 @@
 		});
 		paintImageOverlays(
 			ctx,
-			imageLayers,
+			renderImageLayers,
 			layerBitmapFor,
 			canvas,
 			playheadMs(),
@@ -2758,6 +3030,7 @@
 	 *  video = the recorder stack. Mirrors the desktop's exportMeme() rules. */
 	async function renderForExport(format: MemeExportFormat): Promise<RenderedMeme> {
 		if (!mediaUrl || !mediaKind) throw new Error('Add a photo or video first');
+		await ensureCutouts();
 		if (format === 'image') return renderStillImage();
 		if (format === 'gif') {
 			if (mediaKind === 'video') {
@@ -3292,17 +3565,21 @@
 
 			<!-- Sticker layers (Bitz Buddy / Bitzverse): draggable + pinch-scalable.
 			     Sized in cqh — the same stage-height fraction the export burns. -->
-			{#each imageLayers as layer (layer.id)}
+			{#each renderImageLayers as layer (layer.id)}
 				{#if mediaKind !== 'video' || imageOverlayVisibleAt(layer, Math.round(currentTime * 1000))}
 					<img
 						src={layer.src}
 						alt=""
 						draggable="false"
 						data-overlay
-						class="absolute z-[5] -translate-x-1/2 -translate-y-1/2 touch-none select-none {selectedLayerId ===
-						layer.id
-							? 'rounded-md ring-2 ring-warm-500/80'
-							: ''}"
+						class="absolute z-[5] -translate-x-1/2 -translate-y-1/2 touch-none select-none {isMultiSelected(
+							'layer',
+							layer.id
+						)
+							? 'rounded-md ring-2 ring-primary-400'
+							: selectedLayerId === layer.id
+								? 'rounded-md ring-2 ring-warm-500/80'
+								: ''}"
 						style="left:{layer.x * 100}%; top:{layer.y * 100}%; height:{layer.size *
 							100}cqh; aspect-ratio: {layer.aspect || 1}; opacity: {layer.opacity ?? 1}; transform:
 						translate(-50%, -50%) rotate({layer.rotate ?? 0}deg) scaleX({layer.flipH ? -1 : 1})
@@ -3338,7 +3615,11 @@
 							o
 						)
 							? ''
-							: 'px-1'} {selectedId === o.id ? 'rounded-md ring-2 ring-warm-500/80' : ''}"
+							: 'px-1'} {isMultiSelected('overlay', o.id)
+							? 'rounded-md ring-2 ring-primary-400'
+							: selectedId === o.id
+								? 'rounded-md ring-2 ring-warm-500/80'
+								: ''}"
 						style={overlayStyle(o)}
 						onpointerdown={(e) => onOverlayPointerDown(e, o)}
 						onpointermove={onOverlayPointerMove}
@@ -3439,8 +3720,58 @@
 			</div>
 		</div>
 
+		<!-- Multi-select toolbar: appears while Select mode is on. -->
+		{#if selectMode}
+			<div class="pointer-events-none absolute inset-x-0 bottom-24 z-30 flex justify-center px-4">
+				<div
+					class="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-2 py-1.5 backdrop-blur-md"
+				>
+					<span class="px-1 text-[11px] font-bold text-white/80">
+						{multiCount} selected
+					</span>
+					<button
+						type="button"
+						onclick={duplicateMultiSelection}
+						disabled={!multiCount}
+						class="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-white/85 transition active:scale-95 disabled:opacity-40"
+					>
+						<Icon name="i-lucide-copy" class="size-3.5" />Copy
+					</button>
+					<button
+						type="button"
+						onclick={deleteMultiSelection}
+						disabled={!multiCount}
+						class="flex items-center gap-1 rounded-full bg-red-500/20 px-2.5 py-1.5 text-[11px] font-bold text-red-300 transition active:scale-95 disabled:opacity-40"
+					>
+						<Icon name="i-lucide-trash-2" class="size-3.5" />Delete
+					</button>
+					<button
+						type="button"
+						onclick={toggleSelectMode}
+						class="rounded-full bg-warm-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition active:scale-95"
+					>
+						Done
+					</button>
+				</div>
+			</div>
+		{/if}
+
 		<!-- Right quick tools -->
-		<div class="absolute top-1/2 right-2 z-30 flex -translate-y-1/2 flex-col gap-3">
+		<div
+			class="absolute top-1/2 right-2 z-30 flex max-h-[70vh] -translate-y-1/2 scrollbar-none flex-col gap-2.5 overflow-y-auto pb-1"
+		>
+			<button
+				type="button"
+				onclick={toggleSelectMode}
+				aria-pressed={selectMode}
+				title="Select several stickers/captions to move, copy or delete"
+				class="relative flex size-12 flex-col items-center justify-center rounded-full border backdrop-blur-md transition active:scale-90 {selectMode
+					? 'border-primary-400 bg-primary-500/20 text-primary-300'
+					: 'border-white/15 bg-white/10 text-white'}"
+			>
+				<Icon name="i-lucide-box-select" class="size-5" />
+				<span class="mt-0.5 text-[8px] font-bold">Select</span>
+			</button>
 			{#each quickTools as tool (tool.id)}
 				<button
 					type="button"
@@ -3710,7 +4041,7 @@
 								>Stickers</span
 							>
 							<div class="relative h-6 min-w-0 flex-1 overflow-hidden rounded bg-white/5">
-								{#each imageLayers as layer (layer.id)}
+								{#each renderImageLayers as layer (layer.id)}
 									{@const startMs = layer.startMs ?? 0}
 									{@const endMs = layer.endMs ?? duration * 1000}
 									{@const left = duration > 0 ? (startMs / 1000 / duration) * 100 : 0}
@@ -3965,24 +4296,104 @@
 		onclose={closeSheet}
 	>
 		<div class="flex flex-col gap-4">
-			{#each STICKER_PACKS as pack (pack.id)}
+			<!-- Recents (shared store with the desktop hub). -->
+			{#if stickerRecents.list.length}
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
-						{pack.label}
-					</p>
-					<div class="grid grid-cols-4 gap-2">
-						{#each pack.stickers as emoji (emoji)}
+					<div class="mb-1.5 flex items-center justify-between">
+						<p class="text-[11px] font-bold tracking-wide text-white/50 uppercase">Recent</p>
+						<button
+							type="button"
+							onclick={() => stickerRecents.clear()}
+							class="text-[10px] font-bold text-white/40 uppercase active:scale-95"
+						>
+							Clear
+						</button>
+					</div>
+					<div class="flex gap-2 overflow-x-auto pb-1">
+						{#each stickerRecents.list as recent (recent.kind === 'glyph' ? `g:${recent.value}` : `i:${recent.url}`)}
 							<button
 								type="button"
-								onclick={() => addSticker(emoji)}
+								onclick={() => useRecent(recent)}
+								title={recent.kind === 'glyph' ? `Add ${recent.value}` : `Add ${recent.name}`}
+								class="grid size-11 shrink-0 place-items-center rounded-lg bg-white/5 transition active:scale-90"
+							>
+								{#if recent.kind === 'glyph'}
+									<span class="text-2xl leading-none">{recent.value}</span>
+								{:else}
+									<img
+										src={recent.url}
+										alt={recent.name}
+										loading="lazy"
+										class="size-8 object-contain"
+									/>
+								{/if}
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
+			<!-- Search the curated packs. -->
+			<div class="flex items-center gap-2 rounded-full bg-white/5 px-3 py-2">
+				<Icon name="i-lucide-search" class="size-4 shrink-0 text-white/40" />
+				<input
+					type="search"
+					bind:value={stickerQuery}
+					placeholder="Search stickers — rocket, fire, moon…"
+					aria-label="Search stickers"
+					class="w-full bg-transparent text-[13px] outline-none placeholder:text-white/35"
+				/>
+				{#if stickerQuery}
+					<button
+						type="button"
+						onclick={() => (stickerQuery = '')}
+						aria-label="Clear sticker search"
+						class="grid size-5 shrink-0 place-items-center rounded-full text-white/50 active:scale-90"
+					>
+						<Icon name="i-lucide-x" class="size-3.5" />
+					</button>
+				{/if}
+			</div>
+
+			{#if stickerQuery.trim()}
+				{#if stickerResults.length}
+					<div class="grid grid-cols-4 gap-2">
+						{#each stickerResults as emoji (emoji)}
+							<button
+								type="button"
+								onclick={() => pickGlyph(emoji)}
+								aria-label={`Add ${emoji} sticker`}
 								class="rounded-lg bg-white/5 py-2.5 text-3xl transition active:scale-90"
 							>
 								{emoji}
 							</button>
 						{/each}
 					</div>
-				</div>
-			{/each}
+				{:else}
+					<p class="py-4 text-center text-[12.5px] text-white/45">
+						Nothing matches “{stickerQuery.trim()}”.
+					</p>
+				{/if}
+			{:else}
+				{#each STICKER_PACKS as pack (pack.id)}
+					<div>
+						<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+							{pack.label}
+						</p>
+						<div class="grid grid-cols-4 gap-2">
+							{#each pack.stickers as emoji (emoji)}
+								<button
+									type="button"
+									onclick={() => pickGlyph(emoji)}
+									class="rounded-lg bg-white/5 py-2.5 text-3xl transition active:scale-90"
+								>
+									{emoji}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/each}
+			{/if}
 
 			<!-- Bitz Buddy figures + Bitzverse props (shared catalogs): drop as
 			     draggable sticker layers on the shared MemeImageOverlay schema. -->
@@ -3994,7 +4405,7 @@
 					{#each BUDDY_FIGURES as figure (figure.id)}
 						<button
 							type="button"
-							onclick={() => addBuddyLayer(figure)}
+							onclick={() => pickBuddy(figure)}
 							title="Add {figure.label}"
 							class="flex flex-col items-center gap-1 rounded-lg bg-white/5 px-1 py-2 transition active:scale-90"
 						>
@@ -4014,7 +4425,7 @@
 					{#each BITZVERSE_PROPS as prop (prop.id)}
 						<button
 							type="button"
-							onclick={() => addBuddyLayer(prop)}
+							onclick={() => pickBuddy(prop)}
 							title="Add {prop.label}"
 							class="flex flex-col items-center gap-1 rounded-lg bg-white/5 px-1 py-2 transition active:scale-90"
 						>
@@ -4042,8 +4453,15 @@
 					<GifPicker
 						variant="inline"
 						multiple
-						onpick={(gif) => addGifLayer(gif)}
+						onpick={(gif) => pickGif(gif)}
 						onpickmany={(gifs) => {
+							for (let i = gifs.length - 1; i >= 0; i--) {
+								stickerRecents.record({
+									kind: 'image',
+									url: gifs[i]!.url,
+									name: gifs[i]!.title ?? 'gif'
+								});
+							}
 							for (const gif of gifs) addGifLayer(gif);
 						}}
 					/>
@@ -4321,6 +4739,69 @@
 					/>
 				</label>
 
+				<!-- Background cut-out (desktop parity): flood-fills the
+				     border-connected color away; stored as a hint on the layer. -->
+				{#if !layerAssets.isAnimatedSource(layerEditing.src)}
+					<div class="rounded-xl bg-black/40 p-2.5">
+						<div class="flex items-center gap-2">
+							<Icon name="i-lucide-wand-2" class="size-4 shrink-0 text-warm-400" />
+							<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+								Background
+							</span>
+							<button
+								type="button"
+								onclick={() => {
+									if (layerEditing.bg) {
+										patchLayer(id, { bg: undefined });
+										return;
+									}
+									void enableLayerCutout(layerEditing);
+								}}
+								aria-pressed={!!layerEditing.bg}
+								class="ml-auto rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {layerEditing.bg
+									? 'bg-warm-500 text-white'
+									: 'bg-white/10 text-white/70'}"
+							>
+								{layerEditing.bg ? 'Removed' : 'Remove'}
+							</button>
+							{#if layerEditing.bg}
+								<input
+									type="color"
+									value={layerEditing.bg.color}
+									oninput={(event) =>
+										patchLayer(id, {
+											bg: { ...layerEditing.bg!, color: event.currentTarget.value }
+										})}
+									aria-label="Background color"
+									class="size-7 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
+								/>
+							{/if}
+						</div>
+						{#if layerEditing.bg}
+							<label class="mt-2 flex flex-col gap-1">
+								<span class="text-[10.5px] font-bold text-white/45 uppercase">
+									Tolerance · {layerEditing.bg.tolerance}
+								</span>
+								<input
+									type="range"
+									min="0"
+									max="80"
+									step="1"
+									value={layerEditing.bg.tolerance}
+									oninput={(event) =>
+										patchLayer(id, {
+											bg: {
+												...layerEditing.bg!,
+												tolerance: Math.round(Number(event.currentTarget.value))
+											}
+										})}
+									class="accent-warm-500"
+								/>
+							</label>
+						{/if}
+					</div>
+				{/if}
+
 				{#if mediaKind === 'video' && duration > 0}
 					<div class="rounded-xl bg-black/40 p-2.5">
 						<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
@@ -4528,36 +5009,63 @@
 					</p>
 					<div class="flex flex-col gap-1.5">
 						{#each sfxCues as cue (cue.id)}
-							<div class="flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5">
-								<button
-									type="button"
-									onclick={() => {
-										if (cue.sfx === CUSTOM_SOUND_KEY && cue.soundId) {
-											const sound = soundLibrary.list.find((s) => s.id === cue.soundId);
-											if (sound) previewSound(sound);
-											return;
-										}
-										previewSfx(cue.sfx as MemeSfxId);
-									}}
-									aria-label="Preview {cueLabel(cue)}"
-									class="grid size-7 shrink-0 place-items-center rounded-full bg-primary-500/15 text-primary-500"
-								>
-									<Icon name="i-lucide-play" class="size-3.5" />
-								</button>
-								<span class="min-w-0 flex-1 truncate text-[12px] font-bold">
-									{cueLabel(cue)}
-								</span>
-								<span class="shrink-0 font-mono text-[10.5px] text-white/45 tabular-nums">
-									{fmtTime(cue.atMs / 1000)}
-								</span>
-								<button
-									type="button"
-									onclick={() => removeSfxCue(cue.id)}
-									aria-label="Remove cue"
-									class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
-								>
-									<Icon name="i-lucide-x" class="size-3.5" />
-								</button>
+							{@const isCueSelected = selectedCueId === cue.id}
+							<div
+								class="rounded-lg bg-white/5 px-2.5 py-1.5 transition {isCueSelected
+									? 'ring-1 ring-warm-500/50'
+									: ''}"
+							>
+								<div class="flex items-center gap-2">
+									<button
+										type="button"
+										onclick={() => previewCueSound(cue)}
+										aria-label="Preview {cueLabel(cue)}"
+										class="grid size-7 shrink-0 place-items-center rounded-full bg-primary-500/15 text-primary-500"
+									>
+										<Icon name="i-lucide-play" class="size-3.5" />
+									</button>
+									<button
+										type="button"
+										onclick={() => (selectedCueId = isCueSelected ? null : cue.id)}
+										aria-pressed={isCueSelected}
+										title="Select to trim in/out"
+										class="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+									>
+										<span class="min-w-0 truncate text-[12px] font-bold">{cueLabel(cue)}</span>
+										{#if cue.offsetMs || cue.durationMs}
+											{@const inPoint = (cue.offsetMs ?? 0) / 1000}
+											{@const outPoint = cue.durationMs
+												? inPoint + cue.durationMs / 1000
+												: cueNaturalSec(cue)}
+											<span
+												class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-warm-400"
+											>
+												{inPoint.toFixed(1)}–{outPoint.toFixed(1)}s
+											</span>
+										{/if}
+									</button>
+									<span class="shrink-0 font-mono text-[10.5px] text-white/45 tabular-nums">
+										{fmtTime(cue.atMs / 1000)}
+									</span>
+									<button
+										type="button"
+										onclick={() => removeSfxCue(cue.id)}
+										aria-label="Remove cue"
+										class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
+									>
+										<Icon name="i-lucide-x" class="size-3.5" />
+									</button>
+								</div>
+								{#if isCueSelected}
+									<div class="mt-1.5">
+										<CueTrimWaveform
+											{cue}
+											naturalSec={cueNaturalSec(cue)}
+											tone="dark"
+											onTrim={(trim) => setCueTrim(cue.id, trim)}
+										/>
+									</div>
+								{/if}
 							</div>
 						{/each}
 					</div>

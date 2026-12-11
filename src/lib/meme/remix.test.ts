@@ -43,6 +43,22 @@ describe('encode/decode payload', () => {
 		expect(custom.soundId).toBe('snd-1');
 	});
 
+	it('carries the cue in/out trim on the wire', () => {
+		const cues = [
+			normalizeSfxCue({
+				sfx: 'boom',
+				atMs: 500,
+				gain: 1,
+				offsetMs: 300,
+				durationMs: 900
+			})!
+		];
+		const back = decodeRemixPayload(encodeRemixPayload({ overlays: [], sfxCues: cues }))!;
+		const cue = back.sfxCues[0]!;
+		expect(cue.offsetMs).toBe(300);
+		expect(cue.durationMs).toBe(900);
+	});
+
 	it('round-trips a color look (wire `l`) and omits it when none', () => {
 		const overlay = makeOverlay({ text: 'gm' });
 		// noir rides; unknown ids degrade to absent (not a crash, not garbage)
@@ -235,7 +251,10 @@ describe('remix chain (DAG projection)', () => {
 				seen.push(hints ?? []);
 				// Hint goes to hop 1; hop 1 is a dead end.
 				return eventId === id(0)
-					? [['remix', id(1), 'wss://relay.two'], ['p', 'ff'.repeat(32)]]
+					? [
+							['remix', id(1), 'wss://relay.two'],
+							['p', 'ff'.repeat(32)]
+						]
 					: null;
 			}
 		);

@@ -11,6 +11,7 @@
 	import { notifications } from '$lib/nostr/notifications.svelte';
 	import { accountSwitcher } from '$lib/stores/account-switch.svelte';
 	import { privacyNotificationSettings } from '$lib/stores/privacy-notification-settings.svelte';
+	import { preferences } from '$lib/theme/preferences.svelte';
 	import { shortKey } from '$lib/utils/format';
 	import { hasNip05, hasLightning } from '$lib/utils/verification';
 
@@ -45,7 +46,9 @@
 		{ to: '/zaps', label: 'Zaps', icon: 'i-lucide-zap', requiresAuth: true },
 		{ to: '/bookmarks', label: 'Bookmarks', icon: 'i-lucide-bookmark', requiresAuth: true },
 		{ to: '/profile', label: 'Profile', icon: 'i-lucide-user', requiresAuth: true },
-		{ to: '/settings', label: 'Settings', icon: 'i-lucide-settings-2', requiresAuth: true }
+		// Settings is reachable without a key — appearance, media, language and
+		// help are device-local. Account-specific sections gate themselves.
+		{ to: '/settings', label: 'Settings', icon: 'i-lucide-settings-2' }
 	];
 
 	// Keep the routes used for everyday section switching warm. SvelteKit skips
@@ -58,6 +61,8 @@
 	}
 
 	const me = $derived(identity.current);
+	/** Icon-only rail: labels hidden, narrower aside (see +layout.svelte). */
+	const iconsOnly = $derived(preferences.state.navRail === 'icons');
 	const myProfile = $derived(me ? profiles.get(me.pk) : undefined);
 	const displayName = $derived(myProfile?.display_name || myProfile?.name || 'You');
 	const unread = $derived(privacyNotificationSettings.state.dms ? dms.unreadCount : 0);
@@ -107,19 +112,61 @@
 </script>
 
 <nav class="ui4-nav flex h-full flex-col p-3.5">
-	<!-- Brand -->
-	<a
-		href="/"
-		aria-label="BitOS home"
-		class="ui4-nav-brand mb-4 flex shrink-0 items-center gap-2.5 px-3 transition-opacity hover:opacity-85"
+	<!-- Brand + rail presentation toggle (icon-only ⇄ labels). -->
+	<div
+		class="ui4-nav-brand mb-4 flex shrink-0 items-center px-3 {iconsOnly
+			? 'flex-col gap-2'
+			: 'justify-between gap-2'}"
 	>
-		<Logo height={28} />
-	</a>
+		<a
+			href="/"
+			aria-label="BitOS home"
+			title="BitOS home"
+			class="flex items-center transition-opacity hover:opacity-85"
+		>
+			{#if iconsOnly}
+				<!-- Bee mark only — the full icon badge is illegible at rail width. -->
+				<img
+					src="/icons/bitos-logo-animated.svg"
+					alt="BitOS"
+					width="399"
+					height="268"
+					class="h-8 w-auto dark:hidden"
+					draggable="false"
+				/>
+				<img
+					src="/icons/bitos-logo-animated-dark.svg"
+					alt="BitOS"
+					width="399"
+					height="268"
+					class="hidden h-8 w-auto dark:block"
+					draggable="false"
+				/>
+			{:else}
+				<Logo height={28} />
+			{/if}
+		</a>
+		<button
+			type="button"
+			onclick={() => preferences.toggleNavRail()}
+			class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
+			aria-pressed={iconsOnly}
+			aria-label={iconsOnly ? 'Show menu labels' : 'Show icons only'}
+			title={iconsOnly ? 'Show menu labels' : 'Show icons only'}
+		>
+			<Icon
+				name={iconsOnly ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'}
+				class="size-4"
+			/>
+		</button>
+	</div>
 
 	<!-- Sections: independently scrollable on short viewports (see .ui4-nav-list). -->
 	<div
 		bind:this={navList}
-		class="ui4-nav-list flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pl-3"
+		class="ui4-nav-list flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain {iconsOnly
+			? ''
+			: 'pl-3'}"
 	>
 		{#each nav as item (item.to)}
 			{@const active = isActive(item.to)}
@@ -127,27 +174,40 @@
 			{#if locked}
 				<!-- Guest: section stays visible but cannot be accessed without a key. -->
 				<div
-					class="ui4-nav-row relative flex cursor-not-allowed items-center gap-4 rounded-xl px-4 py-3 text-[17px] font-medium opacity-55 select-none"
+					class="ui4-nav-row relative flex cursor-not-allowed items-center gap-4 rounded-xl px-4 py-3 text-[17px] font-medium opacity-55 select-none {iconsOnly
+						? 'justify-center px-0'
+						: ''}"
 					aria-disabled="true"
 					title="Sign in to unlock {item.label}"
 				>
-					<span class="shrink-0">
+					<span class="relative grid shrink-0 place-items-center">
 						<Icon name={item.icon} class="size-5 text-[var(--ui-text-dimmed)]" />
+						{#if iconsOnly}
+							<Icon
+								name="i-lucide-lock"
+								class="absolute -right-2.5 -bottom-2 size-3 text-[var(--ui-text-dimmed)]"
+							/>
+						{/if}
 					</span>
-					<span class="flex-1 text-[var(--ui-text-muted)]">{item.label}</span>
-					<Icon
-						name="i-lucide-lock"
-						class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
-						title="Login required"
-					/>
+					{#if !iconsOnly}
+						<span class="flex-1 text-[var(--ui-text-muted)]">{item.label}</span>
+						<Icon
+							name="i-lucide-lock"
+							class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
+							title="Login required"
+						/>
+					{/if}
 				</div>
 			{:else}
 				<a
 					href={item.to}
 					data-sveltekit-preload-code={fastSwitchRoutes.has(item.to) ? 'viewport' : undefined}
-					class="ui4-nav-item ui4-nav-row group relative flex items-center gap-4 rounded-xl px-4 py-3 text-[17px] font-medium transition-all"
+					class="ui4-nav-item ui4-nav-row group relative flex items-center gap-4 rounded-xl px-4 py-3 text-[17px] font-medium transition-all {iconsOnly
+						? 'justify-center px-0'
+						: ''}"
 					aria-label={item.label}
 					aria-current={active ? 'page' : undefined}
+					title={iconsOnly ? item.label : undefined}
 				>
 					<span class="relative z-10 grid shrink-0 place-items-center">
 						<!-- Active marker — the hex system design: borderless gradient hex
@@ -183,11 +243,13 @@
 							>
 						{/if}
 					</span>
-					<span
-						class="relative z-10 flex-1 {active
-							? 'font-semibold text-primary-500 dark:text-primary-500'
-							: ''}">{item.label}</span
-					>
+					{#if !iconsOnly}
+						<span
+							class="relative z-10 flex-1 {active
+								? 'font-semibold text-primary-500 dark:text-primary-500'
+								: ''}">{item.label}</span
+						>
+					{/if}
 				</a>
 			{/if}
 		{/each}
@@ -198,10 +260,16 @@
 			<a
 				href="/#composer"
 				onclick={focusComposer}
-				class="ui4-compose flex items-center justify-center gap-2 rounded-full py-2.5 font-semibold transition-all"
+				class="ui4-compose flex items-center justify-center gap-2 rounded-full py-2.5 font-semibold transition-all {iconsOnly
+					? 'mx-auto size-11'
+					: ''}"
+				aria-label="New note"
+				title="New note"
 			>
 				<Icon name="i-lucide-pen-line" class="size-4" />
-				<span>New Note</span>
+				{#if !iconsOnly}
+					<span>New Note</span>
+				{/if}
 			</a>
 		</div>
 	{/if}
@@ -212,40 +280,55 @@
 				<button
 					type="button"
 					onclick={() => accountSwitcher.open()}
-					class="ui4-account relative w-full overflow-hidden rounded-xl p-2.5 text-left transition-all hover:bg-[var(--interactive-hover-bg)]"
+					class="ui4-account relative w-full overflow-hidden rounded-xl p-2.5 text-left transition-all hover:bg-[var(--interactive-hover-bg)] {iconsOnly
+						? 'grid place-items-center'
+						: ''}"
 					aria-label="Account menu"
 					aria-expanded={accountSwitcher.dialogOpen}
+					title={iconsOnly ? displayName : undefined}
 				>
-					<div class="flex items-center gap-2.5">
+					<div class="flex items-center gap-2.5 {iconsOnly ? 'justify-center' : ''}">
 						<Avatar
 							pubkey={me.pk}
 							name={displayName}
 							picture={myProfile?.picture}
 							lightning={hasLightning(myProfile)}
-							size={44}
+							size={iconsOnly ? 36 : 44}
 							frame
 						/>
-						<span class="min-w-0 flex-1">
-							<span class="block truncate text-sm font-semibold">
-								{displayName}
-								<!-- nip-05 icon -->
-								{#if hasNip05(myProfile)}
-									<Icon
-										name="i-lucide-badge-check"
-										class="size-3 shrink-0 text-primary-500 dark:text-white"
-										title="NIP-05 verified: {myProfile?.nip05}"
-									/>
-								{/if}
+						{#if !iconsOnly}
+							<span class="min-w-0 flex-1">
+								<span class="block truncate text-sm font-semibold">
+									{displayName}
+									<!-- nip-05 icon -->
+									{#if hasNip05(myProfile)}
+										<Icon
+											name="i-lucide-badge-check"
+											class="size-3 shrink-0 text-primary-500 dark:text-white"
+											title="NIP-05 verified: {myProfile?.nip05}"
+										/>
+									{/if}
+								</span>
+								<span class="block truncate font-mono text-[11px] text-[var(--ui-text-muted)]"
+									>{shortKey(me.pk, 8, 5)}</span
+								>
 							</span>
-							<span class="block truncate font-mono text-[11px] text-[var(--ui-text-muted)]"
-								>{shortKey(me.pk, 8, 5)}</span
-							>
-						</span>
 
-						<Icon name="i-lucide-ellipsis" class="size-4 text-[var(--ui-text-muted)]" />
+							<Icon name="i-lucide-ellipsis" class="size-4 text-[var(--ui-text-muted)]" />
+						{/if}
 					</div>
 				</button>
 			</div>
+		{:else if iconsOnly}
+			<!-- Guest, icon rail: single login affordance with a tooltip. -->
+			<a
+				href="/welcome"
+				class="ui4-compose mx-auto grid size-11 place-items-center rounded-full"
+				aria-label="Login — create or import a key"
+				title="Login"
+			>
+				<Icon name="i-lucide-log-in" class="size-5" />
+			</a>
 		{:else}
 			<!-- Guest: full login card with help text (replaces icon-only button). -->
 			<div class="px-2">
@@ -274,7 +357,7 @@
 					</div>
 					<p class="mt-2 text-[11.5px] leading-relaxed text-[var(--ui-text-muted)]">
 						Create or import your Nostr key to access chats, notifications, zaps, bookmarks, and
-						settings.
+						account settings.
 					</p>
 					<a
 						href="/welcome"

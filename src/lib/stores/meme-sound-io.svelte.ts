@@ -114,7 +114,7 @@ class MemeSoundIOStore {
 
 	/** Audition a library sound immediately. `limitSec` caps the audition at
 	 *  a cue's play-length cut so what you preview is what exports. */
-	async preview(sound: LibrarySound, limitSec?: number): Promise<void> {
+	async preview(sound: LibrarySound, limitSec?: number, offsetSec = 0): Promise<void> {
 		this.stopPreview();
 		const run = this.#previewRun;
 		// Create and unlock the context while this function is still running from
@@ -149,9 +149,13 @@ class MemeSoundIOStore {
 			void ctx?.close().catch(() => undefined);
 			return;
 		}
+		const offsetSamples =
+			decoded && offsetSec > 0
+				? Math.min(decoded.length, Math.floor(offsetSec * decoded.sampleRate))
+				: 0;
 		const capped =
 			limitSec && limitSec > 0 && decoded
-				? Math.min(decoded.length, Math.floor(limitSec * decoded.sampleRate))
+				? Math.min(decoded.length - offsetSamples, Math.floor(limitSec * decoded.sampleRate))
 				: null;
 		if (!decoded) {
 			// decodeAudioData is stricter than the browser's native media player
@@ -165,6 +169,9 @@ class MemeSoundIOStore {
 			const audio = new Audio(url);
 			this.#previewAudio = audio;
 			this.#previewUrl = url;
+			if (offsetSec > 0) {
+				audio.currentTime = offsetSec;
+			}
 			if (limitSec && limitSec > 0) {
 				this.#previewStopTimer = setTimeout(() => this.stopPreview(), limitSec * 1000);
 			}
@@ -181,8 +188,8 @@ class MemeSoundIOStore {
 		}
 		// copyToChannel needs a Float32Array backed by a plain ArrayBuffer.
 		if (!ctx) return;
-		const pcm = new Float32Array(capped ?? decoded.length);
-		decoded.copyFromChannel(pcm, 0);
+		const pcm = new Float32Array(capped ?? decoded.length - offsetSamples);
+		decoded.copyFromChannel(pcm, 0, offsetSamples);
 		const buffer = ctx.createBuffer(1, pcm.length, decoded.sampleRate);
 		buffer.copyToChannel(pcm, 0);
 		const source = ctx.createBufferSource();

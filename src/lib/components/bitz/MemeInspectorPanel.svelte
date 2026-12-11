@@ -90,6 +90,9 @@
 		onApplySmartMatch,
 		onSeek,
 		onRemoveCue,
+		selectedCueId = null,
+		onSelectCue,
+		onPatchCueTrim,
 		destinations = $bindable<MemeDestination[]>(['bitz']),
 		publishDetailsOpen = $bindable(false),
 		sensitive = $bindable(false),
@@ -108,6 +111,8 @@
 		onRemoveLayer,
 		onDuplicateLayer,
 		onOpenCropLayer,
+		canRemoveBgFor,
+		onRemoveBg,
 		onArrangeLayer,
 		onPublish,
 		exportFormat,
@@ -186,6 +191,12 @@
 		onApplySmartMatch: (match: SmartResolution) => void;
 		onSeek: (seconds: number) => void;
 		onRemoveCue: (id: string) => void;
+		selectedCueId?: string | null;
+		onSelectCue: (id: string) => void;
+		onPatchCueTrim: (
+			id: string,
+			trim: { offsetMs: number | null; durationMs: number | null }
+		) => void;
 		destinations: MemeDestination[];
 		publishDetailsOpen: boolean;
 		sensitive: boolean;
@@ -204,6 +215,8 @@
 		onRemoveLayer: (id: string) => void;
 		onDuplicateLayer: (id: string) => void;
 		onOpenCropLayer: (id: string) => void;
+		canRemoveBgFor?: (src: string) => boolean;
+		onRemoveBg?: (layer: MemeImageOverlay) => void;
 		onArrangeLayer: (id: string, to: 'front' | 'back' | 'up' | 'down') => void;
 		onPublish: () => void;
 		exportFormat: import('./meme-studio-config').MemeExportFormat;
@@ -233,6 +246,8 @@
 		onReplace={onReplaceLayer}
 		onDuplicate={onDuplicateLayer}
 		onOpenCrop={onOpenCropLayer}
+		{canRemoveBgFor}
+		{onRemoveBg}
 		onArrange={onArrangeLayer}
 	/>
 	{#if !videoMemeSupported}
@@ -347,6 +362,9 @@
 			{onApplySmartMatch}
 			{onSeek}
 			{onRemoveCue}
+			{selectedCueId}
+			{onSelectCue}
+			{onPatchCueTrim}
 		/>
 	{/if}
 </div>

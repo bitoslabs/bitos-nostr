@@ -86,6 +86,10 @@ export interface VideoRenderOptions extends RenderOptions {
 	extraTracks?: MediaStreamTrack[];
 	/** Include the source clip's own audio (default true). */
 	sourceAudio?: boolean;
+	/** Capture frame rate for the recorded stream (default 30). */
+	fps?: number;
+	/** Target video bitrate (default 6 Mbps). */
+	videoBitsPerSecond?: number;
 	/** Source clip volume in the final mix (0–1, default 1). */
 	sourceAudioGain?: number;
 	/** Export window: play from trimStartSec (default 0). */
@@ -605,7 +609,7 @@ export async function renderVideoMeme(
 	const wasVolume = source.volume;
 	source.muted = false;
 	source.volume = 1;
-	const stream = canvas.captureStream(30);
+	const stream = canvas.captureStream(options.fps ?? 30);
 	// Assemble the ENTIRE audio plan BEFORE constructing the recorder — tracks
 	// added to a stream after `new MediaRecorder(stream)` are never recorded
 	// (the cue-meme "sound missing from the export" bug).
@@ -659,7 +663,10 @@ export async function renderVideoMeme(
 			/* track already ended — export continues without it */
 		}
 	}
-	const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+	const recorder = new MediaRecorder(stream, {
+		mimeType,
+		videoBitsPerSecond: options.videoBitsPerSecond ?? 6_000_000
+	});
 	const chunks: Blob[] = [];
 	recorder.ondataavailable = (e) => {
 		if (e.data.size) chunks.push(e.data);

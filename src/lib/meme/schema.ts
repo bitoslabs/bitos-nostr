@@ -199,6 +199,10 @@ export interface MemeSfxCue {
 	/** Play-length cut (integer ms, > 0). Missing = the sound's natural
 	 *  length; the renderer stops both synth notes and custom PCM at it. */
 	durationMs?: number;
+	/** In-point (integer ms, ≥ 0): start playback this far into the sound.
+	 *  Missing/0 = from the beginning. Together with `durationMs` this is a
+	 *  true in/out trim (the mixers skip the leading slice). */
+	offsetMs?: number;
 }
 
 /** Tolerant cue parser — mirrors normalizeOverlay's coerce/clamp/drop rules. */
@@ -214,6 +218,7 @@ export function normalizeSfxCue(raw: unknown): MemeSfxCue | null {
 	const gain = Number(c.gain);
 	const lane = Number(c.lane);
 	const durationMs = optionalMs(c.durationMs);
+	const offsetMs = optionalMs(c.offsetMs);
 	return {
 		id: typeof c.id === 'string' && c.id.trim() ? c.id.slice(0, 64) : newId(),
 		sfx: c.sfx === CUSTOM_SOUND_KEY ? CUSTOM_SOUND_KEY : (c.sfx as MemeSfxId),
@@ -221,7 +226,8 @@ export function normalizeSfxCue(raw: unknown): MemeSfxCue | null {
 		atMs: Number.isFinite(at) && at > 0 ? Math.round(at) : 0,
 		gain: Number.isFinite(gain) ? clamp(gain, 0, 1) : 1,
 		...(Number.isFinite(lane) && lane > 0 ? { lane: Math.min(3, Math.floor(lane)) } : {}),
-		...(durationMs ? { durationMs } : {})
+		...(durationMs ? { durationMs } : {}),
+		...(offsetMs ? { offsetMs } : {})
 	};
 }
 
