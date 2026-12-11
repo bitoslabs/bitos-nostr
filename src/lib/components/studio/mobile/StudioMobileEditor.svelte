@@ -1010,6 +1010,9 @@
 		void trimStart;
 		void trimEnd;
 		void playbackRate;
+		void fxWindows;
+		void speedWindows;
+		void zoomWindows;
 		void draftMedia;
 		// Never clobber a good draft with an empty canvas — the writer only
 		// fires once there is something worth recovering.
@@ -1019,6 +1022,9 @@
 			!sfxCues.length &&
 			!imageLayers.length &&
 			!drawingGroups.length &&
+			!fxWindows.length &&
+			!speedWindows.length &&
+			!zoomWindows.length &&
 			!caption.trim()
 		)
 			return;
@@ -1035,6 +1041,9 @@
 			sfxCues,
 			imageLayers,
 			drawingGroups,
+			fxWindows,
+			speedWindows,
+			zoomWindows,
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
 			playbackRate
@@ -1067,6 +1076,9 @@
 		imageLayers = layers;
 		for (const layer of imageLayers) void cacheLayerAssets(layer.src);
 		drawingGroups = drawings;
+		fxWindows = normalizeFxWindows(draft.fxWindows);
+		speedWindows = normalizeSpeedWindows(draft.speedWindows);
+		zoomWindows = normalizeZoomWindows(draft.zoomWindows);
 		trimStart = Math.max(0, draft.trimStartSec ?? 0);
 		trimEnd = draft.trimEndSec ?? null;
 		playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
@@ -1092,6 +1104,9 @@
 			imageLayers.length ||
 			drawingGroups.length ||
 			sfxCues.length ||
+			fxWindows.length ||
+			speedWindows.length ||
+			zoomWindows.length ||
 			caption.trim()
 		) {
 			toasts.info(

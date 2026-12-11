@@ -124,18 +124,22 @@
 		removeClip,
 		sourceTimeAt,
 		splitClipAt,
+		timelineTimeAt,
 		type VideoClip
 	} from '$lib/meme/video-clips';
 	import MemeSoundDialog from '$lib/components/bitz/MemeSoundDialog.svelte';
 	import MemeLookPicker from '$lib/components/bitz/MemeLookPicker.svelte';
 	import MemeFxPicker from '$lib/components/bitz/MemeFxPicker.svelte';
+	import MemeZoomPicker from '$lib/components/bitz/MemeZoomPicker.svelte';
 	import MemeBuddyPicker from '$lib/components/bitz/MemeBuddyPicker.svelte';
 	import MemeMediaHubDialog from '$lib/components/bitz/MemeMediaHubDialog.svelte';
 	import { mediaLibrary } from '$lib/stores/media-library.svelte';
 	import { encodeAnimatedGif, type GifEncodeFrame } from '$lib/meme/gif-encode';
+	import { snapToCenter } from '$lib/meme/stage-snap';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
 	import {
 		composeZoomWithFraming,
+		MAX_ZOOM_WINDOWS,
 		normalizeZoomWindows,
 		zoomTransformAt
 	} from '$lib/meme/zoom-track';
@@ -841,6 +845,7 @@
 	// ---- frame-FX track (Meme Pack V1 Layer 2) ----------------------------------
 	let fxMenuId = `meme-fx-${Math.random().toString(36).slice(2, 8)}`;
 	let speedMenuId = `meme-speed-${Math.random().toString(36).slice(2, 8)}`;
+	let zoomMenuId = `meme-zoom-${Math.random().toString(36).slice(2, 8)}`;
 	/** Add a speed window at the playhead (default 800ms — a readable beat of
 	 *  slow-mo or speed-up; the creator tunes ranges later per-row). */
 	function addSpeedWindow(rate: number, atMs: number) {
@@ -884,6 +889,34 @@
 		fxWindows = rows;
 	}
 
+	// ---- zoom punches (remix wire `z`) ------------------------------------------
+	/** Punch-in zoom window at the playhead (default 1.5s at 2×, centered). */
+	function addZoomWindow() {
+		if (!timelineActive) return;
+		if (zoomWindows.length >= MAX_ZOOM_WINDOWS) {
+			toasts.error(`Zoom punches cap out at ${MAX_ZOOM_WINDOWS}`);
+			return;
+		}
+		const atMs = Math.round(stageSeconds * 1000);
+		const endMs = Math.min(
+			atMs + 1500,
+			Math.max(atMs + 200, Math.round(timelineDurationSec * 1000))
+		);
+		zoomWindows = normalizeZoomWindows([
+			...zoomWindows,
+			{ startMs: atMs, endMs, factor: 2, cx: 0.5, cy: 0.5 }
+		]);
+	}
+	function removeZoomWindow(index: number) {
+		zoomWindows = zoomWindows.filter((_, i) => i !== index);
+	}
+	function patchZoomFactor(index: number, factor: number) {
+		const rows = [...zoomWindows];
+		const row = rows[index];
+		if (row) rows[index] = { ...row, factor };
+		zoomWindows = normalizeZoomWindows(rows);
+	}
+
 	function addCustomCue(sound: LibrarySound) {
 		if (sfxCues.length >= 16) {
 			toasts.error('Sound cues cap out at 16');
@@ -923,7 +956,8 @@
 	 * Desktop tool rail: one contextual panel at a time (null = the tool grid).
 	 * Standard editor IA — the rail never stacks every picker at once.
 	 */
-	type ToolId = 'templates' | 'stickers' | 'image' | 'buddy' | 'look' | 'fx' | 'speed' | 'draw';
+	type ToolId =
+		'templates' | 'stickers' | 'image' | 'buddy' | 'look' | 'fx' | 'zoom' | 'speed' | 'draw';
 	let activeTool = $state<ToolId | null>(null);
 	const toolTitle = $derived(
 		activeTool === 'templates'
@@ -938,11 +972,13 @@
 							? 'Looks'
 							: activeTool === 'fx'
 								? 'Effects'
-								: activeTool === 'speed'
-									? 'Speed ramps'
-									: activeTool === 'draw'
-										? 'Draw'
-										: ''
+								: activeTool === 'zoom'
+									? 'Zoom punches'
+									: activeTool === 'speed'
+										? 'Speed ramps'
+										: activeTool === 'draw'
+											? 'Draw'
+											: ''
 	);
 	function openTool(tool: ToolId) {
 		popovers.close();
@@ -1457,6 +1493,17 @@
 	/** Scrubbed playhead for gif/static previews (the paint loop chases it). */
 	let previewSeconds = $state(0);
 
+	/** Playhead as a SOURCE timestamp. Expert mode's clock is export time, but
+	 *  poster grabs and frame inserts read the raw video — mixing the two grabbed
+	 *  the wrong frame (off by the trim offset / deleted clips). */
+	function currentSourceSec(): number {
+		if (mediaKind !== 'video') return stageSeconds;
+		if (expertTimeline && videoClips.length) {
+			return sourceTimeAt(videoClips, stageSeconds)?.sourceSec ?? stageVideo?.currentTime ?? 0;
+		}
+		return stageVideo?.currentTime ?? stageSeconds;
+	}
+
 	/** FX transform → CSS (live preview mirrors the canvas renderer). */
 	function overlayFxStyle(overlay: MemeTextOverlay): string {
 		// Dead clock (static image, no cues): entrances render SETTLED — a pop
@@ -1585,9 +1632,11 @@
 		if (stageVideo) stageVideo.currentTime = next;
 	}
 	const timelineBaseTrack = $derived(
-		usesTrimmedTimeline && baseTrack
-			? { ...baseTrack, startSec: 0, endSec: trimDuration }
-			: baseTrack
+		!baseTrack || expertTimeline
+			? null
+			: usesTrimmedTimeline
+				? { ...baseTrack, startSec: 0, endSec: trimDuration }
+				: baseTrack
 	);
 
 	function projectTimedItem<T extends { startMs?: number; endMs?: number }>(item: T): T | null {
@@ -1646,8 +1695,25 @@
 	function scrubTimeline(sec: number) {
 		scrubPreview(usesTrimmedTimeline ? sec + trimStartSec : sec);
 	}
+
+	/** Trim origin frozen at base-row pointerdown. The projected ruler restarts
+	 *  at the live trim start, so mapping each drag sample against the *live*
+	 *  origin re-added the previous delta and the window ran away (~3× too far
+	 *  for a 100px drag). Freeze it for the whole gesture. */
+	let baseDragStartSec = 0;
+	function beginBaseDrag(): void {
+		baseDragStartSec = trimStartSec;
+	}
 	function patchTimelineBase(patch: { startMs?: number; endMs?: number }) {
-		patchBaseWindow(patchFromTimeline(patch));
+		if (!usesTrimmedTimeline) {
+			patchBaseWindow(patch);
+			return;
+		}
+		const offsetMs = Math.round(baseDragStartSec * 1000);
+		patchBaseWindow({
+			...(patch.startMs !== undefined ? { startMs: patch.startMs + offsetMs } : {}),
+			...(patch.endMs !== undefined ? { endMs: patch.endMs + offsetMs } : {})
+		});
 	}
 
 	/** Timeline drag on the base video row = the trim window (same grammar as
@@ -1663,6 +1729,9 @@
 		if (end - start < 0.1) return; // dragging into itself — ignore
 		trimStartSec = Math.max(0, Math.min(start, dur - 0.1));
 		trimEndSec = end >= dur - 0.001 ? null : Math.min(end, dur);
+		// Trimming past the playhead used to leave the stage on a frame outside
+		// the window while the timeline clamped its readout to 0 — seek instead.
+		clampPlayheadToTrimWindow();
 	}
 
 	/** Keep one side of the base video at the red playhead. Video export uses a
@@ -1805,7 +1874,6 @@
 	let posterUploadedUrl = $state<string | null>(null);
 	let posterBlob = $state<Blob | null>(null);
 	/** Scrub position for the frame strip's playhead (media seconds). */
-	let scrubSec = $state(0);
 	/** Poster frame source seconds — pinned when the creator picks one. */
 	let posterAtSec = $state<number | null>(null);
 	/** Frame-strip thumbnails (data URLs) — rebuilt when a video loads. */
@@ -1854,7 +1922,7 @@
 	let slotBusyId = $state('');
 
 	// ---- sticker picker (#3) --------------------------------------------------
-	// (UI lives in MemeStickerPicker.svelte — this is the state it drives.)
+	// (UI lives in the inline Stickers tool panel — this is the state it drives.)
 	let buddyMenuId = `meme-buddy-${Math.random().toString(36).slice(2, 8)}`;
 	/** Sticker count this session — feeds the anchor rotation so consecutive
 	 *  stickers land on different spots instead of stacking. */
@@ -2302,7 +2370,7 @@
 		}
 		layerBusy = true;
 		try {
-			const blob = await grabVideoFrame(stageVideo, Math.max(0, stageSeconds), {});
+			const blob = await grabVideoFrame(stageVideo, Math.max(0, currentSourceSec()), {});
 			const frame = new File([blob], `frame-${Date.now()}.jpg`, { type: 'image/jpeg' });
 			await addImageLayer({ bytes: frame, name: frame.name });
 		} catch (e) {
@@ -2422,6 +2490,164 @@
 		return null;
 	});
 
+	// ---- project history (undo / redo) -----------------------------------------
+	/** One reversible step. Selections ride along so undo puts the user back on
+	 *  the thing they were editing. Media itself is not part of history — a
+	 *  different file is a different project (reset clears the stack). */
+	interface ProjectHistoryEntry {
+		overlays: MemeTextOverlay[];
+		imageLayers: MemeImageOverlay[];
+		drawingGroups: DrawingGroup[];
+		sfxCues: MemeSfxCue[];
+		fxWindows: FrameFxWindow[];
+		speedWindows: SpeedWindow[];
+		zoomWindows: typeof zoomWindows;
+		videoClips: VideoClip[];
+		trimStartSec: number;
+		trimEndSec: number | null;
+		lookId: MemeLookId;
+		mediaZoom: number;
+		mediaPanX: number;
+		mediaPanY: number;
+		pinnedLengthSec: number | null;
+		selectedId: string | null;
+		selectedLayerId: string | null;
+		selectedDrawingGroupId: string | null;
+		selectedCueId: string | null;
+	}
+	const HISTORY_LIMIT = 50;
+	let projectHistory = $state<ProjectHistoryEntry[]>([]);
+	let historyIndex = $state(-1);
+	/** True while a snapshot is being applied — the recorder must not push it. */
+	let applyingHistory = false;
+	let historyTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function historySnapshot(): ProjectHistoryEntry {
+		return $state.snapshot({
+			overlays,
+			imageLayers,
+			drawingGroups,
+			sfxCues,
+			fxWindows,
+			speedWindows,
+			zoomWindows,
+			videoClips,
+			trimStartSec,
+			trimEndSec,
+			lookId,
+			mediaZoom,
+			mediaPanX,
+			mediaPanY,
+			pinnedLengthSec,
+			selectedId,
+			selectedLayerId,
+			selectedDrawingGroupId,
+			selectedCueId
+		}) as ProjectHistoryEntry;
+	}
+
+	function restoreHistoryEntry(entry: ProjectHistoryEntry): void {
+		applyingHistory = true;
+		clearTimeout(historyTimer);
+		// The history array lives in $state, so entries are proxies —
+		// structuredClone(proxy) throws and undo would silently do nothing.
+		const plain = $state.snapshot(entry) as ProjectHistoryEntry;
+		overlays = plain.overlays;
+		imageLayers = plain.imageLayers;
+		drawingGroups = plain.drawingGroups;
+		sfxCues = plain.sfxCues;
+		fxWindows = plain.fxWindows;
+		speedWindows = plain.speedWindows;
+		zoomWindows = plain.zoomWindows;
+		videoClips = plain.videoClips;
+		trimStartSec = plain.trimStartSec;
+		trimEndSec = plain.trimEndSec;
+		lookId = plain.lookId;
+		mediaZoom = plain.mediaZoom;
+		mediaPanX = plain.mediaPanX;
+		mediaPanY = plain.mediaPanY;
+		pinnedLengthSec = plain.pinnedLengthSec;
+		selectedId = plain.selectedId;
+		selectedLayerId = plain.selectedLayerId;
+		selectedDrawingGroupId = plain.selectedDrawingGroupId;
+		selectedCueId = plain.selectedCueId;
+		clampPlayheadToTrimWindow();
+		// Let the write batch flush before the recorder listens again.
+		historyTimer = setTimeout(() => (applyingHistory = false), 0);
+	}
+
+	function undoProject(): void {
+		if (historyIndex <= 0) return;
+		historyIndex -= 1;
+		restoreHistoryEntry(projectHistory[historyIndex]!);
+	}
+	function redoProject(): void {
+		if (historyIndex >= projectHistory.length - 1) return;
+		historyIndex += 1;
+		restoreHistoryEntry(projectHistory[historyIndex]!);
+	}
+	function clearProjectHistory(): void {
+		projectHistory = [];
+		historyIndex = -1;
+	}
+
+	/** Debounced recorder: a drag or a burst of typing is one step. */
+	$effect(() => {
+		void overlays;
+		void imageLayers;
+		void drawingGroups;
+		void sfxCues;
+		void fxWindows;
+		void speedWindows;
+		void zoomWindows;
+		void videoClips;
+		void trimStartSec;
+		void trimEndSec;
+		void lookId;
+		void mediaZoom;
+		void mediaPanX;
+		void mediaPanY;
+		void pinnedLengthSec;
+		if (applyingHistory) return;
+		clearTimeout(historyTimer);
+		historyTimer = setTimeout(() => {
+			if (applyingHistory) return;
+			const next = historySnapshot();
+			const last = projectHistory[historyIndex];
+			// Selection-only changes are not worth a step; compare creative state.
+			if (last && JSON.stringify(last) === JSON.stringify(next)) return;
+			projectHistory = [...projectHistory.slice(0, historyIndex + 1), next].slice(-HISTORY_LIMIT);
+			historyIndex = projectHistory.length - 1;
+		}, 350);
+	});
+
+	// ---- stage snapping ---------------------------------------------------------
+	/** Center snap: within ~1.2% of the middle, the caption/layer locks to 0.5
+	 *  and a guide shows what it snapped to (standard editor behaviour). */
+	let stageSnap = $state<{ x: boolean; y: boolean }>({ x: false, y: false });
+
+	function duplicateSelection(): void {
+		if (selectedId) {
+			const original = overlays.find((o) => o.id === selectedId);
+			if (!original) return;
+			const { id: _drop, ...copy } = original;
+			void _drop;
+			const clone = makeOverlay({
+				...copy,
+				x: clamp01(original.x + 0.03),
+				y: clamp01(original.y + 0.03)
+			});
+			overlays = [...overlays, clone];
+			selectedId = clone.id;
+			toasts.success('Caption duplicated');
+			return;
+		}
+		if (selectedLayerId) {
+			duplicateLayer(selectedLayerId);
+			return;
+		}
+	}
+
 	// ---- drag logic (pointer events, works with touch) -----------------------
 	let dragState: { id: string; dx: number; dy: number } | null = null;
 
@@ -2458,10 +2684,10 @@
 						(Math.abs(dyNorm) > Math.abs(dxNorm) / boxAspect ? dyNorm : dxNorm / boxAspect) * 2;
 					patchLayer(layer.id, { size: Math.min(0.9, Math.max(0.05, next)) });
 				} else {
-					patchLayer(layer.id, {
-						x: clamp01((event.clientX - box.left) / box.width - layerDrag.dx),
-						y: clamp01((event.clientY - box.top) / box.height - layerDrag.dy)
-					});
+					const sx = snapToCenter(clamp01((event.clientX - box.left) / box.width - layerDrag.dx));
+					const sy = snapToCenter(clamp01((event.clientY - box.top) / box.height - layerDrag.dy));
+					stageSnap = { x: sx.snapped, y: sy.snapped };
+					patchLayer(layer.id, { x: sx.value, y: sy.value });
 				}
 			}
 			return;
@@ -2469,12 +2695,16 @@
 		if (!dragState) return;
 		const box = stageBox?.getBoundingClientRect();
 		if (!box) return;
-		const x = clamp01((event.clientX - box.left) / box.width - dragState.dx);
-		const y = clamp01((event.clientY - box.top) / box.height - dragState.dy);
-		overlays = overlays.map((o) => (o.id === dragState!.id ? { ...o, x, y } : o));
+		const sx = snapToCenter(clamp01((event.clientX - box.left) / box.width - dragState.dx));
+		const sy = snapToCenter(clamp01((event.clientY - box.top) / box.height - dragState.dy));
+		stageSnap = { x: sx.snapped, y: sy.snapped };
+		overlays = overlays.map((o) =>
+			o.id === dragState!.id ? { ...o, x: sx.value, y: sy.value } : o
+		);
 	}
 
 	function endDrag() {
+		stageSnap = { x: false, y: false };
 		dragState = null;
 		layerDrag = null;
 	}
@@ -2520,6 +2750,7 @@
 		drawingGroups = [];
 		drawingUndo = [];
 		drawingRedo = [];
+		clearProjectHistory();
 		performanceTakes = [];
 		performanceReviewId = null;
 		selectedDrawingGroupId = null;
@@ -2548,7 +2779,6 @@
 		pinnedLengthSec = null;
 		resetFraming();
 		clearPoster();
-		scrubSec = 0;
 		phase = 'idle';
 		progress = 0;
 		progressLabel = '';
@@ -2665,7 +2895,6 @@
 		mediaKind = kind;
 		// Poster frames belong to the previous clip — drop them on any media change.
 		clearPoster();
-		scrubSec = 0;
 		// A length preset belongs to the previous GIF's duration.
 		pinnedLengthSec = null;
 		// Fresh media breaks the remix lineage (the remix handoff opts back in
@@ -3509,13 +3738,17 @@
 		frameThumbs = [];
 	}
 
-	/** Scrub the stage preview to the strip playhead (pause so it holds). */
+	/** Scrub the stage preview to the strip playhead (pause so it holds).
+	 *  Clamped to the export window so the stage never parks on a frame the
+	 *  cut excludes — and routed through scrubPreview so the main timeline,
+	 *  cue preview and overlay painting all follow one clock. */
 	function scrubTo(sec: number) {
-		scrubSec = sec;
-		if (stageVideo) {
-			stageVideo.pause();
-			stageVideo.currentTime = sec;
+		if (mediaKind === 'video') {
+			const end = trimEndSec ?? meta?.duration ?? 0;
+			scrubPreview(Math.max(trimStartSec, Math.min(end, sec)));
+			return;
 		}
+		scrubPreview(sec);
 	}
 
 	/** Generate the strip's ~8 thumbnails once metadata + preview exist. */
@@ -4363,7 +4596,12 @@
 	/** Nudge the playhead by `deltaSec` (keyboard arrows — no clock, no nudge). */
 	function nudgePlayhead(deltaSec: number): void {
 		if (!timelineActive) return;
-		const base = mediaKind === 'video' ? (stageVideo?.currentTime ?? stageSeconds) : stageSeconds;
+		// Expert mode's clock is export time; the element's currentTime is
+		// source time, so nudging from it would jump by the trim offset too.
+		const base =
+			mediaKind === 'video' && !expertTimeline
+				? (stageVideo?.currentTime ?? stageSeconds)
+				: stageSeconds;
 		scrubPreview(base + deltaSec);
 	}
 
@@ -4390,13 +4628,18 @@
 		}
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
 			event.preventDefault();
-			if (event.shiftKey) redoDrawing();
-			else undoDrawing();
+			if (event.shiftKey) redoProject();
+			else undoProject();
 			return;
 		}
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'y') {
 			event.preventDefault();
-			redoDrawing();
+			redoProject();
+			return;
+		}
+		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd') {
+			event.preventDefault();
+			duplicateSelection();
 			return;
 		}
 		if (busy) return;
@@ -4547,6 +4790,13 @@
 				sfxCues = draftSfxCues(draft);
 				imageLayers = draftImageLayers(draft);
 				drawingGroups = draftDrawingGroups(draft);
+				fxWindows = normalizeFxWindows(draft.fxWindows);
+				speedWindows = normalizeSpeedWindows(draft.speedWindows);
+				zoomWindows = normalizeZoomWindows(draft.zoomWindows);
+				pinnedLengthSec =
+					typeof draft.pinnedLengthSec === 'number' && draft.pinnedLengthSec > 0
+						? draft.pinnedLengthSec
+						: null;
 				selectedDrawingGroupId = drawingGroups[0]?.id ?? null;
 				for (const layer of imageLayers) {
 					void cacheLayerBitmap(layer.src);
@@ -4554,6 +4804,8 @@
 				}
 				trimStartSec = Math.max(0, draft.trimStartSec ?? 0);
 				trimEndSec = draft.trimEndSec ?? null;
+				// A restored trim window can exclude the default 0s playhead.
+				clampPlayheadToTrimWindow();
 				playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
 				selectedId =
 					draft.selectedId && overlays.some((o) => o.id === draft.selectedId)
@@ -4574,6 +4826,9 @@
 					imageLayers.length > 0 ||
 					drawingGroups.length > 0 ||
 					sfxCues.length > 0 ||
+					fxWindows.length > 0 ||
+					speedWindows.length > 0 ||
+					zoomWindows.length > 0 ||
 					caption.trim()
 				) {
 					toasts.info('Draft restored — welcome back', 4000);
@@ -4607,6 +4862,10 @@
 		void mediaZoom;
 		void mediaPanX;
 		void mediaPanY;
+		void fxWindows;
+		void speedWindows;
+		void zoomWindows;
+		void pinnedLengthSec;
 		if (!dirty) return; // nothing worth saving
 
 		// Snapshot synchronously; serialize the media bytes untracked so a slow
@@ -4625,6 +4884,10 @@
 			selectedId,
 			lookId,
 			framing: { scale: mediaZoom, x: mediaPanX, y: mediaPanY },
+			fxWindows,
+			speedWindows,
+			zoomWindows,
+			pinnedLengthSec,
 			pendingFile: file
 		};
 		queueMicrotask(() => {
@@ -4644,6 +4907,10 @@
 					sfxCues: snapshot.sfxCues,
 					imageLayers: snapshot.imageLayers,
 					drawingGroups: snapshot.drawingGroups,
+					fxWindows: snapshot.fxWindows,
+					speedWindows: snapshot.speedWindows,
+					zoomWindows: snapshot.zoomWindows,
+					pinnedLengthSec: snapshot.pinnedLengthSec,
 					trimStartSec: snapshot.trimStartSec,
 					trimEndSec: snapshot.trimEndSec,
 					playbackRate: snapshot.playbackRate,
@@ -4718,38 +4985,62 @@
 								>
 									Preview — drag captions
 								</p>
-								<!-- Canvas-size zoom (full layout): fit ↔ 150% for detail work.
+								<div class="flex items-center gap-1">
+									<div class="flex items-center gap-0.5" role="group" aria-label="Undo and redo">
+										<button
+											type="button"
+											onclick={undoProject}
+											disabled={historyIndex <= 0}
+											aria-label="Undo"
+											title="Undo (⌘Z)"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+										>
+											<Icon name="i-lucide-undo-2" class="size-3.5" />
+										</button>
+										<button
+											type="button"
+											onclick={redoProject}
+											disabled={historyIndex >= projectHistory.length - 1}
+											aria-label="Redo"
+											title="Redo (⇧⌘Z)"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+										>
+											<Icon name="i-lucide-redo-2" class="size-3.5" />
+										</button>
+									</div>
+									<!-- Canvas-size zoom (full layout): fit ↔ 150% for detail work.
 									     The % readout doubles as a reset-to-fit button. -->
-								<div class="flex items-center gap-0.5" role="group" aria-label="Stage zoom">
-									<button
-										type="button"
-										onclick={() => zoomStage(-1)}
-										disabled={stageZoom <= STAGE_ZOOM_STEPS[0] + 0.001}
-										aria-label="Zoom out stage"
-										title="Zoom out the preview canvas"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
-									>
-										<Icon name="i-lucide-zoom-out" class="size-3.5" />
-									</button>
-									<button
-										type="button"
-										onclick={() => setStageZoom(1)}
-										disabled={Math.abs(stageZoom - 1) < 0.001}
-										title="Reset zoom to fit"
-										class="min-w-11 rounded-full px-1 font-mono text-[10px] font-bold text-[var(--ui-text-dimmed)] tabular-nums transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-60"
-									>
-										{Math.round(stageZoom * 100)}%
-									</button>
-									<button
-										type="button"
-										onclick={() => zoomStage(1)}
-										disabled={stageZoom >= STAGE_ZOOM_STEPS[STAGE_ZOOM_STEPS.length - 1] - 0.001}
-										aria-label="Zoom in stage"
-										title="Zoom in the preview canvas — pan by scrolling the stage"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
-									>
-										<Icon name="i-lucide-zoom-in" class="size-3.5" />
-									</button>
+									<div class="flex items-center gap-0.5" role="group" aria-label="Stage zoom">
+										<button
+											type="button"
+											onclick={() => zoomStage(-1)}
+											disabled={stageZoom <= STAGE_ZOOM_STEPS[0] + 0.001}
+											aria-label="Zoom out stage"
+											title="Zoom out the preview canvas"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+										>
+											<Icon name="i-lucide-zoom-out" class="size-3.5" />
+										</button>
+										<button
+											type="button"
+											onclick={() => setStageZoom(1)}
+											disabled={Math.abs(stageZoom - 1) < 0.001}
+											title="Reset zoom to fit"
+											class="min-w-11 rounded-full px-1 font-mono text-[10px] font-bold text-[var(--ui-text-dimmed)] tabular-nums transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-60"
+										>
+											{Math.round(stageZoom * 100)}%
+										</button>
+										<button
+											type="button"
+											onclick={() => zoomStage(1)}
+											disabled={stageZoom >= STAGE_ZOOM_STEPS[STAGE_ZOOM_STEPS.length - 1] - 0.001}
+											aria-label="Zoom in stage"
+											title="Zoom in the preview canvas — pan by scrolling the stage"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+										>
+											<Icon name="i-lucide-zoom-in" class="size-3.5" />
+										</button>
+									</div>
 								</div>
 							</div>
 							<!-- Keep the canvas at its readable artboard size while the
@@ -4769,6 +5060,21 @@
 										onpointerup={endDrag}
 										onpointercancel={endDrag}
 									>
+										<!-- Center guides: only while a caption/layer is snapped. -->
+										{#if stageSnap.x || stageSnap.y}
+											<div class="pointer-events-none absolute inset-0 z-40">
+												{#if stageSnap.y}
+													<span
+														class="absolute top-1/2 right-0 left-0 h-px -translate-y-1/2 bg-warm-500/80 shadow-[0_0_4px_rgba(0,0,0,0.5)]"
+													></span>
+												{/if}
+												{#if stageSnap.x}
+													<span
+														class="absolute top-0 bottom-0 left-1/2 w-px -translate-x-1/2 bg-warm-500/80 shadow-[0_0_4px_rgba(0,0,0,0.5)]"
+													></span>
+												{/if}
+											</div>
+										{/if}
 										{#if mediaKind === 'video'}
 											<!-- The media box is the EXACT coverRect the export draws
 									     (artboard cover-fit + crop/zoom framing) — WYSIWYG. -->
@@ -4806,14 +5112,41 @@
 												}}
 												ontimeupdate={(e) => {
 													const video = e.currentTarget as HTMLVideoElement;
+													const now = video.currentTime;
+													if (expertTimeline && videoClips.length) {
+														// Expert mode plays a *concatenation*. The playhead is export
+														// time, so map the source clock back through the clips; a source
+														// second deleted by the cut jumps to the next clip instead of
+														// freezing the playhead until raw playback catches up.
+														const inside = videoClips.find(
+															(c) => now >= c.startSec - 0.001 && now < c.endSec - 0.001
+														);
+														if (!inside) {
+															// Only walk the cut while it is actually playing. A
+															// programmatic seek fires transient timeupdates as it
+															// passes deleted ranges — jumping there would abort the
+															// seek and stall the preview on a clip edge.
+															if (video.seeking || video.paused) {
+																stageSeconds = timelineTimeAt(videoClips, now);
+																return;
+															}
+															const next =
+																videoClips.find((c) => c.startSec > now + 0.001) ?? videoClips[0]!;
+															video.currentTime = next.startSec;
+															stageSeconds = timelineTimeAt(videoClips, next.startSec);
+															return;
+														}
+														stageSeconds = timelineTimeAt(videoClips, now);
+														return;
+													}
 													const end = trimEndSec ?? meta?.duration ?? 0;
-													if (!expertTimeline && end > trimStartSec && video.currentTime >= end) {
+													if (end > trimStartSec && now >= end) {
 														// Loop the selected edit window rather than the whole source.
 														video.currentTime = trimStartSec;
 														stageSeconds = trimStartSec;
 														return;
 													}
-													stageSeconds = video.currentTime;
+													stageSeconds = now;
 												}}
 											>
 												<track kind="captions" />
@@ -5099,7 +5432,12 @@
 								onNew={requestNew}
 							/>
 						</div>
+					{/snippet}
+
+					{#snippet timelinePane()}
 						{#if expertTimeline && mediaKind === 'video'}
+							<!-- Clip order is timeline editing, so it lives with the scrubber
+							     (it used to float mid-stage, over the preview). -->
 							<MemeExpertClipPanel
 								clips={videoClips}
 								bind:selectedId={selectedClipId}
@@ -5108,15 +5446,15 @@
 										.slice(0, index)
 										.reduce((total, item) => total + (item.endSec - item.startSec), 0);
 									scrubPreview(before);
+									// A clip starts exactly where the previous one ends, and the
+									// seek maps boundaries to the previous clip — keep the tap's clip.
+									selectedClipId = clip.id;
 								}}
 								onMove={(direction) => {
 									if (selectedClipId) videoClips = moveClip(videoClips, selectedClipId, direction);
 								}}
 							/>
 						{/if}
-					{/snippet}
-
-					{#snippet timelinePane()}
 						<MemeTimeline
 							durationSec={editorTimelineDurationSec}
 							seconds={editorTimelineSeconds}
@@ -5130,7 +5468,8 @@
 							drawings={timelineDrawings}
 							cues={timelineCues}
 							baseTrack={timelineBaseTrack}
-							onPatchBase={patchTimelineBase}
+							onPatchBase={usesTrimmedTimeline ? patchTimelineBase : undefined}
+							onBaseDragStart={beginBaseDrag}
 							selectedBase={selectedBaseTrack}
 							onSelectBase={() => {
 								selectedBaseTrack = true;
@@ -5253,13 +5592,13 @@
 							{#if mediaKind === 'video'}
 								<button
 									type="button"
-									onclick={() => void pickPosterAt(stageSeconds)}
+									onclick={() => void pickPosterAt(currentSourceSec())}
 									disabled={busy || !stageVideo}
 									title="Use the frame at the playhead as the poster/thumbnail"
 									class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)] disabled:opacity-40"
 								>
 									<Icon name="i-lucide-image-up" class="size-3.5" />
-									Poster @ {formatDuration(stageSeconds)}
+									Poster @ {formatDuration(currentSourceSec())}
 								</button>
 							{/if}
 						</div>
@@ -5421,6 +5760,25 @@
 									</button>
 									<button
 										type="button"
+										onclick={() => openTool('zoom')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-zoom-in" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Zoom
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{zoomWindows.length
+												? `${zoomWindows.length} punch${zoomWindows.length === 1 ? '' : 'es'}`
+												: 'punch-in motion'}
+										</span>
+									</button>
+									<button
+										type="button"
 										onclick={() => openTool('buddy')}
 										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
@@ -5439,33 +5797,24 @@
 									<button
 										type="button"
 										onclick={() => openTool('draw')}
-										class="group col-span-2 flex items-center gap-2.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="relative grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-pencil-line" class="size-4" />
+											{#if drawActive}
+												<span
+													class="absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-warm-500 ring-2 ring-[var(--ui-bg-muted)]"
+												></span>
+											{/if}
 										</span>
-										<span class="min-w-0 flex-1">
-											<span class="block truncate text-[11.5px] font-bold text-[var(--ui-text)]">
-												Draw
-											</span>
-											<span class="block truncate text-[10px] text-[var(--ui-text-muted)]">
-												pen · colors · record a take
-											</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Draw
 										</span>
-										{#if drawActive}
-											<span
-												class="flex shrink-0 items-center gap-1 rounded-full bg-warm-500/15 px-1.5 py-0.5 text-[9px] font-bold text-warm-600"
-											>
-												<span class="size-1.5 animate-pulse rounded-full bg-warm-500"></span>
-												ON
-											</span>
-										{/if}
-										<Icon
-											name="i-lucide-chevron-right"
-											class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
-										/>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{drawActive ? 'drawing on' : 'pen · colors · record'}
+										</span>
 									</button>
 								</div>
 							{/if}
@@ -6106,6 +6455,21 @@
 									onIntensity={patchFxIntensity}
 									onEnableTimeline={activateTimeline}
 								/>
+							{:else if activeTool === 'zoom'}
+								<!-- Zoom punches (remix wire z): punch-in windows at the playhead —
+							     they compose onto the stage framing live and burn into exports. -->
+								<MemeZoomPicker
+									inline
+									id={zoomMenuId}
+									windows={zoomWindows}
+									stageSeconds={timelineActive ? stageSeconds : 0}
+									{timelineActive}
+									{busy}
+									onAdd={addZoomWindow}
+									onRemove={removeZoomWindow}
+									onFactor={patchZoomFactor}
+									onEnableTimeline={activateTimeline}
+								/>
 							{:else if activeTool === 'speed'}
 								<!-- Speed-ramp picker (Meme Pack V1 Layer 2): timed
 								     slow-mo/speed-up windows riding the preview clock. -->
@@ -6280,7 +6644,7 @@
 						showFrames={stripFrames}
 						durationSec={meta?.duration ?? 0}
 						thumbUrls={frameThumbs}
-						playheadSec={scrubSec}
+						playheadSec={stageSeconds}
 						{trimStartSec}
 						{trimEndSec}
 						posterSec={posterAtSec}
