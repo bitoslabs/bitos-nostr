@@ -6769,7 +6769,7 @@
 					{#snippet toolsPane()}
 						<!-- Tool rail: a standard tool grid that swaps one contextual panel
 						     into the rail. No stacked pickers, no modal sticker dialog. -->
-						<div class="flex min-w-0 flex-col gap-3">
+						<div class="flex min-w-0 flex-col gap-3 lg:h-full lg:min-h-0">
 							{#if activeTool}
 								<div
 									class="flex shrink-0 items-center gap-1 border-b border-[var(--ui-border-muted)] pb-2.5"

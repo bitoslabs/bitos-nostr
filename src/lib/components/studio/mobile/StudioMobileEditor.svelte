@@ -4541,10 +4541,15 @@
 	</div>
 
 	<!-- ================= 4. Bottom sheets (URL-driven) ================= -->
-	<StudioSheet open={panel === 'ai'} title="Studio AI" icon="i-lucide-bot" onclose={closeSheet}>
-		<div class="flex h-[68vh] min-h-0 flex-col">
-			<StudioAiPanel context={aiContext} host={aiHost} />
-		</div>
+	<StudioSheet
+		open={panel === 'ai'}
+		title="Studio AI"
+		icon="i-lucide-bot"
+		onclose={closeSheet}
+		sheetClass="max-h-[86%]"
+		bodyClass="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-0 pb-3"
+	>
+		<StudioAiPanel context={aiContext} host={aiHost} />
 	</StudioSheet>
 	<StudioSheet
 		open={panel === 'meme'}

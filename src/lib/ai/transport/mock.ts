@@ -243,7 +243,14 @@ export class MockAdapter implements AiProviderAdapter, AiBillingAdapter {
 
 		yield {
 			type: 'delta',
-			text: 'Mock assistant online. Ask me to “add captions”, “trim it”, “apply noir”, or “remove captions” to try the approval flow.'
+			text: [
+				'**Mock assistant online.** Try one of these:',
+				'- **add captions** — propose two captions',
+				'- `trim it` — propose a trim window',
+				'- **apply noir** — propose a look',
+				'',
+				'Every edit opens an approval card; nothing changes until you tap Apply.'
+			].join('\n')
 		};
 		yield {
 			type: 'usage',

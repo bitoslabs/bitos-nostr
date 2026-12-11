@@ -14,12 +14,18 @@
 		title,
 		icon,
 		onclose,
+		sheetClass = 'max-h-[72%]',
+		bodyClass = 'min-h-0 flex-1 scrollbar-thin overflow-y-auto px-5 pb-5',
 		children
 	}: {
 		open?: boolean;
 		title: string;
 		icon?: string;
 		onclose: () => void;
+		/** Override the sheet height cap (chat needs more room than pickers). */
+		sheetClass?: string;
+		/** Override the body wrapper (chat manages its own internal scroll). */
+		bodyClass?: string;
 		children?: import('svelte').Snippet;
 	} = $props();
 
@@ -44,7 +50,7 @@
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}
-			class="absolute inset-x-0 bottom-0 flex max-h-[72%] flex-col rounded-t-3xl border-t border-[var(--ui-border-accented)] bg-[var(--surface-bg)] shadow-2xl"
+			class="absolute inset-x-0 bottom-0 flex {sheetClass} flex-col rounded-t-3xl border-t border-[var(--ui-border-accented)] bg-[var(--surface-bg)] shadow-2xl"
 			style="padding-bottom: env(safe-area-inset-bottom, 0px)"
 			transition:fly={{ y: 320, duration: 260, opacity: 0.6 }}
 		>
@@ -78,7 +84,7 @@
 					</svg>
 				</button>
 			</header>
-			<div class="min-h-0 flex-1 scrollbar-thin overflow-y-auto px-5 pb-5">
+			<div class={bodyClass}>
 				{@render children?.()}
 			</div>
 		</div>
