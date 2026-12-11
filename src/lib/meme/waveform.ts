@@ -44,6 +44,12 @@ export function playedFraction(naturalSec: number, cutMs: number | undefined): n
 	return Math.min(1, Math.max(0, cutMs / 1000 / naturalSec));
 }
 
+/** A visible slice of a sound, in seconds. */
+export interface TimeWindow {
+	start: number;
+	end: number;
+}
+
 /**
  * Visible window for the cue trim strip. `zoomed` focuses on the current
  * trim window with a small margin (so a 2-minute sound can be trimmed to the
@@ -69,4 +75,52 @@ export function trimViewWindow(
 		start: Math.max(0, Math.min(mid - half, naturalSec - half * 2)),
 		end: Math.min(naturalSec, Math.max(mid + half, half * 2))
 	};
+}
+
+/**
+ * Window the zoom button opens. It fits the trim when that is a small part of
+ * the sound; when the trim covers most of it (the common "pick a spot in a
+ * 2-minute track" case) fitting would show everything again, so open a
+ * readable 10% slice around the trim instead and let the user pan.
+ */
+export function defaultZoomWindow(
+	naturalSec: number,
+	inSec: number,
+	outSec: number,
+	marginSec = 0.25
+): TimeWindow {
+	if (!(naturalSec > 0)) return { start: 0, end: 0 };
+	const fitted = trimViewWindow(naturalSec, inSec, outSec, true, marginSec);
+	if (fitted.end - fitted.start <= naturalSec * 0.6) return fitted;
+	const span = Math.min(naturalSec, Math.max(0.5, naturalSec * 0.1));
+	const center = Math.min(naturalSec, Math.max(0, (inSec + outSec) / 2));
+	const start = Math.min(Math.max(0, naturalSec - span), Math.max(0, center - span / 2));
+	return { start, end: start + span };
+}
+
+/** Shift a window by `deltaSec`, keeping its span and staying inside the sound. */
+export function panWindow(view: TimeWindow, deltaSec: number, naturalSec: number): TimeWindow {
+	const span = Math.max(0, Math.min(naturalSec, view.end - view.start));
+	const maxStart = Math.max(0, naturalSec - span);
+	const start = Math.min(maxStart, Math.max(0, view.start + deltaSec));
+	return { start, end: start + span };
+}
+
+/**
+ * Scale the window by `factor` (>1 zooms out) while keeping the second under
+ * `cursorSec` at the same pixel — the standard wheel-zoom feel.
+ */
+export function zoomWindowAt(
+	view: TimeWindow,
+	cursorSec: number,
+	factor: number,
+	naturalSec: number,
+	minSpanSec = 0.25
+): TimeWindow {
+	const span = Math.max(1e-3, view.end - view.start);
+	const minSpan = Math.min(minSpanSec, naturalSec);
+	const next = Math.min(naturalSec, Math.max(minSpan, span * factor));
+	const ratio = Math.min(1, Math.max(0, (cursorSec - view.start) / span));
+	const start = Math.min(Math.max(0, naturalSec - next), Math.max(0, cursorSec - next * ratio));
+	return { start, end: Math.min(naturalSec, start + next) };
 }

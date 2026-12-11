@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARQUEE_MIN_SIZE, normalizeRect, pointInRect } from './stage-marquee';
+import { MARQUEE_MIN_SIZE, normalizeRect, pointInRect, rectContainsBox } from './stage-marquee';
 
 describe('normalizeRect', () => {
 	it('normalizes any drag direction', () => {
@@ -41,5 +41,20 @@ describe('pointInRect', () => {
 	it('excludes centers outside', () => {
 		expect(pointInRect(0.1, 0.5, rect)).toBe(false);
 		expect(pointInRect(0.5, 0.9, rect)).toBe(false);
+	});
+});
+
+describe('rectContainsBox', () => {
+	const rect = normalizeRect({ x0: 0.2, y0: 0.3, x1: 0.8, y1: 0.7 });
+
+	it('picks a drawing fully inside the marquee', () => {
+		expect(rectContainsBox(rect, { minX: 0.3, minY: 0.4, maxX: 0.6, maxY: 0.5 })).toBe(true);
+		// Touching the marquee edges still counts.
+		expect(rectContainsBox(rect, { minX: 0.2, minY: 0.3, maxX: 0.8, maxY: 0.7 })).toBe(true);
+	});
+
+	it('ignores a drawing the marquee only crosses', () => {
+		expect(rectContainsBox(rect, { minX: 0.1, minY: 0.4, maxX: 0.6, maxY: 0.5 })).toBe(false);
+		expect(rectContainsBox(rect, { minX: 0.3, minY: 0.6, maxX: 0.6, maxY: 0.9 })).toBe(false);
 	});
 });

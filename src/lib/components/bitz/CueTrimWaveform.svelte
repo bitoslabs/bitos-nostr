@@ -2,7 +2,14 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import { buildCueMixBuffer } from '$lib/meme/cue-mix';
 	import { CUSTOM_SOUND_KEY, type MemeSfxCue } from '$lib/meme/schema';
-	import { peaksFromSamples, trimViewWindow, type PeakSet } from '$lib/meme/waveform';
+	import {
+		defaultZoomWindow,
+		panWindow,
+		peaksFromSamples,
+		zoomWindowAt,
+		type PeakSet,
+		type TimeWindow
+	} from '$lib/meme/waveform';
 	import { libraryDecodeSound } from '$lib/meme/suggestion-audio';
 
 	/**
@@ -42,10 +49,18 @@
 	);
 	/** Zoom focuses the strip on the trim window (long sounds need the detail). */
 	let zoomed = $state(false);
+	/** A window the user panned/zoomed by hand. While set it wins over the
+	 *  trim-following fit, so trimming inside a panned window never jumps. */
+	let pinnedView = $state<TimeWindow | null>(null);
 	/** View frozen for the duration of a handle drag — the window follows the
 	 *  trim, so a live view would slide the scale under the pointer. */
-	let frozenView = $state<{ start: number; end: number } | null>(null);
-	const view = $derived(trimViewWindow(naturalSec, inSec, outSec, zoomed));
+	let frozenView = $state<TimeWindow | null>(null);
+	/** True while the pointer is panning the zoomed strip (cursor feedback). */
+	let panning = $state(false);
+	const fitView = $derived<TimeWindow>(
+		zoomed ? defaultZoomWindow(naturalSec, inSec, outSec) : { start: 0, end: naturalSec }
+	);
+	const view = $derived<TimeWindow>(zoomed && pinnedView ? pinnedView : fitView);
 	const activeView = $derived(frozenView ?? view);
 	const viewSpan = $derived(Math.max(0.001, activeView.end - activeView.start));
 	const inFraction = $derived(Math.min(1, Math.max(0, (inSec - activeView.start) / viewSpan)));
@@ -60,6 +75,8 @@
 		let cancelled = false;
 		peaks = null;
 		failed = false;
+		// A different sound means the old pan/zoom window means nothing.
+		pinnedView = null;
 		if (!(naturalSec > 0.05)) return;
 		const OfflineCtor =
 			typeof window !== 'undefined'
@@ -198,25 +215,89 @@
 	}
 
 	let dragging: 'in' | 'out' | null = null;
+	/** Active pan gesture: pointer origin + the window it started from (so the
+	 *  shift accumulates from a fixed anchor instead of compounding). */
+	let panDrag: { startX: number; view: TimeWindow } | null = null;
+	const HANDLE_HIT_PX = 14;
+
 	function onPointerDown(event: PointerEvent): void {
 		if (busy) return;
-		frozenView = { ...view };
-		dragging = handleAt(event.clientX);
+		const rect = canvasEl?.getBoundingClientRect();
+		if (!rect?.width) return;
+		const px = event.clientX - rect.left;
+		const inPx = rect.width * inFraction;
+		const outPx = rect.width * outFraction;
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		if (Math.abs(px - inPx) <= HANDLE_HIT_PX) {
+			dragging = 'in';
+		} else if (Math.abs(px - outPx) <= HANDLE_HIT_PX) {
+			dragging = 'out';
+		} else if (zoomed) {
+			// The body of a zoomed strip pans; the edges still trim.
+			panDrag = { startX: event.clientX, view: { ...activeView } };
+			panning = true;
+			return;
+		} else {
+			dragging = handleAt(event.clientX);
+		}
+		frozenView = { ...view };
 		const sec = secFromClientX(event.clientX);
 		if (dragging === 'in') applyIn(sec);
 		else applyOut(sec);
 	}
 	function onPointerMove(event: PointerEvent): void {
-		if (!dragging || busy) return;
+		if (busy) return;
+		if (panDrag) {
+			const rect = canvasEl?.getBoundingClientRect();
+			if (!rect?.width) return;
+			const span = panDrag.view.end - panDrag.view.start;
+			// Drag the audio left to look further right, like a scroll surface.
+			const delta = -((event.clientX - panDrag.startX) / rect.width) * span;
+			pinnedView = panWindow(panDrag.view, delta, naturalSec);
+			return;
+		}
+		if (!dragging) return;
 		const sec = secFromClientX(event.clientX);
 		if (dragging === 'in') applyIn(sec);
 		else applyOut(sec);
 	}
 	function onPointerUp(): void {
 		dragging = null;
+		panDrag = null;
+		panning = false;
 		frozenView = null;
 	}
+
+	function toggleZoom(): void {
+		zoomed = !zoomed;
+		pinnedView = null;
+	}
+
+	/** Wheel: pan the zoomed strip; ⌘/ctrl-wheel (or trackpad pinch) zooms at
+	 *  the cursor. Attached manually so `preventDefault` is allowed. */
+	$effect(() => {
+		const canvas = canvasEl;
+		if (!canvas) return;
+		const onWheel = (event: WheelEvent) => {
+			if (busy || !(naturalSec > 0)) return;
+			const rect = canvas.getBoundingClientRect();
+			if (!rect.width) return;
+			if (event.ctrlKey || event.metaKey) {
+				event.preventDefault();
+				zoomed = true;
+				const factor = Math.min(2, Math.max(0.5, Math.exp(event.deltaY * 0.01)));
+				pinnedView = zoomWindowAt(view, secFromClientX(event.clientX), factor, naturalSec);
+				return;
+			}
+			if (!zoomed) return;
+			const deltaPx = event.deltaX !== 0 ? event.deltaX : event.deltaY;
+			if (!deltaPx) return;
+			event.preventDefault();
+			pinnedView = panWindow(activeView, (deltaPx / rect.width) * viewSpan, naturalSec);
+		};
+		canvas.addEventListener('wheel', onWheel, { passive: false });
+		return () => canvas.removeEventListener('wheel', onWheel);
+	});
 
 	function resetTrim(): void {
 		onTrim({ offsetMs: null, durationMs: null });
@@ -233,6 +314,9 @@
 	const readoutClass = $derived(dark ? 'text-white/60' : 'text-[var(--ui-text-muted)]');
 	const hintClass = $derived(dark ? 'text-white/40' : 'text-[var(--ui-text-dimmed)]');
 	const canvasClass = $derived(dark ? 'bg-black/40' : 'bg-[var(--ui-bg-muted)]');
+	const cursorClass = $derived(
+		panning ? 'cursor-grabbing' : zoomed ? 'cursor-grab' : 'cursor-ew-resize'
+	);
 </script>
 
 <div class={shellClass}>
@@ -245,9 +329,9 @@
 		{#if naturalSec > 4}
 			<button
 				type="button"
-				onclick={() => (zoomed = !zoomed)}
+				onclick={toggleZoom}
 				aria-pressed={zoomed}
-				title={zoomed ? 'Show the whole sound' : 'Zoom to the trimmed window'}
+				title={zoomed ? 'Show the whole sound' : 'Zoom into the trim — scroll to pan'}
 				class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold transition {dark
 					? 'bg-white/10 text-white/70'
 					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'} hover:text-warm-600"
@@ -279,7 +363,7 @@
 			aria-valuemax={Math.round(naturalSec * 1000)}
 			aria-valuenow={Math.round(outSec * 1000)}
 			aria-valuetext={`${inSec.toFixed(2)} to ${outSec.toFixed(2)} of ${naturalSec.toFixed(2)} seconds`}
-			class="block w-full cursor-ew-resize touch-none rounded {canvasClass}"
+			class="block w-full {cursorClass} touch-none rounded {canvasClass}"
 			onpointerdown={onPointerDown}
 			onpointermove={onPointerMove}
 			onpointerup={onPointerUp}
@@ -288,9 +372,17 @@
 			onkeydown={(event) => {
 				if (event.key === 'ArrowLeft') {
 					event.preventDefault();
+					if (zoomed && event.shiftKey) {
+						pinnedView = panWindow(activeView, -viewSpan * 0.1, naturalSec);
+						return;
+					}
 					applyOut(outSec - 0.1);
 				} else if (event.key === 'ArrowRight') {
 					event.preventDefault();
+					if (zoomed && event.shiftKey) {
+						pinnedView = panWindow(activeView, viewSpan * 0.1, naturalSec);
+						return;
+					}
 					applyOut(outSec + 0.1);
 				}
 			}}
@@ -307,6 +399,8 @@
 	<p class="mt-1 flex items-center gap-1 text-[9.5px] leading-snug {hintClass}">
 		{#if failed}
 			Preview unavailable — drag the edges to trim; the cut applies to the export.
+		{:else if zoomed}
+			{sourceLabel} · drag the strip to pan, scroll to move, ⌘-scroll to zoom. Edges trim.
 		{:else}
 			{sourceLabel} · drag either edge to trim in/out. Double-click resets.
 		{/if}

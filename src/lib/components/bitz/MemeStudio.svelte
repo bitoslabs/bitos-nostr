@@ -138,7 +138,12 @@
 	import { mediaLibrary } from '$lib/stores/media-library.svelte';
 	import { encodeAnimatedGif, type GifEncodeFrame } from '$lib/meme/gif-encode';
 	import { snapToCenter } from '$lib/meme/stage-snap';
-	import { normalizeRect, pointInRect, type StageRect } from '$lib/meme/stage-marquee';
+	import {
+		normalizeRect,
+		pointInRect,
+		rectContainsBox,
+		type StageRect
+	} from '$lib/meme/stage-marquee';
 	import { exportSettings } from '$lib/stores/export-settings.svelte';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
 	import {
@@ -187,9 +192,15 @@
 	import { makeSticker } from '$lib/meme/stickers';
 	import { fxTransformAt } from '$lib/meme/fx';
 	import {
+		clampDrawingDelta,
+		drawingBounds,
+		drawingsBounds,
+		drawingVisibleAt,
 		MAX_DRAWING_GROUPS,
 		normalizeDrawingGroups,
 		paintDrawingGroups,
+		shiftDrawing,
+		translateDrawingGroup,
 		type DrawingGroup,
 		type DrawingSmoothing,
 		type DrawingStroke,
@@ -2456,6 +2467,7 @@
 		if (!box) return;
 		selectedLayerId = layer.id;
 		selectedId = null;
+		selectedDrawingGroupId = null;
 		selectedCueId = null;
 		selectedBaseTrack = false;
 		timingId = null;
@@ -2709,11 +2721,24 @@
 			duplicateLayer(selectedLayerId);
 			return;
 		}
+		if (selectedDrawingGroupId) {
+			const group = drawingGroups.find((item) => item.id === selectedDrawingGroupId);
+			if (!group || drawingGroups.length >= MAX_DRAWING_GROUPS) return;
+			const clone: DrawingGroup = {
+				...shiftDrawing(group, 0.03, 0.03),
+				id: drawingId(),
+				label: `${group.label} copy`,
+				locked: false
+			};
+			drawingGroups = [...drawingGroups, clone];
+			selectedDrawingGroupId = clone.id;
+			toasts.success('Drawing duplicated');
+		}
 	}
 
 	// ---- stage multi-selection (marquee + modifier click) ---------------------
 	interface StageRef {
-		kind: 'overlay' | 'layer';
+		kind: 'overlay' | 'layer' | 'drawing';
 		id: string;
 	}
 	/** Extra selected objects beyond the primary selection. The inspector still
@@ -2723,20 +2748,36 @@
 		const refs: StageRef[] = [];
 		if (selectedId) refs.push({ kind: 'overlay', id: selectedId });
 		if (selectedLayerId) refs.push({ kind: 'layer', id: selectedLayerId });
+		// Only an explicitly picked drawing is part of the stage selection —
+		// `selectedDrawingGroup` falls back to the first group for the panel.
+		if (selectedDrawingGroupId) refs.push({ kind: 'drawing', id: selectedDrawingGroupId });
 		for (const ref of extraSelection) {
 			if (!refs.some((item) => item.kind === ref.kind && item.id === ref.id)) refs.push(ref);
 		}
 		return refs;
 	});
 	const selectionCount = $derived(selectionRefs.length);
+	/** Style clipboard only applies to captions and image layers. */
+	const selectionHasStyled = $derived(
+		selectionRefs.some((ref) => ref.kind === 'overlay' || ref.kind === 'layer')
+	);
+	/** Ink box of the drawing picked on the stage (marquee or draw list). */
+	const selectedDrawingOutline = $derived.by(() => {
+		if (!selectedDrawingGroupId) return null;
+		const group = drawingGroups.find((item) => item.id === selectedDrawingGroupId);
+		return group ? drawingBounds(group) : null;
+	});
 
 	$effect(() => {
 		void overlays;
 		void imageLayers;
+		void drawingGroups;
 		const next = extraSelection.filter((ref) =>
 			ref.kind === 'overlay'
 				? overlays.some((overlay) => overlay.id === ref.id)
-				: imageLayers.some((layer) => layer.id === ref.id)
+				: ref.kind === 'layer'
+					? imageLayers.some((layer) => layer.id === ref.id)
+					: drawingGroups.some((group) => group.id === ref.id)
 		);
 		// Only write when something actually vanished, so this cannot loop.
 		if (next.length !== extraSelection.length) extraSelection = next;
@@ -2745,6 +2786,7 @@
 	function isSelectedRef(kind: StageRef['kind'], id: string): boolean {
 		if (kind === 'overlay' && selectedId === id) return true;
 		if (kind === 'layer' && selectedLayerId === id) return true;
+		if (kind === 'drawing' && selectedDrawingGroupId === id) return true;
 		return extraSelection.some((ref) => ref.kind === kind && ref.id === id);
 	}
 
@@ -2770,7 +2812,8 @@
 		}
 		const isPrimary =
 			(ref.kind === 'overlay' && selectedId === ref.id) ||
-			(ref.kind === 'layer' && selectedLayerId === ref.id);
+			(ref.kind === 'layer' && selectedLayerId === ref.id) ||
+			(ref.kind === 'drawing' && selectedDrawingGroupId === ref.id);
 		if (isPrimary) {
 			// Demote the primary and promote the first extra (if any).
 			const [next, ...rest] = extraSelection;
@@ -2778,12 +2821,19 @@
 			if (next?.kind === 'overlay') {
 				selectedId = next.id;
 				selectedLayerId = null;
-			} else if (next) {
+				selectedDrawingGroupId = null;
+			} else if (next?.kind === 'layer') {
 				selectedLayerId = next.id;
 				selectedId = null;
+				selectedDrawingGroupId = null;
+			} else if (next) {
+				selectedDrawingGroupId = next.id;
+				selectedId = null;
+				selectedLayerId = null;
 			} else {
 				selectedId = null;
 				selectedLayerId = null;
+				selectedDrawingGroupId = null;
 			}
 			return;
 		}
@@ -2837,7 +2887,19 @@
 				.map((o) => ({ kind: 'overlay' as const, id: o.id })),
 			...imageLayers
 				.filter((l) => pointInRect(l.x, l.y, rect))
-				.map((l) => ({ kind: 'layer' as const, id: l.id }))
+				.map((l) => ({ kind: 'layer' as const, id: l.id })),
+			// Drawings have no single center: enclose their ink to pick them, so
+			// a caption marquee that merely crosses a scribble leaves it alone.
+			...drawingGroups
+				.filter((group) => {
+					if (
+						!drawingVisibleAt(group, timelineActive ? Math.round(stageSeconds * 1000) : undefined)
+					)
+						return false;
+					const box = drawingBounds(group);
+					return !!box && rectContainsBox(rect, box);
+				})
+				.map((group) => ({ kind: 'drawing' as const, id: group.id }))
 		];
 		if (!hits.length) {
 			clearStageSelection();
@@ -2847,14 +2909,19 @@
 		if (first!.kind === 'overlay') {
 			selectedId = first!.id;
 			selectedLayerId = null;
-		} else {
+			selectedDrawingGroupId = null;
+		} else if (first!.kind === 'layer') {
 			selectedLayerId = first!.id;
 			selectedId = null;
+			selectedDrawingGroupId = null;
+		} else {
+			selectedDrawingGroupId = first!.id;
+			selectedId = null;
+			selectedLayerId = null;
 		}
 		extraSelection = rest;
 		timingId = null;
 		selectedCueId = null;
-		selectedDrawingGroupId = null;
 		selectedBaseTrack = false;
 	}
 
@@ -2864,6 +2931,10 @@
 		startY: number;
 		items: Array<{ kind: StageRef['kind']; id: string; x: number; y: number }>;
 		primary: StageRef;
+		/** Last applied delta — drawings move incrementally from it so a clamp
+		 *  at the frame edge never makes them drift off the rest of the group. */
+		lastDx: number;
+		lastDy: number;
 	} | null = null;
 
 	function beginGroupDrag(event: PointerEvent, primary: StageRef): void {
@@ -2874,14 +2945,24 @@
 			if (ref.kind === 'overlay') {
 				const overlay = overlays.find((o) => o.id === ref.id);
 				if (overlay) items.push({ kind: 'overlay', id: ref.id, x: overlay.x, y: overlay.y });
-			} else {
+			} else if (ref.kind === 'layer') {
 				const layer = imageLayers.find((l) => l.id === ref.id);
 				if (layer) items.push({ kind: 'layer', id: ref.id, x: layer.x, y: layer.y });
+			} else {
+				const group = drawingGroups.find((item) => item.id === ref.id);
+				const box = group ? drawingBounds(group) : null;
+				if (group && box)
+					items.push({
+						kind: 'drawing',
+						id: ref.id,
+						x: (box.minX + box.maxX) / 2,
+						y: (box.minY + box.maxY) / 2
+					});
 			}
 		}
 		if (items.length < 2) return;
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		groupDrag = { startX: point.x, startY: point.y, items, primary };
+		groupDrag = { startX: point.x, startY: point.y, items, primary, lastDx: 0, lastDy: 0 };
 	}
 
 	function moveGroupDrag(event: PointerEvent): void {
@@ -2895,8 +2976,23 @@
 		const sx = snapToCenter(clamp01(origin.x + (point.x - group.startX)));
 		const sy = snapToCenter(clamp01(origin.y + (point.y - group.startY)));
 		stageSnap = { x: sx.snapped, y: sy.snapped };
-		const dx = sx.value - origin.x;
-		const dy = sy.value - origin.y;
+		// Drawings clamp the shared delta so their ink never leaves the frame;
+		// everything else follows the same delta to stay rigid.
+		let stepDx = sx.value - origin.x - group.lastDx;
+		let stepDy = sy.value - origin.y - group.lastDy;
+		const drawingIds = group.items.filter((item) => item.kind === 'drawing').map((item) => item.id);
+		if (drawingIds.length) {
+			const union = drawingsBounds(drawingGroups.filter((item) => drawingIds.includes(item.id)));
+			if (union) {
+				const allowed = clampDrawingDelta(union, stepDx, stepDy);
+				stepDx = allowed.dx;
+				stepDy = allowed.dy;
+			}
+		}
+		const dx = group.lastDx + stepDx;
+		const dy = group.lastDy + stepDy;
+		group.lastDx = dx;
+		group.lastDy = dy;
 		const next = new Map(group.items.map((item) => [item.id, item]));
 		overlays = overlays.map((overlay) => {
 			const item = next.get(overlay.id);
@@ -2910,6 +3006,11 @@
 				? { ...layer, x: clamp01(item.x + dx), y: clamp01(item.y + dy) }
 				: layer;
 		});
+		if (drawingIds.length && (stepDx || stepDy)) {
+			drawingGroups = drawingGroups.map((drawing) =>
+				drawingIds.includes(drawing.id) ? shiftDrawing(drawing, stepDx, stepDy) : drawing
+			);
+		}
 	}
 
 	function endGroupDrag(): void {
@@ -3003,6 +3104,7 @@
 	function duplicateSelectionGroup(): void {
 		const overlayIds = selectionRefs.filter((ref) => ref.kind === 'overlay').map((ref) => ref.id);
 		const layerIds = selectionRefs.filter((ref) => ref.kind === 'layer').map((ref) => ref.id);
+		const drawingIds = selectionRefs.filter((ref) => ref.kind === 'drawing').map((ref) => ref.id);
 		const clones: string[] = [];
 		const copies: MemeTextOverlay[] = [];
 		for (const overlay of overlays) {
@@ -3019,10 +3121,34 @@
 		}
 		if (copies.length) overlays = [...overlays, ...copies];
 		for (const id of layerIds) duplicateLayer(id);
+		// Drawings copy in place (offset a touch) so the duplicate sits on top.
+		const drawingClones: string[] = [];
+		if (drawingIds.length && drawingGroups.length + drawingIds.length <= MAX_DRAWING_GROUPS) {
+			const next: DrawingGroup[] = [];
+			for (const group of drawingGroups) {
+				next.push(group);
+				if (!drawingIds.includes(group.id)) continue;
+				const clone: DrawingGroup = {
+					...shiftDrawing(group, 0.03, 0.03),
+					id: drawingId(),
+					label: `${group.label} copy`,
+					locked: false
+				};
+				drawingClones.push(clone.id);
+				next.push(clone);
+			}
+			drawingGroups = next;
+		}
 		if (clones.length) {
 			selectedId = clones[0]!;
 			selectedLayerId = null;
+			selectedDrawingGroupId = null;
 			extraSelection = clones.slice(1).map((id) => ({ kind: 'overlay' as const, id }));
+		} else if (drawingClones.length && !layerIds.length) {
+			selectedDrawingGroupId = drawingClones[0]!;
+			selectedId = null;
+			selectedLayerId = null;
+			extraSelection = drawingClones.slice(1).map((id) => ({ kind: 'drawing' as const, id }));
 		}
 	}
 
@@ -3030,7 +3156,8 @@
 		const refs = [...selectionRefs];
 		for (const ref of refs) {
 			if (ref.kind === 'overlay') removeOverlay(ref.id);
-			else removeLayer(ref.id);
+			else if (ref.kind === 'layer') removeLayer(ref.id);
+			else removeDrawingGroup(ref.id);
 		}
 		clearStageSelection();
 	}
@@ -3054,6 +3181,7 @@
 		if (!box) return;
 		selectedId = overlay.id;
 		selectedLayerId = null;
+		selectedDrawingGroupId = null;
 		selectedCueId = null;
 		selectedBaseTrack = false;
 		timingId = null;
@@ -5158,6 +5286,24 @@
 				return;
 			}
 		}
+		// An explicitly selected drawing (marquee or the draw panel list) nudges
+		// with the arrows — the ink moves as one, clamped to the frame.
+		if (
+			selectedDrawingGroupId &&
+			(event.key === 'ArrowLeft' ||
+				event.key === 'ArrowRight' ||
+				event.key === 'ArrowUp' ||
+				event.key === 'ArrowDown')
+		) {
+			event.preventDefault();
+			const step = event.shiftKey ? 0.05 : 0.005;
+			const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+			const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+			drawingGroups = drawingGroups.map((group) =>
+				group.id === selectedDrawingGroupId ? translateDrawingGroup(group, dx, dy) : group
+			);
+			return;
+		}
 		if ((event.key === 'Delete' || event.key === 'Backspace') && selectedDrawingGroup) {
 			event.preventDefault();
 			removeDrawingGroup(selectedDrawingGroup.id);
@@ -5523,7 +5669,7 @@
 							</div>
 							<!-- Keep the canvas at its readable artboard size while the
 							     preview header and source toolbar use the full center pane. -->
-							{#if selectionCount > 0}
+							{#if selectionCount > 0 && !drawActive}
 								<div
 									class="mb-1.5 flex shrink-0 items-center gap-1 rounded-xl border border-warm-500/35 bg-warm-500/10 px-2 py-1"
 								>
@@ -5531,25 +5677,27 @@
 										{selectionCount} selected
 									</span>
 									<span class="flex-1"></span>
-									<button
-										type="button"
-										onclick={copySelectionStyle}
-										title="Copy style (⌥⌘C)"
-										aria-label="Copy style"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
-									>
-										<Icon name="i-lucide-paintbrush" class="size-3.5" />
-									</button>
-									<button
-										type="button"
-										onclick={pasteSelectionStyle}
-										disabled={!copiedStyle}
-										title="Paste style (⌥⌘V)"
-										aria-label="Paste style"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-30"
-									>
-										<Icon name="i-lucide-paint-bucket" class="size-3.5" />
-									</button>
+									{#if selectionHasStyled}
+										<button
+											type="button"
+											onclick={copySelectionStyle}
+											title="Copy style (⌥⌘C)"
+											aria-label="Copy style"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+										>
+											<Icon name="i-lucide-paintbrush" class="size-3.5" />
+										</button>
+										<button
+											type="button"
+											onclick={pasteSelectionStyle}
+											disabled={!copiedStyle}
+											title="Paste style (⌥⌘V)"
+											aria-label="Paste style"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-30"
+										>
+											<Icon name="i-lucide-paint-bucket" class="size-3.5" />
+										</button>
+									{/if}
 									<button
 										type="button"
 										onclick={duplicateSelectionGroup}
@@ -5797,6 +5945,21 @@
 													marquee.y1
 												) * 100}%; width:{Math.abs(marquee.x1 - marquee.x0) *
 													100}%; height:{Math.abs(marquee.y1 - marquee.y0) * 100}%;"
+											></div>
+										{/if}
+
+										<!-- Ink box of the selected drawing — drawings have no DOM
+										     node of their own, so this is their selection cue. -->
+										{#if selectedDrawingOutline && !drawActive}
+											<div
+												class="pointer-events-none absolute z-30 rounded-sm border border-dashed border-warm-500/70"
+												style="left:{selectedDrawingOutline.minX *
+													100}%; top:{selectedDrawingOutline.minY *
+													100}%; width:{(selectedDrawingOutline.maxX -
+													selectedDrawingOutline.minX) *
+													100}%; height:{(selectedDrawingOutline.maxY -
+													selectedDrawingOutline.minY) *
+													100}%;"
 											></div>
 										{/if}
 
