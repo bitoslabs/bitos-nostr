@@ -718,11 +718,22 @@
 	let ownedUrl: string | null = null;
 
 	/** Undo/redo history (plain snapshots; depths carry reactivity). */
-	/** Undo covers the whole stage: captions AND sticker layers (layer edits
-	 *  used to be outside history, which made multi-delete unrecoverable). */
+	/** Undo covers the whole stage: captions, sticker layers, trim window,
+	 *  look and the effect tracks. Captions/layers used to be the only fields
+	 *  (multi-delete was unrecoverable); trim/look/zoom were missing, so an
+	 *  approved AI trim said “undo with ↶” and the button did nothing. Desktop
+	 *  history carries the same fields. */
 	interface UndoState {
 		overlays: MemeTextOverlay[];
 		imageLayers: MemeImageOverlay[];
+		sfxCues: MemeSfxCue[];
+		fxWindows: FrameFxWindow[];
+		speedWindows: SpeedWindow[];
+		zoomWindows: ZoomWindow[];
+		trimStart: number;
+		trimEnd: number | null;
+		playbackRate: number;
+		lookId: MemeLookId;
 	}
 	const undoStack: UndoState[] = [];
 	const redoStack: UndoState[] = [];
@@ -1237,17 +1248,23 @@
 	}
 
 	/** Stage a sound cue at the current playhead (media time). */
-	function addSfxCue(sfx: MemeSfxId) {
+	/** `checkpoint` is set by the sound pad (one undo step per tap); handoff
+	 *  seeding stays outside history, like the rest of a freshly loaded project. */
+	function addSfxCue(sfx: MemeSfxId, { checkpoint = false } = {}) {
 		if (sfxCues.length >= MAX_SFX_CUES) {
 			toasts.error(`Sound cues cap out at ${MAX_SFX_CUES}`);
 			return;
 		}
 		const atMs = playheadMs();
 		const cue = normalizeSfxCue({ sfx, atMs, gain: 1 });
-		if (cue) sfxCues = [...sfxCues, cue];
+		if (!cue) return;
+		if (checkpoint) snapshot();
+		sfxCues = [...sfxCues, cue];
 	}
 
 	function removeSfxCue(id: string) {
+		if (!sfxCues.some((c) => c.id === id)) return;
+		snapshot();
 		sfxCues = sfxCues.filter((c) => c.id !== id);
 	}
 
@@ -1275,6 +1292,7 @@
 			return;
 		}
 		const atMs = playheadMs();
+		snapshot();
 		fxWindows = normalizeFxWindows([
 			...fxWindows,
 			{ fx, startMs: atMs, endMs: atMs + 600, intensity: DEFAULT_FX_INTENSITY }
@@ -1283,6 +1301,8 @@
 	}
 
 	function removeFxWindow(index: number) {
+		if (!fxWindows[index]) return;
+		snapshot();
 		fxWindows = fxWindows.filter((_, i) => i !== index);
 	}
 
@@ -1302,6 +1322,7 @@
 			return;
 		}
 		const atMs = playheadMs();
+		snapshot();
 		zoomWindows = normalizeZoomWindows([
 			...zoomWindows,
 			{ startMs: atMs, endMs: atMs + 1500, factor: 2, cx: 0.5, cy: 0.5 }
@@ -1310,6 +1331,8 @@
 	}
 
 	function removeZoomWindow(index: number) {
+		if (!zoomWindows[index]) return;
+		snapshot();
 		zoomWindows = zoomWindows.filter((_, i) => i !== index);
 	}
 
@@ -1326,6 +1349,7 @@
 			return;
 		}
 		const atMs = playheadMs();
+		snapshot();
 		speedWindows = normalizeSpeedWindows([
 			...speedWindows,
 			{ startMs: atMs, endMs: atMs + 1000, rate: 2 }
@@ -1334,6 +1358,8 @@
 	}
 
 	function removeSpeedWindow(index: number) {
+		if (!speedWindows[index]) return;
+		snapshot();
 		speedWindows = speedWindows.filter((_, i) => i !== index);
 	}
 
@@ -1436,23 +1462,71 @@
 	function captureState(): UndoState {
 		return {
 			overlays: overlays.map((o) => ({ ...o })),
-			imageLayers: imageLayers.map((l) => ({ ...l }))
+			imageLayers: imageLayers.map((l) => ({ ...l })),
+			sfxCues: sfxCues.map((c) => ({ ...c })),
+			fxWindows: fxWindows.map((w) => ({ ...w })),
+			speedWindows: speedWindows.map((w) => ({ ...w })),
+			zoomWindows: zoomWindows.map((w) => ({ ...w })),
+			trimStart,
+			trimEnd,
+			playbackRate,
+			lookId
 		};
 	}
 
 	function applyState(state: UndoState): void {
 		overlays = state.overlays.map((o) => ({ ...o }));
 		imageLayers = state.imageLayers.map((l) => ({ ...l }));
+		sfxCues = state.sfxCues.map((c) => ({ ...c }));
+		fxWindows = state.fxWindows.map((w) => ({ ...w }));
+		speedWindows = state.speedWindows.map((w) => ({ ...w }));
+		zoomWindows = state.zoomWindows.map((w) => ({ ...w }));
+		trimStart = state.trimStart;
+		trimEnd = state.trimEnd;
+		playbackRate = state.playbackRate;
+		lookId = state.lookId;
+		// A restored window can land behind the playhead; the timeupdate loop
+		// would snap it back mid-playback, so do it here instead.
+		if (
+			videoEl &&
+			(videoEl.currentTime < trimStart || videoEl.currentTime >= (trimEnd ?? Infinity))
+		) {
+			videoEl.currentTime = trimStart;
+			currentTime = trimStart;
+		}
 		selectedId = null;
 		selectedLayerId = null;
 	}
 
-	function snapshot() {
-		undoStack.push(captureState());
+	function pushUndo(state: UndoState) {
+		undoStack.push(state);
 		if (undoStack.length > 50) undoStack.shift();
 		redoStack.length = 0; // a new edit forks history
 		undoDepth = undoStack.length;
 		redoDepth = 0;
+	}
+
+	function snapshot() {
+		pushUndo(captureState());
+	}
+
+	/** Same-state check for gesture (slider drag) checkpoints. */
+	function sameState(a: UndoState, b: UndoState): boolean {
+		return JSON.stringify(a) === JSON.stringify(b);
+	}
+
+	/** Range inputs mutate on every `input` tick; bank the pre-drag state on
+	 *  pointer-down and push it on change, so one drag = one undo step. */
+	let gestureOrigin: UndoState | null = null;
+	function beginGesture(): void {
+		gestureOrigin ??= captureState();
+	}
+	function endGesture(): void {
+		const origin = gestureOrigin;
+		gestureOrigin = null;
+		if (!origin) return;
+		if (sameState(origin, captureState())) return;
+		pushUndo(origin);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -2455,6 +2529,7 @@
 			toasts.info('Move the playhead inside the window before cutting');
 			return;
 		}
+		snapshot();
 		if (keep === 'before') trimEnd = at;
 		else trimStart = at;
 		toasts.success(`Kept the ${keep === 'before' ? 'start' : 'end'} of the video`);
@@ -5300,6 +5375,8 @@
 							trimStart = Math.min(v, (trimEnd ?? duration) - 0.5);
 							if (videoEl) videoEl.currentTime = trimStart;
 						}}
+						onpointerdown={beginGesture}
+						onchange={endGesture}
 						class="accent-warm-500"
 					/>
 				</label>
@@ -5312,6 +5389,8 @@
 						step="0.1"
 						value={trimEnd ?? duration}
 						oninput={(e) => (trimEnd = Math.max(Number(e.currentTarget.value), trimStart + 0.5))}
+						onpointerdown={beginGesture}
+						onchange={endGesture}
 						class="accent-warm-500"
 					/>
 				</label>
@@ -5321,7 +5400,11 @@
 						{#each [0.5, 0.75, 1, 1.25, 1.5, 2] as rate (rate)}
 							<button
 								type="button"
-								onclick={() => (playbackRate = rate)}
+								onclick={() => {
+									if (playbackRate === rate) return;
+									snapshot();
+									playbackRate = rate;
+								}}
 								class="flex-1 rounded-lg py-2 text-[12px] font-bold transition {playbackRate ===
 								rate
 									? 'bg-warm-500 text-white'
@@ -5335,6 +5418,8 @@
 				<button
 					type="button"
 					onclick={() => {
+						if (trimStart === 0 && trimEnd === null && playbackRate === 1) return;
+						snapshot();
 						trimStart = 0;
 						trimEnd = null;
 						playbackRate = 1;
@@ -5355,7 +5440,11 @@
 			{#each MEME_LOOKS as look (look.id)}
 				<button
 					type="button"
-					onclick={() => (lookId = look.id as MemeLookId)}
+					onclick={() => {
+						if (lookId === look.id) return;
+						snapshot();
+						lookId = look.id as MemeLookId;
+					}}
 					class="rounded-xl p-1 text-center transition active:scale-95 {lookId === look.id
 						? 'ring-2 ring-warm-500'
 						: ''}"
@@ -5538,7 +5627,7 @@
 								type="button"
 								onclick={() => {
 									previewSfx(sfx as MemeSfxId);
-									addSfxCue(sfx as MemeSfxId);
+									addSfxCue(sfx as MemeSfxId, { checkpoint: true });
 								}}
 								class="rounded-lg bg-white/5 px-1 py-2.5 text-[10.5px] leading-tight font-bold text-white/80 transition active:scale-90"
 							>
@@ -5649,6 +5738,8 @@
 										step="0.05"
 										value={win.intensity}
 										oninput={(e) => patchFxIntensity(index, Number(e.currentTarget.value))}
+										onpointerdown={beginGesture}
+										onchange={endGesture}
 										class="min-w-0 flex-1 accent-warm-500"
 									/>
 								</label>
@@ -5707,6 +5798,8 @@
 										step="0.25"
 										value={win.factor}
 										oninput={(e) => patchZoomFactor(index, Number(e.currentTarget.value))}
+										onpointerdown={beginGesture}
+										onchange={endGesture}
 										class="min-w-0 flex-1 accent-warm-500"
 									/>
 								</label>
@@ -5765,6 +5858,8 @@
 											step="0.25"
 											value={win.rate}
 											oninput={(e) => patchSpeedRate(index, Number(e.currentTarget.value))}
+											onpointerdown={beginGesture}
+											onchange={endGesture}
 											class="min-w-0 flex-1 accent-warm-500"
 										/>
 									</label>
