@@ -745,7 +745,10 @@
 	/** Media in the canvas. `ownedUrl` marks blob: URLs this shell created. */
 	let mediaUrl = $state<string | null>(null);
 	let mediaKind = $state<'image' | 'video' | null>(null);
-	let pickedFile: File | null = null;
+	/** `$state`: the auto-draft serializes the media when this changes. As a
+	 *  plain `let` the draft effect ran once at mount with `null` and never
+	 *  again — a crash/refresh then recovered the captions but not the source. */
+	let pickedFile = $state<File | null>(null);
 	let ownedUrl: string | null = null;
 
 	/** Undo/redo history (plain snapshots; depths carry reactivity). */
@@ -1189,6 +1192,8 @@
 		void fxWindows;
 		void speedWindows;
 		void zoomWindows;
+		void clips;
+		void clipMode;
 		void draftMedia;
 		// Never clobber a good draft with an empty canvas — the writer only
 		// fires once there is something worth recovering.
@@ -1201,6 +1206,7 @@
 			!fxWindows.length &&
 			!speedWindows.length &&
 			!zoomWindows.length &&
+			!clips.length &&
 			!caption.trim()
 		)
 			return;
@@ -3229,6 +3235,11 @@
 	 *  ride the bitz publish — same validation + tags as the desktop studio. */
 	let splitRows = $state<SplitRow[]>([]);
 	let splitsOpen = $state(false);
+	/** "Save to device" disclosure in the publish sheet — collapsed by default
+	 *  so publishing stays the single obvious action. */
+	let exportOpen = $state(false);
+	/** Guests can compose and export; publishing needs a key (no late failure). */
+	const signedIn = $derived(!!identity.current);
 	const splitCheck = $derived(
 		splitRows.length ? validateSplits(splitRows) : ({ ok: true } as const)
 	);
@@ -4930,14 +4941,14 @@
 				bind:value={memeTop}
 				type="text"
 				placeholder="TOP TEXT"
-				class="w-full rounded-lg bg-black/40 p-3 text-center text-xl font-bold tracking-wider uppercase ring-warm-500/60 outline-none focus:ring-2"
+				class="w-full rounded-lg bg-[var(--ui-bg-muted)] p-3 text-center text-xl font-bold tracking-wider uppercase ring-warm-500/60 outline-none focus:ring-2"
 				style="font-family:{FONT_STACKS[memeFont]}"
 			/>
 			<input
 				bind:value={memeBottom}
 				type="text"
 				placeholder="BOTTOM TEXT"
-				class="w-full rounded-lg bg-black/40 p-3 text-center text-xl font-bold tracking-wider uppercase ring-warm-500/60 outline-none focus:ring-2"
+				class="w-full rounded-lg bg-[var(--ui-bg-muted)] p-3 text-center text-xl font-bold tracking-wider uppercase ring-warm-500/60 outline-none focus:ring-2"
 				style="font-family:{FONT_STACKS[memeFont]}"
 			/>
 			<div class="flex gap-2">
@@ -4945,7 +4956,8 @@
 					<button
 						type="button"
 						onclick={() => (memeFont = font as MemeFont)}
-						class="flex-1 rounded-lg bg-white/10 py-2 text-sm transition {memeFont === font
+						class="flex-1 rounded-lg bg-[var(--ui-bg-accented)] py-2 text-sm transition {memeFont ===
+						font
 							? 'ring-2 ring-warm-500'
 							: ''}"
 						style="font-family:{stack}"
@@ -4970,7 +4982,7 @@
 			<textarea
 				bind:value={freeText}
 				placeholder="Type something…"
-				class="h-20 w-full resize-none rounded-lg bg-black/40 p-3 text-[15px] ring-warm-500/60 outline-none focus:ring-2"
+				class="h-20 w-full resize-none rounded-lg bg-[var(--ui-bg-muted)] p-3 text-[15px] ring-warm-500/60 outline-none focus:ring-2"
 			></textarea>
 			<button
 				type="button"
@@ -4994,11 +5006,13 @@
 			{#if stickerRecents.list.length}
 				<div>
 					<div class="mb-1.5 flex items-center justify-between">
-						<p class="text-[11px] font-bold tracking-wide text-white/50 uppercase">Recent</p>
+						<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+							Recent
+						</p>
 						<button
 							type="button"
 							onclick={() => stickerRecents.clear()}
-							class="text-[10px] font-bold text-white/40 uppercase active:scale-95"
+							class="text-[10px] font-bold text-[var(--ui-text-muted)] uppercase active:scale-95"
 						>
 							Clear
 						</button>
@@ -5009,7 +5023,7 @@
 								type="button"
 								onclick={() => useRecent(recent)}
 								title={recent.kind === 'glyph' ? `Add ${recent.value}` : `Add ${recent.name}`}
-								class="grid size-11 shrink-0 place-items-center rounded-lg bg-white/5 transition active:scale-90"
+								class="grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg-accented)] transition active:scale-90"
 							>
 								{#if recent.kind === 'glyph'}
 									<span class="text-2xl leading-none">{recent.value}</span>
@@ -5028,21 +5042,21 @@
 			{/if}
 
 			<!-- Search the curated packs. -->
-			<div class="flex items-center gap-2 rounded-full bg-white/5 px-3 py-2">
-				<Icon name="i-lucide-search" class="size-4 shrink-0 text-white/40" />
+			<div class="flex items-center gap-2 rounded-full bg-[var(--ui-bg-accented)] px-3 py-2">
+				<Icon name="i-lucide-search" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 				<input
 					type="search"
 					bind:value={stickerQuery}
 					placeholder="Search stickers — rocket, fire, moon…"
 					aria-label="Search stickers"
-					class="w-full bg-transparent text-[13px] outline-none placeholder:text-white/35"
+					class="w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ui-text-muted)]"
 				/>
 				{#if stickerQuery}
 					<button
 						type="button"
 						onclick={() => (stickerQuery = '')}
 						aria-label="Clear sticker search"
-						class="grid size-5 shrink-0 place-items-center rounded-full text-white/50 active:scale-90"
+						class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] active:scale-90"
 					>
 						<Icon name="i-lucide-x" class="size-3.5" />
 					</button>
@@ -5057,21 +5071,23 @@
 								type="button"
 								onclick={() => pickGlyph(emoji)}
 								aria-label={`Add ${emoji} sticker`}
-								class="rounded-lg bg-white/5 py-2.5 text-3xl transition active:scale-90"
+								class="rounded-lg bg-[var(--ui-bg-accented)] py-2.5 text-3xl transition active:scale-90"
 							>
 								{emoji}
 							</button>
 						{/each}
 					</div>
 				{:else}
-					<p class="py-4 text-center text-[12.5px] text-white/45">
+					<p class="py-4 text-center text-[12.5px] text-[var(--ui-text-muted)]">
 						Nothing matches “{stickerQuery.trim()}”.
 					</p>
 				{/if}
 			{:else}
 				{#each STICKER_PACKS as pack (pack.id)}
 					<div>
-						<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+						<p
+							class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+						>
 							{pack.label}
 						</p>
 						<div class="grid grid-cols-4 gap-2">
@@ -5079,7 +5095,7 @@
 								<button
 									type="button"
 									onclick={() => pickGlyph(emoji)}
-									class="rounded-lg bg-white/5 py-2.5 text-3xl transition active:scale-90"
+									class="rounded-lg bg-[var(--ui-bg-accented)] py-2.5 text-3xl transition active:scale-90"
 								>
 									{emoji}
 								</button>
@@ -5092,7 +5108,7 @@
 			<!-- Bitz Buddy figures + Bitzverse props (shared catalogs): drop as
 			     draggable sticker layers on the shared MemeImageOverlay schema. -->
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 					Bitz buddies
 				</p>
 				<div class="grid grid-cols-4 gap-2">
@@ -5101,10 +5117,10 @@
 							type="button"
 							onclick={() => pickBuddy(figure)}
 							title="Add {figure.label}"
-							class="flex flex-col items-center gap-1 rounded-lg bg-white/5 px-1 py-2 transition active:scale-90"
+							class="flex flex-col items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] px-1 py-2 transition active:scale-90"
 						>
 							<img src={figure.src} alt="" class="size-8" draggable="false" />
-							<span class="text-[9px] leading-tight font-bold text-white/70">
+							<span class="text-[9px] leading-tight font-bold text-[var(--ui-text)]">
 								{figure.emoji}
 								{figure.label}
 							</span>
@@ -5114,17 +5130,19 @@
 			</div>
 
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Bitzverse</p>
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Bitzverse
+				</p>
 				<div class="grid grid-cols-4 gap-2">
 					{#each BITZVERSE_PROPS as prop (prop.id)}
 						<button
 							type="button"
 							onclick={() => pickBuddy(prop)}
 							title="Add {prop.label}"
-							class="flex flex-col items-center gap-1 rounded-lg bg-white/5 px-1 py-2 transition active:scale-90"
+							class="flex flex-col items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] px-1 py-2 transition active:scale-90"
 						>
 							<img src={prop.src} alt="" class="size-8" draggable="false" />
-							<span class="text-[9px] leading-tight font-bold text-white/70">
+							<span class="text-[9px] leading-tight font-bold text-[var(--ui-text)]">
 								{prop.emoji}
 								{prop.label}
 							</span>
@@ -5138,8 +5156,10 @@
 			     sheet never needs a second trip to the GIF Library panel. -->
 			<div>
 				<div class="mb-1.5 flex items-center justify-between gap-2">
-					<p class="text-[11px] font-bold tracking-wide text-white/50 uppercase">GIF stickers</p>
-					<p class="text-[10px] font-semibold text-white/40">
+					<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+						GIF stickers
+					</p>
+					<p class="text-[10px] font-semibold text-[var(--ui-text-muted)]">
 						{imageLayers.length}/24 layers
 					</p>
 				</div>
@@ -5172,7 +5192,7 @@
 					value={editing.text}
 					oninput={(e) => patchOverlay(editing.id, { text: e.currentTarget.value })}
 					placeholder="Caption text…"
-					class="h-20 w-full resize-none rounded-lg bg-black/40 p-3 text-[15px] ring-warm-500/60 outline-none focus:ring-2"
+					class="h-20 w-full resize-none rounded-lg bg-[var(--ui-bg-muted)] p-3 text-[15px] ring-warm-500/60 outline-none focus:ring-2"
 					style="font-family:{FONT_STACKS[editing.font]}; color:{editing.color}"></textarea>
 
 				<!-- Color swatches (same palette as the desktop studio). -->
@@ -5185,7 +5205,7 @@
 							class="size-8 rounded-full border-2 transition active:scale-90 {editing.color ===
 							color
 								? 'border-warm-500 ring-2 ring-warm-500/60'
-								: 'border-white/25'}"
+								: 'border-[var(--ui-border-muted)]'}"
 							style="background:{color}"
 						></button>
 					{/each}
@@ -5197,7 +5217,8 @@
 						<button
 							type="button"
 							onclick={() => patchOverlay(editing.id, { font: font as MemeFont })}
-							class="flex-1 rounded-lg bg-white/10 py-2 text-sm transition {editing.font === font
+							class="flex-1 rounded-lg bg-[var(--ui-bg-accented)] py-2 text-sm transition {editing.font ===
+							font
 								? 'ring-2 ring-warm-500'
 								: ''}"
 							style="font-family:{stack}"
@@ -5209,7 +5230,7 @@
 
 				<!-- Size. -->
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 						Size · {Math.round(editing.size * 100)}%
 					</span>
 					<input
@@ -5230,7 +5251,7 @@
 						onclick={() => patchOverlay(editing.id, { stroke: !editing.stroke })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.stroke
 							? 'bg-warm-500 text-white'
-							: 'bg-white/10 text-white/70'}"
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						Outline
 					</button>
@@ -5239,7 +5260,7 @@
 						onclick={() => patchOverlay(editing.id, { bar: !editing.bar })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.bar
 							? 'bg-warm-500 text-white'
-							: 'bg-white/10 text-white/70'}"
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						Bar
 					</button>
@@ -5248,7 +5269,7 @@
 						onclick={() => patchOverlay(editing.id, { caps: !editing.caps })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold uppercase transition {editing.caps
 							? 'bg-warm-500 text-white'
-							: 'bg-white/10 text-white/70'}"
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						caps
 					</button>
@@ -5258,12 +5279,14 @@
 				     only inside From–Until on the media clock — the export paints it
 				     with the same window. -->
 				{#if (mediaKind === 'video' || !!gif) && duration > 0}
-					<div class="rounded-xl bg-black/40 p-2.5">
-						<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<div class="rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
+						<p
+							class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+						>
 							Visible window
 						</p>
 						<label class="flex flex-col gap-1.5">
-							<span class="font-mono text-[10.5px] text-white/50 tabular-nums">
+							<span class="font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums">
 								From · {((editing.startMs ?? 0) / 1000).toFixed(1)}s
 							</span>
 							<input
@@ -5280,7 +5303,7 @@
 							/>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="font-mono text-[10.5px] text-white/50 tabular-nums">
+							<span class="font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums">
 								Until · {((editing.endMs ?? duration * 1000) / 1000).toFixed(1)}s
 							</span>
 							<input
@@ -5300,7 +5323,7 @@
 							<button
 								type="button"
 								onclick={() => patchOverlay(editing.id, { startMs: undefined, endMs: undefined })}
-								class="mt-0.5 rounded-full bg-white/10 py-2 text-[11.5px] font-bold text-white/70 transition active:scale-95"
+								class="mt-0.5 rounded-full bg-[var(--ui-bg-accented)] py-2 text-[11.5px] font-bold text-[var(--ui-text)] transition active:scale-95"
 							>
 								<Icon name="i-lucide-rotate-ccw" class="mr-1 inline size-3.5" />Always visible
 							</button>
@@ -5311,7 +5334,7 @@
 					<button
 						type="button"
 						onclick={() => duplicateOverlay(editing.id)}
-						class="flex-1 rounded-full bg-white/10 py-3 text-[13px] font-bold text-white/80 transition active:scale-[0.98]"
+						class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-3 text-[13px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
 					>
 						<Icon name="i-lucide-copy" class="mr-1 inline size-4" />Duplicate
 					</button>
@@ -5350,20 +5373,24 @@
 			{@const id = layerEditing.id}
 			<div class="flex flex-col gap-4">
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Rotate</p>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Rotate
+					</p>
 					<div class="flex gap-2">
 						<button
 							type="button"
 							onclick={() =>
 								patchLayer(id, { rotate: ((layerEditing.rotate ?? 0) - 90 + 360) % 360 })}
-							class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 py-2.5 text-[12px] font-bold text-white/80 transition active:scale-[0.98]"
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
 						>
 							<Icon name="i-lucide-rotate-ccw" class="size-4" />−90°
 						</button>
 						<button
 							type="button"
 							onclick={() => patchLayer(id, { rotate: ((layerEditing.rotate ?? 0) + 90) % 360 })}
-							class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 py-2.5 text-[12px] font-bold text-white/80 transition active:scale-[0.98]"
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
 						>
 							<Icon name="i-lucide-rotate-cw" class="size-4" />+90°
 						</button>
@@ -5371,7 +5398,7 @@
 							<button
 								type="button"
 								onclick={() => patchLayer(id, { rotate: 0 })}
-								class="flex-1 rounded-full bg-white/10 py-2.5 text-[12px] font-bold text-white/80 transition active:scale-[0.98]"
+								class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
 							>
 								Reset
 							</button>
@@ -5386,7 +5413,7 @@
 						aria-pressed={layerEditing.flipH ?? false}
 						class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[12px] font-bold transition {layerEditing.flipH
 							? 'bg-warm-500 text-white'
-							: 'bg-white/10 text-white/70'}"
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						<Icon name="i-lucide-flip-horizontal" class="size-4" />Flip H
 					</button>
@@ -5396,14 +5423,14 @@
 						aria-pressed={layerEditing.flipV ?? false}
 						class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[12px] font-bold transition {layerEditing.flipV
 							? 'bg-warm-500 text-white'
-							: 'bg-white/10 text-white/70'}"
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						<Icon name="i-lucide-flip-vertical" class="size-4" />Flip V
 					</button>
 				</div>
 
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 						Size · {Math.round(layerEditing.size * 100)}% of frame
 					</span>
 					<input
@@ -5415,11 +5442,13 @@
 						oninput={(e) => patchLayer(id, { size: Number(e.currentTarget.value) })}
 						class="accent-warm-500"
 					/>
-					<span class="text-[10px] text-white/40">Or pinch the sticker on the canvas.</span>
+					<span class="text-[10px] text-[var(--ui-text-muted)]"
+						>Or pinch the sticker on the canvas.</span
+					>
 				</label>
 
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 						Opacity · {Math.round((layerEditing.opacity ?? 1) * 100)}%
 					</span>
 					<input
@@ -5436,10 +5465,12 @@
 				<!-- Background cut-out (desktop parity): flood-fills the
 				     border-connected color away; stored as a hint on the layer. -->
 				{#if !layerAssets.isAnimatedSource(layerEditing.src)}
-					<div class="rounded-xl bg-black/40 p-2.5">
+					<div class="rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
 						<div class="flex items-center gap-2">
-							<Icon name="i-lucide-wand-2" class="size-4 shrink-0 text-warm-400" />
-							<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+							<Icon name="i-lucide-wand-2" class="size-4 shrink-0 text-warm-600" />
+							<span
+								class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+							>
 								Background
 							</span>
 							<button
@@ -5454,7 +5485,7 @@
 								aria-pressed={!!layerEditing.bg}
 								class="ml-auto rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {layerEditing.bg
 									? 'bg-warm-500 text-white'
-									: 'bg-white/10 text-white/70'}"
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{layerEditing.bg ? 'Removed' : 'Remove'}
 							</button>
@@ -5473,7 +5504,7 @@
 						</div>
 						{#if layerEditing.bg}
 							<label class="mt-2 flex flex-col gap-1">
-								<span class="text-[10.5px] font-bold text-white/45 uppercase">
+								<span class="text-[10.5px] font-bold text-[var(--ui-text-muted)] uppercase">
 									Tolerance · {layerEditing.bg.tolerance}
 								</span>
 								<input
@@ -5502,19 +5533,19 @@
 								class="rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {erasingLayerId ===
 								id
 									? 'bg-warm-500 text-white'
-									: 'bg-white/10 text-white/70'}"
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{erasingLayerId === id ? 'Erasing…' : 'Erase edges'}
 							</button>
 							{#if layerEditing.erase?.length}
-								<span class="ml-auto text-[10px] text-white/45">
+								<span class="ml-auto text-[10px] text-[var(--ui-text-muted)]">
 									{layerEditing.erase.length} stroke{layerEditing.erase.length === 1 ? '' : 's'}
 								</span>
 							{/if}
 						</div>
 						{#if erasingLayerId === id}
 							<label class="mt-2 flex flex-col gap-1">
-								<span class="text-[10.5px] font-bold text-white/45 uppercase">
+								<span class="text-[10.5px] font-bold text-[var(--ui-text-muted)] uppercase">
 									Brush · {eraseBrushPct}%
 								</span>
 								<input
@@ -5531,7 +5562,7 @@
 									type="button"
 									disabled={!layerEditing.erase?.length}
 									onclick={() => undoLayerErase(id)}
-									class="rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white/75 disabled:opacity-30"
+									class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] disabled:opacity-30"
 								>
 									Undo
 								</button>
@@ -5539,7 +5570,7 @@
 									type="button"
 									disabled={!layerEditing.erase?.length}
 									onclick={() => patchLayer(id, { erase: undefined })}
-									class="rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-white/75 disabled:opacity-30"
+									class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] disabled:opacity-30"
 								>
 									Clear
 								</button>
@@ -5556,12 +5587,14 @@
 				{/if}
 
 				{#if mediaKind === 'video' && duration > 0}
-					<div class="rounded-xl bg-black/40 p-2.5">
-						<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<div class="rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
+						<p
+							class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+						>
 							Visible window (video)
 						</p>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[10.5px] font-bold text-white/45 uppercase">
+							<span class="text-[10.5px] font-bold text-[var(--ui-text-muted)] uppercase">
 								From · {((layerEditing.startMs ?? 0) / 1000).toFixed(1)}s
 							</span>
 							<input
@@ -5581,7 +5614,7 @@
 							/>
 						</label>
 						<label class="mt-1.5 flex flex-col gap-1.5">
-							<span class="text-[10.5px] font-bold text-white/45 uppercase">
+							<span class="text-[10.5px] font-bold text-[var(--ui-text-muted)] uppercase">
 								Until · {((layerEditing.endMs ?? duration * 1000) / 1000).toFixed(1)}s
 							</span>
 							<input
@@ -5604,7 +5637,7 @@
 							<button
 								type="button"
 								onclick={() => patchLayer(id, { startMs: undefined, endMs: undefined })}
-								class="mt-1.5 w-full rounded-full bg-white/10 py-2 text-[12px] font-bold text-white/80"
+								class="mt-1.5 w-full rounded-full bg-[var(--ui-bg-accented)] py-2 text-[12px] font-bold text-[var(--ui-text)]"
 							>
 								Always visible
 							</button>
@@ -5616,7 +5649,7 @@
 					<button
 						type="button"
 						onclick={() => duplicateLayer(id)}
-						class="flex-1 rounded-full bg-white/10 py-3 text-[13px] font-bold text-white/80 transition active:scale-[0.98]"
+						class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-3 text-[13px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
 					>
 						<Icon name="i-lucide-copy" class="mr-1 inline size-4" />Duplicate
 					</button>
@@ -5651,7 +5684,7 @@
 	>
 		{#if duration > 0}
 			<div class="flex flex-col gap-4">
-				<p class="text-center font-mono text-[13px] text-warm-500 tabular-nums">
+				<p class="text-center font-mono text-[13px] text-warm-600 tabular-nums">
 					{fmtTime(trimStart)} — {fmtTime(trimEnd ?? duration)} ·
 					{((trimEnd ?? duration) - trimStart).toFixed(1)}s
 				</p>
@@ -5664,7 +5697,7 @@
 								{clipMode ? `Clips · ${clips.length}` : 'Clips'}
 							</p>
 							{#if clipMode}
-								<span class="font-mono text-[10px] text-white/40 tabular-nums">
+								<span class="font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums">
 									{clipsExportDurationSec(clips, speedWindows, playbackRate).toFixed(1)}s export
 								</span>
 							{/if}
@@ -5677,8 +5710,8 @@
 										onclick={() => selectClip(clip)}
 										class="rounded-md border px-2 py-1 text-left text-[10px] font-bold transition {selectedClipId ===
 										clip.id
-											? 'border-violet-500 bg-violet-500 text-white'
-											: 'border-violet-500/25 bg-white/5 text-white/60'}"
+											? 'border-violet-500 bg-violet-500 text-[var(--ui-text)]'
+											: 'border-violet-500/25 bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)]'}"
 									>
 										{index + 1} · {clip.startSec.toFixed(1)}–{clip.endSec.toFixed(1)}s
 									</button>
@@ -5703,14 +5736,14 @@
 								<button
 									type="button"
 									onclick={() => moveSelectedClip(-1)}
-									class="rounded-lg bg-white/10 py-2 text-[11px] font-bold text-white/70"
+									class="rounded-lg bg-[var(--ui-bg-accented)] py-2 text-[11px] font-bold text-[var(--ui-text)]"
 								>
 									Earlier
 								</button>
 								<button
 									type="button"
 									onclick={() => moveSelectedClip(1)}
-									class="rounded-lg bg-white/10 py-2 text-[11px] font-bold text-white/70"
+									class="rounded-lg bg-[var(--ui-bg-accented)] py-2 text-[11px] font-bold text-[var(--ui-text)]"
 								>
 									Later
 								</button>
@@ -5718,12 +5751,12 @@
 							<button
 								type="button"
 								onclick={exitClips}
-								class="mt-1.5 w-full rounded-full bg-white/5 py-1.5 text-[10.5px] font-bold text-white/50"
+								class="mt-1.5 w-full rounded-full bg-[var(--ui-bg-accented)] py-1.5 text-[10.5px] font-bold text-[var(--ui-text-muted)]"
 							>
 								Back to one window
 							</button>
 						{:else}
-							<p class="mt-1 text-[10.5px] leading-relaxed text-white/45">
+							<p class="mt-1 text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 								Split the video into windows you can delete or reorder — the export plays them in
 								this order.
 							</p>
@@ -5739,7 +5772,9 @@
 				{/if}
 				{#if !clipMode}
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">Start</span>
+						<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+							>Start</span
+						>
 						<input
 							type="range"
 							min="0"
@@ -5757,7 +5792,9 @@
 						/>
 					</label>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">End</span>
+						<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+							>End</span
+						>
 						<input
 							type="range"
 							min={Math.min(duration, trimStart + 0.5)}
@@ -5772,7 +5809,11 @@
 					</label>
 				{/if}
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Speed</p>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Speed
+					</p>
 					<div class="flex gap-2">
 						{#each [0.5, 0.75, 1, 1.25, 1.5, 2] as rate (rate)}
 							<button
@@ -5785,7 +5826,7 @@
 								class="flex-1 rounded-lg py-2 text-[12px] font-bold transition {playbackRate ===
 								rate
 									? 'bg-warm-500 text-white'
-									: 'bg-white/10 text-white/70'}"
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{rate}×
 							</button>
@@ -5805,7 +5846,7 @@
 						trimEnd = null;
 						playbackRate = 1;
 					}}
-					class="w-full rounded-full bg-white/10 py-2.5 text-[13px] font-bold text-white/80 transition active:scale-[0.98] {clipMode
+					class="w-full rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[13px] font-bold text-[var(--ui-text)] transition active:scale-[0.98] {clipMode
 						? 'opacity-40'
 						: ''}"
 				>
@@ -5813,7 +5854,9 @@
 				</button>
 			</div>
 		{:else}
-			<p class="py-6 text-center text-[13px] text-white/50">Add a video to trim it.</p>
+			<p class="py-6 text-center text-[13px] text-[var(--ui-text-muted)]">
+				Add a video to trim it.
+			</p>
 		{/if}
 	</StudioSheet>
 
@@ -5838,11 +5881,11 @@
 							look.id
 						)}"
 					></span>
-					<span class="mt-1 block text-[10.5px] font-bold text-white/80">{look.label}</span>
+					<span class="mt-1 block text-[10.5px] font-bold text-[var(--ui-text)]">{look.label}</span>
 				</button>
 			{/each}
 		</div>
-		<p class="mt-3 text-[10.5px] leading-relaxed text-white/40">
+		<p class="mt-3 text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 			Looks preview live and burn into the export exactly as shown — the same presets as the desktop
 			studio.
 		</p>
@@ -5854,21 +5897,23 @@
 			<button
 				type="button"
 				onclick={() => soundIO.stopPreview()}
-				class="self-start rounded-full border border-white/15 px-3 py-1 text-[10.5px] font-bold text-white/70 transition hover:border-warm-500/60 hover:text-warm-400"
+				class="self-start rounded-full border border-[var(--ui-border-muted)] px-3 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:border-warm-500/60 hover:text-warm-600"
 			>
 				<Icon name="i-lucide-square" class="mr-1 inline size-3" /> Stop sound preview
 			</button>
 			<!-- Staged cues -->
 			{#if sfxCues.length}
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
 						Cue sheet · {sfxCues.length}/{MAX_SFX_CUES}
 					</p>
 					<div class="flex flex-col gap-1.5">
 						{#each sfxCues as cue (cue.id)}
 							{@const isCueSelected = selectedCueId === cue.id}
 							<div
-								class="rounded-lg bg-white/5 px-2.5 py-1.5 transition {isCueSelected
+								class="rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-1.5 transition {isCueSelected
 									? 'ring-1 ring-warm-500/50'
 									: ''}"
 							>
@@ -5895,20 +5940,22 @@
 												? inPoint + cue.durationMs / 1000
 												: cueNaturalSec(cue)}
 											<span
-												class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-warm-400"
+												class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-[var(--ui-text)]"
 											>
 												{inPoint.toFixed(1)}–{outPoint.toFixed(1)}s
 											</span>
 										{/if}
 									</button>
-									<span class="shrink-0 font-mono text-[10.5px] text-white/45 tabular-nums">
+									<span
+										class="shrink-0 font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums"
+									>
 										{fmtTime(cue.atMs / 1000)}
 									</span>
 									<button
 										type="button"
 										onclick={() => removeSfxCue(cue.id)}
 										aria-label="Remove cue"
-										class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
+										class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text,#ef4444)]"
 									>
 										<Icon name="i-lucide-x" class="size-3.5" />
 									</button>
@@ -5926,7 +5973,7 @@
 							</div>
 						{/each}
 					</div>
-					<p class="mt-1 text-[10.5px] text-white/40">
+					<p class="mt-1 text-[10.5px] text-[var(--ui-text-muted)]">
 						{#if mediaKind === 'video'}
 							Sounds fire at their cue point and burn into the published video.
 						{:else}
@@ -5941,7 +5988,9 @@
 			     through the same library decoder the desktop uses. -->
 			{#if soundLibrary.list.length}
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
 						Your sounds · {soundLibrary.list.length}
 					</p>
 					<div class="flex flex-col gap-1.5">
@@ -5952,16 +6001,18 @@
 									previewSound(sound);
 									addCustomCue(sound);
 								}}
-								class="flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5 text-left transition active:scale-[0.98]"
+								class="flex items-center gap-2 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-1.5 text-left transition active:scale-[0.98]"
 							>
 								<span
-									class="grid size-7 shrink-0 place-items-center rounded-full bg-warm-500/15 text-warm-400"
+									class="grid size-7 shrink-0 place-items-center rounded-full bg-warm-500/15 text-[var(--ui-text)]"
 									aria-hidden="true"
 								>
 									<Icon name="i-lucide-audio-lines" class="size-3.5" />
 								</span>
 								<span class="min-w-0 flex-1 truncate text-[12px] font-bold">{sound.label}</span>
-								<span class="shrink-0 font-mono text-[10.5px] text-white/45 tabular-nums">
+								<span
+									class="shrink-0 font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums"
+								>
 									{sound.durationSec.toFixed(1)}s
 								</span>
 							</button>
@@ -5983,25 +6034,29 @@
 			<button
 				type="button"
 				onclick={() => soundImportInput?.click()}
-				class="flex items-center gap-2 rounded-lg border border-dashed border-white/20 px-2.5 py-3 text-left transition active:scale-[0.98]"
+				class="flex items-center gap-2 rounded-lg border border-dashed border-[var(--ui-border-muted)] px-2.5 py-3 text-left transition active:scale-[0.98]"
 			>
 				<span
-					class="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-white/70"
+					class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)]"
 					aria-hidden="true"
 				>
 					<Icon name="i-lucide-file-audio" class="size-4" />
 				</span>
 				<span class="min-w-0 flex-1">
 					<span class="block text-[12.5px] font-bold">Import from device</span>
-					<span class="block text-[10.5px] text-white/40">MP3 / M4A / WAV up to 8 MB</span>
+					<span class="block text-[10.5px] text-[var(--ui-text-muted)]"
+						>MP3 / M4A / WAV up to 8 MB</span
+					>
 				</span>
-				<Icon name="i-lucide-plus" class="size-4 shrink-0 text-white/40" />
+				<Icon name="i-lucide-plus" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 			</button>
 
 			<!-- Sound pads by vibe -->
 			{#each SFX_BUCKETS as bucket (bucket.id)}
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
 						{bucket.label}
 					</p>
 					<div class="grid grid-cols-4 gap-2">
@@ -6012,7 +6067,7 @@
 									previewSfx(sfx as MemeSfxId);
 									addSfxCue(sfx as MemeSfxId, { checkpoint: true });
 								}}
-								class="rounded-lg bg-white/5 px-1 py-2.5 text-[10.5px] leading-tight font-bold text-white/80 transition active:scale-90"
+								class="rounded-lg bg-[var(--ui-bg-accented)] px-1 py-2.5 text-[10.5px] leading-tight font-bold text-[var(--ui-text)] transition active:scale-90"
 							>
 								{SFX_LABELS[sfx as MemeSfxId]}
 							</button>
@@ -6027,14 +6082,14 @@
 	     variant) — trending + search + stickers. Single pick stages through
 	     the fetcher; multi-pick queues the rest for mass production. -->
 	<StudioSheet open={panel === 'gif'} title="GIF library" icon="iconoven:gif" onclose={closeSheet}>
-		<div class="mb-2 flex rounded-full bg-black/40 p-1">
+		<div class="mb-2 flex rounded-full bg-[var(--ui-bg-muted)] p-1">
 			<button
 				type="button"
 				onclick={() => (gifPickAsLayer = false)}
 				aria-pressed={!gifPickAsLayer}
 				class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {!gifPickAsLayer
 					? 'bg-warm-500 text-white'
-					: 'text-white/55'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				As base
 			</button>
@@ -6044,7 +6099,7 @@
 				aria-pressed={gifPickAsLayer}
 				class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {gifPickAsLayer
 					? 'bg-warm-500 text-white'
-					: 'text-white/55'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				As sticker
 			</button>
@@ -6072,7 +6127,7 @@
 	<StudioSheet open={panel === 'fx'} title="Effects" icon="i-lucide-sparkles" onclose={closeSheet}>
 		<div class="flex flex-col gap-4">
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 					Tap to add at the playhead ({(playheadMs() / 1000).toFixed(1)}s)
 				</p>
 				<div class="grid grid-cols-3 gap-2">
@@ -6080,7 +6135,7 @@
 						<button
 							type="button"
 							onclick={() => addFxWindow(fx)}
-							class="rounded-lg bg-white/5 px-1 py-2.5 text-[10.5px] leading-tight font-bold text-white/80 transition active:scale-90"
+							class="rounded-lg bg-[var(--ui-bg-accented)] px-1 py-2.5 text-[10.5px] leading-tight font-bold text-[var(--ui-text)] transition active:scale-90"
 						>
 							{FRAME_FX_LABELS[fx]}
 						</button>
@@ -6090,30 +6145,36 @@
 
 			{#if fxWindows.length}
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
 						FX track · {fxWindows.length}/{MAX_FX_WINDOWS}
 					</p>
 					<div class="flex flex-col gap-2">
 						{#each fxWindows as win, index (index)}
-							<div class="rounded-lg bg-white/5 px-2.5 py-2">
+							<div class="rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-2">
 								<div class="flex items-center gap-2">
 									<span class="min-w-0 flex-1 truncate text-[12px] font-bold">
 										{FRAME_FX_LABELS[win.fx]}
 									</span>
-									<span class="shrink-0 font-mono text-[10.5px] text-white/45 tabular-nums">
+									<span
+										class="shrink-0 font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums"
+									>
 										{(win.startMs / 1000).toFixed(1)}–{(win.endMs / 1000).toFixed(1)}s
 									</span>
 									<button
 										type="button"
 										onclick={() => removeFxWindow(index)}
 										aria-label="Remove {FRAME_FX_LABELS[win.fx]} window"
-										class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
+										class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text,#ef4444)]"
 									>
 										<Icon name="i-lucide-x" class="size-3.5" />
 									</button>
 								</div>
 								<label class="mt-1 flex items-center gap-2">
-									<span class="text-[10px] font-bold text-white/45 uppercase">Strength</span>
+									<span class="text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+										>Strength</span
+									>
 									<input
 										type="range"
 										min="0.05"
@@ -6131,7 +6192,7 @@
 					</div>
 				</div>
 			{:else}
-				<p class="text-[10.5px] leading-relaxed text-white/40">
+				<p class="text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 					No windows yet — effects fire for ~0.6s from where you drop them and burn into the export.
 					On video, scrub the playhead first; on stills they land at the frame you export.
 				</p>
@@ -6141,13 +6202,13 @@
 			     they compose onto the stage framing live and burn into exports. -->
 			<div>
 				<div class="mb-1.5 flex items-center justify-between">
-					<p class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 						Zoom punches · {zoomWindows.length}/{MAX_ZOOM_WINDOWS}
 					</p>
 					<button
 						type="button"
 						onclick={addZoomWindow}
-						class="rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-warm-400 transition active:scale-95"
+						class="rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition active:scale-95"
 					>
 						+ At playhead
 					</button>
@@ -6155,25 +6216,29 @@
 				{#if zoomWindows.length}
 					<div class="flex flex-col gap-2">
 						{#each zoomWindows as win, index (index)}
-							<div class="rounded-lg bg-white/5 px-2.5 py-2">
+							<div class="rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-2">
 								<div class="flex items-center gap-2">
 									<span class="min-w-0 flex-1 truncate text-[12px] font-bold">
 										Zoom {win.factor}×
 									</span>
-									<span class="shrink-0 font-mono text-[10.5px] text-white/45 tabular-nums">
+									<span
+										class="shrink-0 font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums"
+									>
 										{(win.startMs / 1000).toFixed(1)}–{(win.endMs / 1000).toFixed(1)}s
 									</span>
 									<button
 										type="button"
 										onclick={() => removeZoomWindow(index)}
 										aria-label="Remove zoom punch"
-										class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
+										class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text,#ef4444)]"
 									>
 										<Icon name="i-lucide-x" class="size-3.5" />
 									</button>
 								</div>
 								<label class="mt-1 flex items-center gap-2">
-									<span class="text-[10px] font-bold text-white/45 uppercase">Factor</span>
+									<span class="text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+										>Factor</span
+									>
 									<input
 										type="range"
 										min="1.25"
@@ -6190,7 +6255,7 @@
 						{/each}
 					</div>
 				{:else}
-					<p class="text-[10.5px] leading-relaxed text-white/40">
+					<p class="text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 						Scrub to the hit moment, then add a punch — the stage zooms live (preview = export).
 					</p>
 				{/if}
@@ -6201,13 +6266,13 @@
 			{#if mediaKind === 'video'}
 				<div>
 					<div class="mb-1.5 flex items-center justify-between">
-						<p class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+						<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 							Speed ramps · {speedWindows.length}/{MAX_SPEED_WINDOWS}
 						</p>
 						<button
 							type="button"
 							onclick={addSpeedWindow}
-							class="rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-warm-400 transition active:scale-95"
+							class="rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition active:scale-95"
 						>
 							+ At playhead
 						</button>
@@ -6215,25 +6280,29 @@
 					{#if speedWindows.length}
 						<div class="flex flex-col gap-2">
 							{#each speedWindows as win, index (index)}
-								<div class="rounded-lg bg-white/5 px-2.5 py-2">
+								<div class="rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-2">
 									<div class="flex items-center gap-2">
 										<span class="min-w-0 flex-1 truncate text-[12px] font-bold">
 											{win.rate}× ramp
 										</span>
-										<span class="shrink-0 font-mono text-[10.5px] text-white/45 tabular-nums">
+										<span
+											class="shrink-0 font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums"
+										>
 											{(win.startMs / 1000).toFixed(1)}–{(win.endMs / 1000).toFixed(1)}s
 										</span>
 										<button
 											type="button"
 											onclick={() => removeSpeedWindow(index)}
 											aria-label="Remove speed ramp"
-											class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
+											class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text,#ef4444)]"
 										>
 											<Icon name="i-lucide-x" class="size-3.5" />
 										</button>
 									</div>
 									<label class="mt-1 flex items-center gap-2">
-										<span class="text-[10px] font-bold text-white/45 uppercase">Rate</span>
+										<span class="text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+											>Rate</span
+										>
 										<input
 											type="range"
 											min="0.25"
@@ -6250,7 +6319,7 @@
 							{/each}
 						</div>
 					{:else}
-						<p class="text-[10.5px] leading-relaxed text-white/40">
+						<p class="text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 							Ramps multiply the clip's speed over their span — slow-mo 0.25× to 4×, in preview and
 							export alike.
 						</p>
@@ -6271,8 +6340,8 @@
 	>
 		<div class="flex flex-col gap-4">
 			<!-- Save current layout -->
-			<div class="rounded-xl bg-black/40 p-2.5">
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+			<div class="rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 					Save this layout
 				</p>
 				<div class="flex gap-2">
@@ -6282,7 +6351,7 @@
 						maxlength="40"
 						placeholder={overlays.length ? 'Layout name (optional)' : 'Add a caption first'}
 						disabled={!overlays.length}
-						class="h-10 min-w-0 flex-1 rounded-lg bg-black/40 px-3 text-[13px] outline-none placeholder:text-white/30"
+						class="h-10 min-w-0 flex-1 rounded-lg bg-[var(--ui-bg-muted)] px-3 text-[13px] outline-none placeholder:text-[var(--ui-text-muted)]"
 					/>
 					<button
 						type="button"
@@ -6293,7 +6362,7 @@
 						Save
 					</button>
 				</div>
-				<p class="mt-1.5 text-[10.5px] leading-snug text-white/40">
+				<p class="mt-1.5 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 					Captions, sound cues, effect tracks and sticker layers ride the layout — reuse them on any
 					media.
 				</p>
@@ -6302,12 +6371,16 @@
 			<!-- Saved layouts -->
 			{#if memeTemplates.list.length}
 				<div>
-					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
 						Your layouts · {memeTemplates.list.length}
 					</p>
 					<div class="flex flex-col gap-1.5">
 						{#each memeTemplates.list as tpl (tpl.id)}
-							<div class="flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5">
+							<div
+								class="flex items-center gap-2 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-1.5"
+							>
 								<button
 									type="button"
 									onclick={() => applySavedTemplate(tpl)}
@@ -6315,13 +6388,13 @@
 									title="Apply “{tpl.label}”"
 								>
 									<span
-										class="grid size-7 shrink-0 place-items-center rounded-md bg-warm-500/15 text-warm-400"
+										class="grid size-7 shrink-0 place-items-center rounded-md bg-warm-500/15 text-[var(--ui-text)]"
 										aria-hidden="true"
 									>
 										<Icon name={tpl.icon} class="size-3.5" />
 									</span>
 									<span class="min-w-0 flex-1 truncate text-[12px] font-bold">{tpl.label}</span>
-									<span class="shrink-0 text-[10px] text-white/40">
+									<span class="shrink-0 text-[10px] text-[var(--ui-text-muted)]">
 										{tpl.overlays.length} caption{tpl.overlays.length === 1 ? '' : 's'}
 									</span>
 								</button>
@@ -6332,7 +6405,7 @@
 										haptic();
 									}}
 									aria-label="Delete layout {tpl.label}"
-									class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
+									class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text,#ef4444)]"
 								>
 									<Icon name="i-lucide-trash-2" class="size-3.5" />
 								</button>
@@ -6342,7 +6415,7 @@
 									disabled={!!sharedTemplatesStore.sharingId}
 									aria-label="Share layout {tpl.label}"
 									title="Share with other bitz creators"
-									class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-primary-400 disabled:opacity-40"
+									class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:text-primary-400 disabled:opacity-40"
 								>
 									<Icon name="i-lucide-share-2" class="size-3.5" />
 								</button>
@@ -6354,17 +6427,21 @@
 
 			<!-- Built-in starters -->
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Starters</p>
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Starters
+				</p>
 				<div class="grid grid-cols-3 gap-2">
 					{#each TEMPLATES as tpl (tpl.id)}
 						<button
 							type="button"
 							onclick={() => applyStarterTemplate(tpl)}
 							title="{tpl.label} — {tpl.hint}"
-							class="flex flex-col items-center gap-1 rounded-lg bg-white/5 px-1 py-2.5 transition active:scale-90"
+							class="flex flex-col items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] px-1 py-2.5 transition active:scale-90"
 						>
-							<Icon name={tpl.icon} class="size-5 text-warm-400" />
-							<span class="text-[9.5px] leading-tight font-bold text-white/75">{tpl.label}</span>
+							<Icon name={tpl.icon} class="size-5 text-warm-600" />
+							<span class="text-[9.5px] leading-tight font-bold text-[var(--ui-text)]"
+								>{tpl.label}</span
+							>
 						</button>
 					{/each}
 				</div>
@@ -6373,7 +6450,9 @@
 			<!-- Community marketplace (shared layouts over kind 30078): same
 			     store + zap-unlock flow as the desktop market dialog. -->
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Community</p>
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Community
+				</p>
 				<div class="mb-2 flex flex-wrap gap-1.5">
 					{#each TEMPLATE_CATEGORIES as cat (cat.id)}
 						<button
@@ -6382,7 +6461,7 @@
 							class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {templateMarketplace.activeCategory ===
 							cat.id
 								? 'bg-primary-500/25 text-primary-400'
-								: 'bg-white/5 text-white/55'}"
+								: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)]'}"
 						>
 							<Icon name={cat.icon} class="size-3.5" />
 							{cat.label}
@@ -6391,13 +6470,13 @@
 				</div>
 
 				{#if sharedTemplatesStore.loading}
-					<div class="flex h-24 items-center justify-center text-white/40">
+					<div class="flex h-24 items-center justify-center text-[var(--ui-text-muted)]">
 						<Icon name="i-lucide-loader-circle" class="size-6 animate-spin" />
 					</div>
 				{:else if !templateMarketplace.rows.length}
 					<div class="flex h-24 flex-col items-center justify-center gap-1.5 text-center">
-						<Icon name="i-lucide-store" class="size-6 text-white/35" />
-						<p class="text-[11.5px] text-white/45">
+						<Icon name="i-lucide-store" class="size-6 text-[var(--ui-text-muted)]" />
+						<p class="text-[11.5px] text-[var(--ui-text-muted)]">
 							Nothing here yet — share a layout and be the first
 						</p>
 					</div>
@@ -6405,7 +6484,9 @@
 					<div class="flex max-h-64 scrollbar-thin flex-col gap-1.5 overflow-y-auto">
 						{#each templateMarketplace.rows as row (row.template.eventId)}
 							{@const t = row.template}
-							<div class="flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5">
+							<div
+								class="flex items-center gap-2 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-1.5"
+							>
 								<span
 									class="grid size-7 shrink-0 place-items-center rounded-full bg-primary-500/15 text-primary-400"
 									aria-hidden="true"
@@ -6415,9 +6496,12 @@
 								<span class="min-w-0 flex-1">
 									<span class="block truncate text-[12px] font-bold">
 										{t.label}
-										{#if row.own}<span class="text-[9px] text-white/40">· yours</span>{/if}
+										{#if row.own}<span class="text-[9px] text-[var(--ui-text-muted)]">· yours</span
+											>{/if}
 									</span>
-									<span class="flex items-center gap-1 truncate text-[10px] text-white/45">
+									<span
+										class="flex items-center gap-1 truncate text-[10px] text-[var(--ui-text-muted)]"
+									>
 										<Avatar pubkey={t.creatorPubkey} size={12} />
 										{profiles.displayName(t.creatorPubkey) || shortKey(t.creatorPubkey)}
 									</span>
@@ -6426,7 +6510,7 @@
 									<button
 										type="button"
 										onclick={() => useSharedTemplate(t.eventId)}
-										class="shrink-0 rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-warm-400 transition active:scale-95"
+										class="shrink-0 rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition active:scale-95"
 									>
 										Use
 									</button>
@@ -6444,7 +6528,7 @@
 									<button
 										type="button"
 										onclick={() => useSharedTemplate(t.eventId)}
-										class="shrink-0 rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-warm-400 transition active:scale-95"
+										class="shrink-0 rounded-full bg-warm-500/20 px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition active:scale-95"
 									>
 										Free
 									</button>
@@ -6479,7 +6563,9 @@
 	<StudioSheet open={panel === 'canvas'} title="Canvas" icon="i-lucide-frame" onclose={closeSheet}>
 		<div class="flex flex-col gap-4">
 			<div>
-				<p class="mb-2 text-[11px] font-bold tracking-wide text-white/50 uppercase">Format</p>
+				<p class="mb-2 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Format
+				</p>
 				<div class="grid grid-cols-3 gap-2">
 					{#each ARTBOARDS as board (board.id)}
 						{@const aspect = board.w > 0 ? board.w / board.h : stageAspect}
@@ -6490,25 +6576,29 @@
 							class="flex flex-col items-center gap-1.5 rounded-xl border px-1.5 py-2.5 transition active:scale-95 {artboardId ===
 							board.id
 								? 'border-warm-500 bg-warm-500/15'
-								: 'border-white/12 bg-white/5'}"
+								: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)]'}"
 						>
 							<span class="grid h-11 place-items-center" aria-hidden="true">
 								<span
 									class="block rounded-[3px] border {artboardId === board.id
 										? 'border-warm-400 bg-warm-500/30'
-										: 'border-white/35 bg-white/10'}"
+										: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)]'}"
 									style="height:44px; width:{Math.min(96, Math.max(14, 44 * aspect))}px"
 								></span>
 							</span>
 							<span class="text-[11.5px] font-bold">{board.label}</span>
-							<span class="text-center text-[9px] leading-tight text-white/45">{board.hint}</span>
+							<span class="text-center text-[9px] leading-tight text-[var(--ui-text-muted)]"
+								>{board.hint}</span
+							>
 						</button>
 					{/each}
 				</div>
 			</div>
 
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Background</p>
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Background
+				</p>
 				<div class="flex flex-wrap items-center gap-2">
 					{#each BLANK_CANVAS_COLORS as color (color)}
 						<button
@@ -6518,7 +6608,7 @@
 							onclick={() => void applyBackgroundColor(color)}
 							class="size-8 rounded-full border transition active:scale-90 {blankBg === color
 								? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-black/40'
-								: ''} border-white/25"
+								: ''} border-[var(--ui-border-muted)]"
 							style="background:{color};"
 						></button>
 					{/each}
@@ -6526,14 +6616,14 @@
 						class="relative grid size-8 cursor-pointer place-items-center overflow-hidden rounded-full border border-dashed transition active:scale-90 {blankBg &&
 						!BLANK_CANVAS_COLORS.includes(blankBg)
 							? 'border-warm-500 ring-2 ring-warm-500 ring-offset-1 ring-offset-black/40'
-							: 'border-white/35'}"
+							: 'border-[var(--ui-border-muted)]'}"
 						title="Custom background color"
 						style={blankBg && !BLANK_CANVAS_COLORS.includes(blankBg)
 							? `background:${blankBg};`
 							: ''}
 					>
 						{#if !(blankBg && !BLANK_CANVAS_COLORS.includes(blankBg))}
-							<Icon name="i-lucide-pipette" class="size-3.5 text-white/60" />
+							<Icon name="i-lucide-pipette" class="size-3.5 text-[var(--ui-text-muted)]" />
 						{/if}
 						<input
 							type="color"
@@ -6546,14 +6636,14 @@
 						/>
 					</label>
 				</div>
-				<p class="mt-1.5 text-[10.5px] leading-snug text-white/40">
+				<p class="mt-1.5 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 					A color replaces the media with a blank canvas — captions, drawings and sounds stay.
 				</p>
 			</div>
 
 			<div>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+					<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 						Zoom · {zoom.toFixed(2)}×
 					</span>
 					<input
@@ -6566,7 +6656,7 @@
 						class="accent-warm-500"
 					/>
 				</label>
-				<p class="mt-1 text-[10.5px] leading-relaxed text-white/40">
+				<p class="mt-1 text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 					Zoomed past 1×, drag the canvas to reframe. Captions stay fixed to the frame.
 				</p>
 				<button
@@ -6575,13 +6665,13 @@
 						setZoom(1);
 						pan = { x: 0, y: 0 };
 					}}
-					class="mt-2 w-full rounded-full bg-white/10 py-2.5 text-[13px] font-bold text-white/80 transition active:scale-[0.98]"
+					class="mt-2 w-full rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[13px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
 				>
 					Reset framing
 				</button>
 			</div>
 
-			<p class="text-[10.5px] leading-relaxed text-white/40">
+			<p class="text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 				The picked format crops the media to fill (cover-fit) and burns into the export — the same
 				presets as the desktop studio.
 			</p>
@@ -6597,19 +6687,19 @@
 				type="button"
 				onclick={() => (drawActive = !drawActive)}
 				aria-pressed={drawActive}
-				class="flex items-center justify-between rounded-xl bg-white/5 px-3.5 py-3 text-left transition active:scale-[0.98]"
+				class="flex items-center justify-between rounded-xl bg-[var(--ui-bg-accented)] px-3.5 py-3 text-left transition active:scale-[0.98]"
 			>
 				<span class="flex items-center gap-2.5">
 					<span
 						class="grid size-9 place-items-center rounded-lg {drawActive
-							? 'bg-warm-500/20 text-warm-500'
-							: 'bg-white/10 text-white/60'}"
+							? 'bg-warm-500/20 text-[var(--ui-text)]'
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)]'}"
 					>
 						<Icon name="i-lucide-pencil-line" class="size-4.5" />
 					</span>
 					<span>
 						<span class="block text-[13px] font-bold">Draw on canvas</span>
-						<span class="block text-[11px] text-white/50">
+						<span class="block text-[11px] text-[var(--ui-text-muted)]">
 							{drawActive
 								? 'Drawing — strokes land under your captions'
 								: 'Off — tap to start drawing'}
@@ -6619,21 +6709,27 @@
 				<span
 					class="inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition {drawActive
 						? 'justify-end bg-warm-500'
-						: 'justify-start bg-white/20'}"
+						: 'justify-start bg-[var(--ui-bg-accented)]'}"
 				>
-					<span class="size-5 rounded-full bg-white"></span>
+					<span
+						class="size-5 rounded-full shadow-sm {drawActive
+							? 'bg-white'
+							: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+					></span>
 				</span>
 			</button>
 
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Tool</p>
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Tool
+				</p>
 				<div class="grid grid-cols-4 gap-2">
 					{#each DRAW_TOOLS as dt (dt.id)}
 						<button
 							type="button"
 							onclick={() => (drawingTool = dt.id)}
 							aria-pressed={drawingTool === dt.id}
-							class="flex flex-col items-center gap-1 rounded-lg bg-white/5 py-2.5 transition active:scale-90 {drawingTool ===
+							class="flex flex-col items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] py-2.5 transition active:scale-90 {drawingTool ===
 							dt.id
 								? 'ring-2 ring-warm-500'
 								: ''}"
@@ -6646,7 +6742,9 @@
 			</div>
 
 			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Color</p>
+				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Color
+				</p>
 				<div class="flex flex-wrap gap-2">
 					{#each MEME_COLORS as color (color)}
 						<button
@@ -6655,7 +6753,7 @@
 							onclick={() => (drawingColor = color)}
 							class="size-8 rounded-full border-2 transition active:scale-90 {drawingColor === color
 								? 'border-warm-500 ring-2 ring-warm-500/60'
-								: 'border-white/25'}"
+								: 'border-[var(--ui-border-muted)]'}"
 							style="background:{color}"
 						></button>
 					{/each}
@@ -6663,7 +6761,7 @@
 			</div>
 
 			<label class="flex flex-col gap-1.5">
-				<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
+				<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 					Size · {(drawingWidth * 100).toFixed(1)}
 				</span>
 				<input
@@ -6682,7 +6780,7 @@
 					type="button"
 					onclick={undoDrawing}
 					disabled={drawingUndoDepth === 0}
-					class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 py-2.5 text-[12px] font-bold text-white/80 transition active:scale-[0.98] disabled:opacity-40"
+					class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98] disabled:opacity-40"
 				>
 					<Icon name="i-lucide-undo-2" class="size-4" /> Undo
 				</button>
@@ -6690,7 +6788,7 @@
 					type="button"
 					onclick={redoDrawing}
 					disabled={drawingRedoDepth === 0}
-					class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 py-2.5 text-[12px] font-bold text-white/80 transition active:scale-[0.98] disabled:opacity-40"
+					class="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98] disabled:opacity-40"
 				>
 					<Icon name="i-lucide-redo-2" class="size-4" /> Redo
 				</button>
@@ -6727,16 +6825,18 @@
 			<button
 				type="button"
 				onclick={() => void startFreshDraft()}
-				class="flex items-center gap-3 rounded-xl border border-dashed border-white/25 bg-white/5 px-3.5 py-3 text-left transition active:scale-[0.98]"
+				class="flex items-center gap-3 rounded-xl border border-dashed border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)] px-3.5 py-3 text-left transition active:scale-[0.98]"
 			>
 				<span
-					class="grid size-10 shrink-0 place-items-center rounded-lg bg-warm-500/15 text-warm-500"
+					class="grid size-10 shrink-0 place-items-center rounded-lg bg-warm-500/15 text-[var(--ui-text)]"
 				>
 					<Icon name="i-lucide-plus" class="size-5" />
 				</span>
 				<span class="min-w-0">
 					<span class="block text-[13px] font-bold">New draft</span>
-					<span class="block text-[11px] text-white/50">Clear the canvas and start fresh</span>
+					<span class="block text-[11px] text-[var(--ui-text-muted)]"
+						>Clear the canvas and start fresh</span
+					>
 				</span>
 			</button>
 
@@ -6745,18 +6845,22 @@
 					{#each memeSlots.list as slot (slot.id)}
 						{@const thumb = slot.media?.previewDataUrl ?? slot.media?.dataUrl ?? null}
 						{@const cues = slot.sfxCues.length}
-						<div class="relative overflow-hidden rounded-xl border border-white/12 bg-white/5">
+						<div
+							class="relative overflow-hidden rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)]"
+						>
 							<button
 								type="button"
 								onclick={() => void resumeDraft(slot.id)}
 								title="Resume “{slot.label}”"
 								class="block w-full text-left transition active:scale-[0.98]"
 							>
-								<span class="relative block aspect-[3/4] w-full overflow-hidden bg-black/50">
+								<span
+									class="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--ui-bg-muted)]"
+								>
 									{#if thumb}
 										<img src={thumb} alt="" class="size-full object-cover" />
 									{:else}
-										<span class="grid size-full place-items-center text-white/40">
+										<span class="grid size-full place-items-center text-[var(--ui-text-muted)]">
 											{#if slot.mediaKindValue === 'video'}
 												<Icon name="i-lucide-film" class="size-6" />
 											{:else if slot.mediaKindValue === 'image'}
@@ -6767,9 +6871,9 @@
 										</span>
 									{/if}
 									<span
-										class="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-bold text-white"
+										class="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-[var(--ui-bg-muted)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ui-text)]"
 									>
-										<Icon name="i-lucide-zap" class="size-2.5 text-warm-400" /> Draft
+										<Icon name="i-lucide-zap" class="size-2.5 text-warm-600" /> Draft
 									</span>
 									{#if slot.id === resumedSlotId}
 										<span
@@ -6780,7 +6884,7 @@
 								</span>
 								<span class="block px-2 pt-1.5 pb-2">
 									<span class="block truncate text-[11.5px] font-bold">{slot.label}</span>
-									<span class="block truncate text-[10px] text-white/45">
+									<span class="block truncate text-[10px] text-[var(--ui-text-muted)]">
 										{slot.overlays.length} caption{slot.overlays.length === 1 ? '' : 's'}{cues
 											? ` · ${cues} cue${cues === 1 ? '' : 's'}`
 											: ''} · {agoLabel(slot.savedAt)}
@@ -6791,7 +6895,7 @@
 								type="button"
 								onclick={() => discardDraft(slot.id)}
 								aria-label="Delete draft {slot.label}"
-								class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-white/70 backdrop-blur transition hover:text-[var(--tone-error-text,#ef4444)] active:scale-90"
+								class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-[var(--ui-bg-muted)] text-[var(--ui-text)] backdrop-blur transition hover:text-[var(--tone-error-text,#ef4444)] active:scale-90"
 							>
 								<Icon name="i-lucide-trash-2" class="size-3" />
 							</button>
@@ -6799,469 +6903,558 @@
 					{/each}
 				</div>
 			{:else}
-				<p class="py-6 text-center text-[12.5px] text-white/50">
+				<p class="py-6 text-center text-[12.5px] text-[var(--ui-text-muted)]">
 					No drafts yet — exit with work on the canvas and it auto-saves here.
 				</p>
 			{/if}
 		</div>
 	</StudioSheet>
 
-	<!-- Publish sheet (docs/ui/edit3.html Screen 6). -->
+	<!-- Publish sheet (docs/ui/edit3.html Screen 6). Tokened light/dark:
+	     every surface uses --ui-* vars so the light theme is readable, and the
+	     publish CTA rides a sticky footer instead of scrolling out of reach. -->
 	<StudioSheet
 		open={panel === 'publish'}
 		title="New post"
 		icon="i-lucide-send"
 		onclose={closeSheet}
+		sheetClass="max-h-[92%]"
+		bodyClass="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-0 pb-0"
 	>
-		<div class="flex flex-col gap-4">
-			<!-- Preview + caption -->
-			<div class="flex gap-3">
-				<div
-					class="relative h-32 w-24 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-black/60"
-				>
-					{#if mediaUrl}
-						<img
-							src={mediaUrl}
-							alt=""
-							class="size-full object-cover"
-							style="filter:{memeLookCss(lookId)}"
-						/>
-						{#if mediaKind === 'video'}
-							<span class="absolute inset-0 grid place-items-center bg-black/30" aria-hidden="true">
-								<Icon name="i-lucide-play" class="size-5 text-white" />
+		<div class="flex min-h-0 flex-1 flex-col">
+			<div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-3">
+				<!-- Preview + caption -->
+				<div class="flex gap-3">
+					<div
+						class="relative h-32 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)]"
+					>
+						{#if mediaUrl}
+							<img
+								src={mediaUrl}
+								alt=""
+								class="size-full object-cover"
+								style="filter:{memeLookCss(lookId)}"
+							/>
+							{#if mediaKind === 'video'}
+								<span
+									class="absolute inset-0 grid place-items-center bg-[var(--ui-bg-muted)]"
+									aria-hidden="true"
+								>
+									<Icon name="i-lucide-play" class="size-5 text-[var(--ui-text)]" />
+								</span>
+							{/if}
+						{:else}
+							<span class="grid size-full place-items-center text-[var(--ui-text-muted)]">
+								<Icon name="i-lucide-image-plus" class="size-5" />
 							</span>
 						{/if}
-					{:else}
-						<span class="grid size-full place-items-center text-white/40">
-							<Icon name="i-lucide-image-plus" class="size-5" />
-						</span>
-					{/if}
-				</div>
-				<!-- Shared caption composer (desktop parity): limits + counter and
+					</div>
+					<!-- Shared caption composer (desktop parity): limits + counter and
 				     @mention autocomplete whose popup portals above the sheet. -->
-				<div class="h-32 min-w-0 flex-1">
-					<MemePostCaption
-						bind:value={caption}
-						bind:mentions={captionMentions}
-						busy={publishBusy}
-						onSubmit={publishNow}
-					/>
+					<div class="h-32 min-w-0 flex-1">
+						<MemePostCaption
+							bind:value={caption}
+							bind:mentions={captionMentions}
+							busy={publishBusy}
+							onSubmit={publishNow}
+						/>
+					</div>
 				</div>
-			</div>
 
-			<!-- Tag pills (nostr t-tags, parsed from the caption). -->
-			<div class="rounded-xl bg-black/40 p-2.5">
-				<div class="mb-2 flex flex-wrap gap-1.5">
-					{#each captionTags as tag (tag)}
-						<button
-							type="button"
-							onclick={() => removeTag(tag)}
-							aria-label="Remove tag {tag}"
-							class="flex items-center gap-1 rounded-md border border-warm-500/50 bg-warm-500/20 px-2 py-1 text-[11px] font-semibold text-warm-500"
-						>
-							#{tag}
-							<Icon name="i-lucide-x" class="size-3 opacity-70" />
-						</button>
-					{/each}
-					{#if !captionTags.length}
-						<p class="text-[11px] text-white/40">
-							No tags yet — they ride the post as Nostr t-tags.
-						</p>
-					{/if}
-				</div>
-				<div class="flex items-center gap-2 border-t border-white/10 pt-2">
-					<Icon name="i-lucide-hash" class="size-3.5 text-white/40" />
-					<input
-						type="text"
-						bind:value={tagDraft}
-						onkeydown={(e) => {
-							if (e.key === ' ' || e.key === 'Enter') {
-								e.preventDefault();
-								addTag();
-							}
-						}}
-						placeholder="Add tag and press space"
-						disabled={publishBusy}
-						class="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-					/>
-				</div>
-			</div>
-
-			<!-- Destinations -->
-			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Publish to</p>
-				<div class="flex gap-2">
-					{#each DESTINATIONS as option (option.id)}
-						<button
-							type="button"
-							onclick={() => toggleDestination(option.id)}
-							aria-pressed={destinations.includes(option.id)}
-							class="flex-1 rounded-xl border px-2 py-2.5 text-center transition {destinations.includes(
-								option.id
-							)
-								? 'border-warm-500 bg-warm-500/15 text-white'
-								: 'border-white/15 text-white/60'}"
-						>
-							<span class="block text-[12px] font-bold">{option.label}</span>
-						</button>
-					{/each}
-				</div>
-			</div>
-
-			<!-- Upload provider (desktop parity: BitOS server or a configured
-			     provider — Blossom / Cloudinary / S3). -->
-			<div>
-				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Upload via</p>
-				<div class="flex flex-wrap gap-2">
-					<button
-						type="button"
-						onclick={() => (selectedProvider = 'none')}
-						aria-pressed={selectedProvider === 'none'}
-						class="rounded-xl border px-3 py-2 text-[11.5px] font-bold transition {selectedProvider ===
-						'none'
-							? 'border-warm-500 bg-warm-500/15 text-white'
-							: 'border-white/15 text-white/60'}"
-					>
-						BitOS server
-					</button>
-					{#each MEDIA_PROVIDERS as provider (provider.id)}
-						{#if media.isConfigured(provider.id)}
+				<!-- Tag pills (nostr t-tags, parsed from the caption). -->
+				<div class="rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3">
+					<div class="mb-2 flex flex-wrap gap-1.5">
+						{#each captionTags as tag (tag)}
 							<button
 								type="button"
-								onclick={() => (selectedProvider = provider.id)}
-								aria-pressed={selectedProvider === provider.id}
-								class="flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11.5px] font-bold transition {selectedProvider ===
-								provider.id
-									? 'border-warm-500 bg-warm-500/15 text-white'
-									: 'border-white/15 text-white/60'}"
+								onclick={() => removeTag(tag)}
+								aria-label="Remove tag {tag}"
+								class="flex items-center gap-1 rounded-md border border-warm-500/40 bg-warm-500/15 px-2 py-1 text-[11px] font-semibold text-[var(--ui-text)]"
 							>
-								<Icon name={provider.icon} class="size-3.5" />
-								{provider.label}
+								#{tag}
+								<Icon name="i-lucide-x" class="size-3 opacity-70" />
 							</button>
+						{/each}
+						{#if !captionTags.length}
+							<p class="text-[11px] text-[var(--ui-text-muted)]">
+								No tags yet — they ride the post as Nostr t-tags.
+							</p>
 						{/if}
-					{/each}
+					</div>
+					<div class="flex items-center gap-2 border-t border-[var(--ui-border-muted)] pt-2">
+						<Icon name="i-lucide-hash" class="size-3.5 text-[var(--ui-text-muted)]" />
+						<input
+							type="text"
+							bind:value={tagDraft}
+							onkeydown={(e) => {
+								if (e.key === ' ' || e.key === 'Enter') {
+									e.preventDefault();
+									addTag();
+								}
+							}}
+							placeholder="Add tag and press space"
+							disabled={publishBusy}
+							class="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
+						/>
+					</div>
 				</div>
-			</div>
 
-			<!-- Rare bitz PoW (NIP-13): mines inside postBitz before sign+broadcast —
+				<!-- Destinations: segmented control with the kind hint underneath. -->
+				<div>
+					<p
+						class="mb-1.5 text-[10.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+					>
+						Publish to
+					</p>
+					<div class="flex gap-2">
+						{#each DESTINATIONS as option (option.id)}
+							{@const active = destinations.includes(option.id)}
+							<button
+								type="button"
+								onclick={() => toggleDestination(option.id)}
+								aria-pressed={active}
+								title={option.hint}
+								class="flex flex-1 flex-col items-center gap-1 rounded-2xl border px-2 py-2.5 text-center transition active:scale-[0.98] {active
+									? 'border-warm-500 bg-warm-500/10 text-[var(--ui-text)] shadow-sm'
+									: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
+							>
+								<Icon
+									name={option.icon}
+									class="size-4 {active ? 'text-warm-600' : 'text-[var(--ui-text-muted)]'}"
+								/>
+								<span class="text-[11.5px] font-bold">{option.label}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<!-- Upload provider (desktop parity: BitOS server or a configured
+			     provider — Blossom / Cloudinary / S3). -->
+				<div>
+					<p
+						class="mb-1.5 text-[10.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+					>
+						Upload via
+					</p>
+					<div class="flex flex-wrap gap-2">
+						<button
+							type="button"
+							onclick={() => (selectedProvider = 'none')}
+							aria-pressed={selectedProvider === 'none'}
+							class="rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition active:scale-[0.98] {selectedProvider ===
+							'none'
+								? 'border-warm-500 bg-warm-500/10 text-[var(--ui-text)]'
+								: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
+						>
+							BitOS server
+						</button>
+						{#each MEDIA_PROVIDERS as provider (provider.id)}
+							{#if media.isConfigured(provider.id)}
+								<button
+									type="button"
+									onclick={() => (selectedProvider = provider.id)}
+									aria-pressed={selectedProvider === provider.id}
+									class="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition active:scale-[0.98] {selectedProvider ===
+									provider.id
+										? 'border-warm-500 bg-warm-500/10 text-[var(--ui-text)]'
+										: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
+								>
+									<Icon name={provider.icon} class="size-3.5" />
+									{provider.label}
+								</button>
+							{/if}
+						{/each}
+					</div>
+				</div>
+
+				<!-- Rare bitz PoW (NIP-13): mines inside postBitz before sign+broadcast —
 			     only rides the bitz destination, like the desktop studio. -->
-			{#if destinations.includes('bitz')}
-				<div class="rounded-xl bg-black/40 p-2.5">
+				{#if destinations.includes('bitz')}
+					<div
+						class="rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3"
+					>
+						<button
+							type="button"
+							onclick={() => {
+								showPow = !showPow;
+								// The switch promises mining; never leave it armed at 0 bits.
+								if (showPow && pow < 8) pow = 20;
+							}}
+							aria-pressed={showPow}
+							class="flex w-full items-center justify-between gap-2 text-left"
+						>
+							<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
+								<Icon name="i-lucide-pickaxe" class="size-3.5 text-warm-600" />
+								Rare bitz — mine proof-of-work
+							</span>
+							<span
+								class="inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition {showPow
+									? 'justify-end bg-warm-500'
+									: 'justify-start bg-[var(--ui-bg-accented)]'}"
+							>
+								<span
+									class="size-4 rounded-full shadow-sm {showPow
+										? 'bg-white'
+										: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+								></span>
+							</span>
+						</button>
+						{#if showPow}
+							<div class="mt-2.5 flex flex-col gap-1.5">
+								<span
+									class="text-[10.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+								>
+									Difficulty · {pow} bits · {powEstimateLabel(pow)}
+								</span>
+								<input
+									type="range"
+									min="8"
+									max="32"
+									step="1"
+									value={pow}
+									aria-label="Proof of Work difficulty"
+									oninput={(e) => (pow = Number(e.currentTarget.value))}
+									class="accent-warm-500"
+								/>
+								<!-- Named jumps: the slider alone is fiddly on a phone. -->
+								<div class="flex flex-wrap gap-1.5">
+									{#each [16, 20, 24] as bits (bits)}
+										<button
+											type="button"
+											onclick={() => (pow = bits)}
+											aria-pressed={pow === bits}
+											class="rounded-full border px-2 py-1 text-[10px] font-bold transition {pow ===
+											bits
+												? 'border-warm-500 bg-warm-500/10 text-[var(--ui-text)]'
+												: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)]'}"
+										>
+											{bits} bits
+										</button>
+									{/each}
+								</div>
+								<span class="text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
+									Higher = rarer and slower to mine. Progress shows live while publishing.
+								</span>
+							</div>
+						{/if}
+					</div>
+				{/if}
+
+				<!-- AI provenance (AI-004) — same advisory tag the desktop stamps. -->
+				<button
+					type="button"
+					onclick={() => (aiAssisted = !aiAssisted)}
+					aria-pressed={aiAssisted}
+					class="flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3 text-left"
+				>
+					<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
+						<Icon name="i-lucide-bot" class="size-3.5 text-[var(--ui-text-muted)]" />
+						Made with AI assistance
+					</span>
+					<span
+						class="inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition {aiAssisted
+							? 'justify-end bg-warm-500'
+							: 'justify-start bg-[var(--ui-bg-accented)]'}"
+					>
+						<span
+							class="size-4 rounded-full shadow-sm {aiAssisted
+								? 'bg-white'
+								: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+						></span>
+					</span>
+				</button>
+
+				<!-- Value-split manifest (CRE-008): rows must total exactly 10,000 bps —
+			     the live counter gates the publish button until they do. -->
+				<div class="rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3">
 					<button
 						type="button"
-						onclick={() => {
-							showPow = !showPow;
-							// The switch promises mining; never leave it armed at 0 bits.
-							if (showPow && pow < 8) pow = 20;
-						}}
-						aria-pressed={showPow}
+						onclick={() => (splitsOpen = !splitsOpen)}
+						aria-pressed={splitsOpen}
 						class="flex w-full items-center justify-between gap-2 text-left"
 					>
-						<span class="flex items-center gap-1.5 text-[11px] font-bold text-white/70">
-							<Icon name="i-lucide-pickaxe" class="size-3.5 text-warm-400" />
-							Rare bitz — mine proof-of-work
+						<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
+							<Icon name="i-lucide-git-fork" class="size-3.5 text-warm-600" />
+							Value splits
+							{#if splitRows.length}
+								<span class="font-mono text-[10px] text-[var(--ui-text-muted)]">
+									{splitTotal.toLocaleString()}/{TOTAL_BASIS_POINTS.toLocaleString()} bps
+									{#if splitCheck.ok}✓{:else}(–{(
+											TOTAL_BASIS_POINTS - splitTotal
+										).toLocaleString()}){/if}
+								</span>
+							{/if}
 						</span>
 						<span
-							class="inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition {showPow
+							class="inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition {splitsOpen
 								? 'justify-end bg-warm-500'
-								: 'justify-start bg-white/20'}"
+								: 'justify-start bg-[var(--ui-bg-accented)]'}"
 						>
-							<span class="size-4 rounded-full bg-white"></span>
+							<span
+								class="size-4 rounded-full shadow-sm {splitsOpen
+									? 'bg-white'
+									: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+							></span>
 						</span>
 					</button>
-					{#if showPow}
-						<div class="mt-2.5 flex flex-col gap-1.5">
-							<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">
-								Difficulty · {pow} bits · {powEstimateLabel(pow)}
-							</span>
-							<input
-								type="range"
-								min="8"
-								max="32"
-								step="1"
-								value={pow}
-								aria-label="Proof of Work difficulty"
-								oninput={(e) => (pow = Number(e.currentTarget.value))}
-								class="accent-warm-500"
-							/>
-							<!-- Named jumps: the slider alone is fiddly on a phone. -->
-							<div class="flex flex-wrap gap-1.5">
-								{#each [16, 20, 24] as bits (bits)}
-									<button
-										type="button"
-										onclick={() => (pow = bits)}
-										aria-pressed={pow === bits}
-										class="rounded-full border px-2 py-1 text-[10px] font-bold transition {pow ===
-										bits
-											? 'border-warm-500 bg-warm-500/15 text-warm-400'
-											: 'border-white/15 text-white/50'}"
-									>
-										{bits} bits
-									</button>
-								{/each}
-							</div>
-							<span class="text-[10.5px] leading-relaxed text-white/40">
-								Higher = rarer and slower to mine. Progress shows live while publishing.
-							</span>
+					{#if splitsOpen}
+						<div class="mt-2 flex flex-col gap-2">
+							{#each splitRows as row, index (index)}
+								<div class="rounded-lg bg-[var(--ui-bg)] p-2">
+									<div class="flex items-center gap-2">
+										<select
+											value={row.role}
+											onchange={(e) => {
+												const rows = [...splitRows];
+												rows[index] = { ...row, role: e.currentTarget.value as SplitRow['role'] };
+												splitRows = rows;
+											}}
+											class="h-8 min-w-0 flex-1 rounded-lg bg-[var(--ui-bg)] px-1.5 text-[11px] font-semibold text-[var(--ui-text)] outline-none"
+											aria-label="Split role"
+										>
+											{#each SPLIT_ROLES as role (role)}
+												<option value={role}>{role.replace(/_/g, ' ')}</option>
+											{/each}
+										</select>
+										<input
+											type="number"
+											min="0"
+											max={TOTAL_BASIS_POINTS}
+											value={row.basisPoints}
+											oninput={(e) => {
+												const rows = [...splitRows];
+												rows[index] = { ...row, basisPoints: Number(e.currentTarget.value) || 0 };
+												splitRows = rows;
+											}}
+											class="h-8 w-20 shrink-0 rounded-lg bg-[var(--ui-bg)] px-1.5 text-center font-mono text-[11px] font-bold text-[var(--ui-text)] outline-none"
+											aria-label="Basis points"
+										/>
+										<button
+											type="button"
+											onclick={() => (splitRows = splitRows.filter((_, i) => i !== index))}
+											aria-label="Remove split row"
+											class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text,#ef4444)]"
+										>
+											<Icon name="i-lucide-x" class="size-3.5" />
+										</button>
+									</div>
+									<input
+										type="text"
+										value={row.beneficiary ?? ''}
+										maxlength="128"
+										placeholder="npub… beneficiary (optional)"
+										oninput={(e) => {
+											const rows = [...splitRows];
+											rows[index] = {
+												...row,
+												beneficiary: e.currentTarget.value.trim() || undefined
+											};
+											splitRows = rows;
+										}}
+										class="mt-1.5 h-8 w-full rounded-lg bg-[var(--ui-bg)] px-2 text-[11px] text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
+										aria-label="Beneficiary"
+									/>
+								</div>
+							{/each}
+							<button
+								type="button"
+								onclick={() =>
+									splitRows.length < 8 &&
+									splitRows.push({ role: 'curator', basisPoints: 0 }) &&
+									(splitRows = [...splitRows])}
+								class="w-full rounded-full bg-[var(--ui-bg-accented)] py-2 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
+							>
+								+ Add split
+							</button>
+							<p class="text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
+								{#if !splitRows.length}
+									Optional on-chain value manifest — splits ride the bitz event tags.
+								{:else if splitCheck.ok}
+									✓ Totals 10,000 bps — rides the publish.
+								{:else}
+									Rows must total exactly {TOTAL_BASIS_POINTS.toLocaleString()} bps to ride — add
+									{(TOTAL_BASIS_POINTS - splitTotal).toLocaleString()} more (publish is blocked until
+									then).
+								{/if}
+							</p>
 						</div>
 					{/if}
 				</div>
-			{/if}
 
-			<!-- AI provenance (AI-004) — same advisory tag the desktop stamps. -->
-			<button
-				type="button"
-				onclick={() => (aiAssisted = !aiAssisted)}
-				aria-pressed={aiAssisted}
-				class="flex w-full items-center justify-between gap-2 rounded-xl bg-black/40 p-2.5 text-left"
-			>
-				<span class="flex items-center gap-1.5 text-[11px] font-bold text-white/70">
-					<Icon name="i-lucide-bot" class="size-3.5" />
-					Made with AI assistance
-				</span>
-				<span
-					class="inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition {aiAssisted
-						? 'justify-end bg-warm-500'
-						: 'justify-start bg-white/20'}"
-				>
-					<span class="size-4 rounded-full bg-white"></span>
-				</span>
-			</button>
-
-			<!-- Value-split manifest (CRE-008): rows must total exactly 10,000 bps —
-			     the live counter gates the publish button until they do. -->
-			<div class="rounded-xl bg-black/40 p-2.5">
-				<button
-					type="button"
-					onclick={() => (splitsOpen = !splitsOpen)}
-					aria-pressed={splitsOpen}
-					class="flex w-full items-center justify-between gap-2 text-left"
-				>
-					<span class="flex items-center gap-1.5 text-[11px] font-bold text-white/70">
-						<Icon name="i-lucide-git-fork" class="size-3.5 text-warm-400" />
-						Value splits
-						{#if splitRows.length}
-							<span class="font-mono text-[10px] text-white/45">
-								{splitTotal.toLocaleString()}/{TOTAL_BASIS_POINTS.toLocaleString()} bps
-								{#if splitCheck.ok}✓{:else}(–{(
-										TOTAL_BASIS_POINTS - splitTotal
-									).toLocaleString()}){/if}
-							</span>
-						{/if}
-					</span>
-					<span
-						class="inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition {splitsOpen
-							? 'justify-end bg-warm-500'
-							: 'justify-start bg-white/20'}"
+				<!-- License + sensitive -->
+				<div class="flex gap-2">
+					<label
+						class="min-w-0 flex-1 rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3"
 					>
-						<span class="size-4 rounded-full bg-white"></span>
-					</span>
-				</button>
-				{#if splitsOpen}
-					<div class="mt-2 flex flex-col gap-2">
-						{#each splitRows as row, index (index)}
-							<div class="rounded-lg bg-white/5 p-2">
-								<div class="flex items-center gap-2">
-									<select
-										value={row.role}
-										onchange={(e) => {
-											const rows = [...splitRows];
-											rows[index] = { ...row, role: e.currentTarget.value as SplitRow['role'] };
-											splitRows = rows;
-										}}
-										class="h-8 min-w-0 flex-1 rounded-lg bg-black/40 px-1.5 text-[11px] font-semibold text-white outline-none"
-										aria-label="Split role"
-									>
-										{#each SPLIT_ROLES as role (role)}
-											<option value={role}>{role.replace(/_/g, ' ')}</option>
-										{/each}
-									</select>
-									<input
-										type="number"
-										min="0"
-										max={TOTAL_BASIS_POINTS}
-										value={row.basisPoints}
-										oninput={(e) => {
-											const rows = [...splitRows];
-											rows[index] = { ...row, basisPoints: Number(e.currentTarget.value) || 0 };
-											splitRows = rows;
-										}}
-										class="h-8 w-20 shrink-0 rounded-lg bg-black/40 px-1.5 text-center font-mono text-[11px] font-bold text-white outline-none"
-										aria-label="Basis points"
-									/>
-									<button
-										type="button"
-										onclick={() => (splitRows = splitRows.filter((_, i) => i !== index))}
-										aria-label="Remove split row"
-										class="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:text-[var(--tone-error-text,#ef4444)]"
-									>
-										<Icon name="i-lucide-x" class="size-3.5" />
-									</button>
-								</div>
-								<input
-									type="text"
-									value={row.beneficiary ?? ''}
-									maxlength="128"
-									placeholder="npub… beneficiary (optional)"
-									oninput={(e) => {
-										const rows = [...splitRows];
-										rows[index] = {
-											...row,
-											beneficiary: e.currentTarget.value.trim() || undefined
-										};
-										splitRows = rows;
-									}}
-									class="mt-1.5 h-8 w-full rounded-lg bg-black/40 px-2 text-[11px] text-white outline-none placeholder:text-white/30"
-									aria-label="Beneficiary"
-								/>
-							</div>
-						{/each}
-						<button
-							type="button"
-							onclick={() =>
-								splitRows.length < 8 &&
-								splitRows.push({ role: 'curator', basisPoints: 0 }) &&
-								(splitRows = [...splitRows])}
-							class="w-full rounded-full bg-white/10 py-2 text-[12px] font-bold text-white/75 transition active:scale-[0.98]"
+						<span class="text-[11px] font-bold text-[var(--ui-text)]">Remix license</span>
+						<select
+							bind:value={license}
+							disabled={publishBusy}
+							class="mt-1 w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--ui-text)] outline-none"
 						>
-							+ Add split
-						</button>
-						<p class="text-[10.5px] leading-relaxed text-white/40">
-							{#if !splitRows.length}
-								Optional on-chain value manifest — splits ride the bitz event tags.
-							{:else if splitCheck.ok}
-								✓ Totals 10,000 bps — rides the publish.
-							{:else}
-								Rows must total exactly {TOTAL_BASIS_POINTS.toLocaleString()} bps to ride — add
-								{(TOTAL_BASIS_POINTS - splitTotal).toLocaleString()} more (publish is blocked until then).
-							{/if}
-						</p>
-					</div>
-				{/if}
-			</div>
-
-			<!-- License + sensitive -->
-			<div class="flex gap-2">
-				<label class="min-w-0 flex-1 rounded-xl bg-black/40 p-2.5">
-					<span class="text-[11px] font-bold text-white/70">Remix license</span>
-					<select
-						bind:value={license}
-						disabled={publishBusy}
-						class="mt-1 w-full rounded-lg bg-[var(--ui-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--ui-text)] outline-none"
+							{#each LICENSE_OPTIONS as option (option.code)}
+								<option value={option.code}>{option.label}</option>
+							{/each}
+						</select>
+					</label>
+					<button
+						type="button"
+						onclick={() => (sensitive = !sensitive)}
+						aria-pressed={sensitive}
+						class="flex w-28 shrink-0 flex-col items-start justify-center rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3 text-left"
 					>
-						{#each LICENSE_OPTIONS as option (option.code)}
-							<option value={option.code}>{option.label}</option>
-						{/each}
-					</select>
-				</label>
-				<button
-					type="button"
-					onclick={() => (sensitive = !sensitive)}
-					aria-pressed={sensitive}
-					class="flex w-28 shrink-0 flex-col items-start justify-center rounded-xl bg-black/40 p-2.5 text-left"
-				>
-					<span class="flex items-center gap-1.5 text-[11px] font-bold text-white/70">
-						<Icon name="i-lucide-eye-off" class="size-3.5" /> Sensitive
-					</span>
-					<span
-						class="mt-1.5 inline-flex h-5 w-9 items-center rounded-full px-0.5 transition {sensitive
-							? 'justify-end bg-warm-500'
-							: 'justify-start bg-white/20'}"
-					>
-						<span class="size-4 rounded-full bg-white"></span>
-					</span>
-				</button>
-			</div>
+						<span class="flex items-center gap-1.5 text-[11px] font-bold text-[var(--ui-text)]">
+							<Icon name="i-lucide-eye-off" class="size-3.5" /> Sensitive
+						</span>
+						<span
+							class="mt-1.5 inline-flex h-5 w-9 items-center rounded-full px-0.5 transition {sensitive
+								? 'justify-end bg-warm-500'
+								: 'justify-start bg-[var(--ui-bg-accented)]'}"
+						>
+							<span
+								class="size-4 rounded-full shadow-sm {sensitive
+									? 'bg-white'
+									: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+							></span>
+						</span>
+					</button>
+				</div>
 
-			<!-- Export-to-device (functional export of image / GIF / video): the
+				<!-- Export-to-device (functional export of image / GIF / video): the
 			     shared OUTPUT_FORMATS chips pick the format, the download/share
 			     button renders with the SAME pipeline as publishing. -->
-			<div class="rounded-xl bg-black/40 p-2.5">
-				<div class="mb-2 flex items-center justify-between gap-2">
-					<span class="text-[11px] font-bold text-white/70">Save to device</span>
-					<span class="text-[10px] font-semibold text-white/40">
-						{outputFormatLabel} · burns everything you see
-					</span>
-				</div>
-				<div
-					class="flex gap-1 rounded-full bg-black/40 p-0.5"
-					role="group"
-					aria-label="Export format"
-				>
-					{#each OUTPUT_FORMATS as format (format.id)}
-						{@const disabled =
-							format.id === 'gif' && mediaKind === 'video'
-								? 'GIF export needs an image or GIF base'
-								: format.id === 'video' && !canRenderVideoMeme()
-									? "This browser can't record video"
-									: ''}
-						<button
-							type="button"
-							disabled={publishBusy || !!disabled}
-							onclick={() => (exportFormat = format.id)}
-							aria-pressed={exportFormat === format.id}
-							title={disabled || format.hint}
-							class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {exportFormat ===
-							format.id
-								? 'bg-warm-500 text-white'
-								: disabled
-									? 'cursor-not-allowed text-white/30'
-									: 'text-white/55'} disabled:opacity-40"
-						>
-							{format.label}
-						</button>
-					{/each}
-				</div>
-				<button
-					type="button"
-					onclick={() => void exportToDevice()}
-					disabled={publishBusy || exporting || !mediaUrl}
-					class="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 py-3 text-[13px] font-bold text-white/85 transition active:scale-[0.98] disabled:opacity-40"
-				>
-					<Icon name="i-lucide-download" class="size-4" />
-					Export {outputFormatLabel} to device
-				</button>
-				{#if mediaKind === 'video'}
-					<label
-						class="mt-2 flex items-center justify-between gap-2 rounded-lg px-1 py-1 text-[11px] font-semibold text-white/60"
+				<div class="rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3">
+					<!-- Secondary job: collapsed by default so publishing stays the
+					     one obvious action on a phone. -->
+					<button
+						type="button"
+						onclick={() => (exportOpen = !exportOpen)}
+						aria-expanded={exportOpen}
+						class="flex w-full items-center justify-between gap-2 text-left"
 					>
-						<span>Include the clip's own audio</span>
+						<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
+							<Icon name="i-lucide-download" class="size-3.5 text-[var(--ui-text-muted)]" />
+							Save to device
+						</span>
+						<span
+							class="flex items-center gap-1.5 text-[10px] font-semibold text-[var(--ui-text-muted)]"
+						>
+							{outputFormatLabel}
+							<Icon
+								name="i-lucide-chevron-down"
+								class="size-3.5 transition-transform {exportOpen ? 'rotate-180' : ''}"
+							/>
+						</span>
+					</button>
+					{#if exportOpen}
+						<div class="mt-1 mb-2 text-[10px] font-semibold text-[var(--ui-text-muted)]">
+							Burns everything you see · same pipeline as publishing
+						</div>
+						<div
+							class="flex gap-1 rounded-full bg-[var(--ui-bg)] p-0.5"
+							role="group"
+							aria-label="Export format"
+						>
+							{#each OUTPUT_FORMATS as format (format.id)}
+								{@const disabled =
+									format.id === 'gif' && mediaKind === 'video'
+										? 'GIF export needs an image or GIF base'
+										: format.id === 'video' && !canRenderVideoMeme()
+											? "This browser can't record video"
+											: ''}
+								<button
+									type="button"
+									disabled={publishBusy || !!disabled}
+									onclick={() => (exportFormat = format.id)}
+									aria-pressed={exportFormat === format.id}
+									title={disabled || format.hint}
+									class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {exportFormat ===
+									format.id
+										? 'bg-warm-500 text-white'
+										: disabled
+											? 'cursor-not-allowed text-[var(--ui-text-muted)]'
+											: 'text-[var(--ui-text-muted)]'} disabled:opacity-40"
+								>
+									{format.label}
+								</button>
+							{/each}
+						</div>
 						<button
 							type="button"
-							onclick={() => (includeSourceAudio = !includeSourceAudio)}
-							aria-checked={includeSourceAudio}
-							role="switch"
-							aria-label="Include the clip's own audio in exports"
-							class="inline-flex h-5 w-9 items-center rounded-full px-0.5 transition {includeSourceAudio
-								? 'justify-end bg-warm-500'
-								: 'justify-start bg-white/20'}"
+							onclick={() => void exportToDevice()}
+							disabled={publishBusy || exporting || !mediaUrl}
+							class="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-[var(--ui-border-accented)] bg-[var(--ui-bg)] py-2.5 text-[12.5px] font-bold text-[var(--ui-text)] transition active:scale-[0.98] disabled:opacity-40"
 						>
-							<span class="size-4 rounded-full bg-white"></span>
+							<Icon name="i-lucide-download" class="size-4" />
+							Export {outputFormatLabel} to device
 						</button>
-					</label>
-				{/if}
+						{#if mediaKind === 'video'}
+							<label
+								class="mt-2 flex items-center justify-between gap-2 rounded-lg px-1 py-1 text-[11px] font-semibold text-[var(--ui-text-muted)]"
+							>
+								<span>Include the clip's own audio</span>
+								<button
+									type="button"
+									onclick={() => (includeSourceAudio = !includeSourceAudio)}
+									aria-checked={includeSourceAudio}
+									role="switch"
+									aria-label="Include the clip's own audio in exports"
+									class="inline-flex h-5 w-9 items-center rounded-full px-0.5 transition {includeSourceAudio
+										? 'justify-end bg-warm-500'
+										: 'justify-start bg-[var(--ui-bg-accented)]'}"
+								>
+									<span
+										class="size-4 rounded-full shadow-sm {includeSourceAudio
+											? 'bg-white'
+											: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+									></span>
+								</button>
+							</label>
+						{/if}
+					{/if}
+				</div>
 			</div>
 
-			<div class="flex gap-2">
-				<button
-					type="button"
-					onclick={() => void saveDraftAndExit()}
-					disabled={publishBusy || (!mediaUrl && !overlays.length)}
-					class="flex-1 rounded-full bg-white/10 py-3.5 text-[13px] font-bold text-white/75 transition active:scale-[0.98] disabled:opacity-40"
-				>
-					Save draft
-				</button>
-				<button
-					type="button"
-					onclick={publishNow}
-					disabled={publishBusy || !mediaUrl}
-					class="flex-[2] rounded-full bg-gradient-to-r from-warm-500 to-primary-500 py-3.5 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-40"
-				>
-					<span class="flex items-center justify-center gap-2">
-						<Icon name="i-lucide-send" class="size-4" />
-						Publish to Nostr
-					</span>
-				</button>
+			<!-- Sticky footer: the publish CTA never scrolls away on a phone. -->
+			<div
+				class="flex shrink-0 flex-col gap-2 border-t border-[var(--ui-border-muted)] bg-[var(--surface-bg)] pt-3 pb-3"
+			>
+				{#if !signedIn}
+					<p class="px-1 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
+						Publishing needs a Nostr key — save the draft or export to device meanwhile.
+					</p>
+				{/if}
+				<div class="flex gap-2">
+					<button
+						type="button"
+						onclick={() => void saveDraftAndExit()}
+						disabled={publishBusy || (!mediaUrl && !overlays.length)}
+						class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-3 text-[13px] font-bold text-[var(--ui-text)] transition active:scale-[0.98] disabled:opacity-40"
+					>
+						Save draft
+					</button>
+					{#if signedIn}
+						<button
+							type="button"
+							onclick={publishNow}
+							disabled={publishBusy || !mediaUrl}
+							class="flex-[2] rounded-full bg-gradient-to-r from-warm-500 to-primary-500 py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-40"
+						>
+							<span class="flex items-center justify-center gap-2">
+								<Icon name="i-lucide-send" class="size-4" />
+								Publish to Nostr
+							</span>
+						</button>
+					{:else}
+						<a
+							href="/welcome"
+							class="flex flex-[2] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-warm-500 to-primary-500 py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98]"
+						>
+							<Icon name="i-lucide-log-in" class="size-4" />
+							Sign in to publish
+						</a>
+					{/if}
+				</div>
 			</div>
 		</div>
 	</StudioSheet>
@@ -7269,7 +7462,7 @@
 	<!-- Publish progress overlay (docs/ui/edit3.html broadcast overlay). -->
 	{#if publishBusy || pubPhase === 'done' || pubPhase === 'error'}
 		<div
-			class="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-6 bg-black/90 p-8 text-center backdrop-blur-md"
+			class="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-6 bg-[#0b0f1a]/92 p-8 text-center text-white backdrop-blur-md"
 			role="alertdialog"
 			aria-live="assertive"
 		>

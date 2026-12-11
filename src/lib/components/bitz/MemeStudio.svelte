@@ -8043,6 +8043,7 @@
 					mediaLoaded={!!file}
 					{busy}
 					{canPost}
+					signedIn={!!me}
 					{progressLabel}
 					{progress}
 					{phase}

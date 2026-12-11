@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import HashViz from '$lib/components/ui/HashViz.svelte';
+	import PowSlider from '$lib/components/ui/PowSlider.svelte';
 	import type { PowProgress } from '$lib/nostr/feed.svelte';
 	import {
 		powEstimateLabel as estimateLabel,
@@ -13,23 +14,22 @@
 	 * Shared NIP-13 Proof-of-Work panel used by every composer (post, reply,
 	 * story, meme, bitz).
 	 *
-	 * UX contract: one glance, one tap. Three large effort presets carry
-	 * plain-language labels and time estimates (calibrated to this device
-	 * after the first mined note); the raw bits slider hides behind a
-	 * "Fine-tune" disclosure and a short "What is this?" explainer answers
-	 * the inevitable question. While publishing, the panel switches to a
-	 * calm, bigger telemetry view: the live zero-prefix receipt, an
-	 * odds-based progress bar (mining is memoryless, so the honest percent
-	 * is the chance a valid hash already landed), hashrate/elapsed/ETA
-	 * chips, and a prominent cancel. The mining itself runs in the PoW
-	 * worker via feed.post/feed.reply; the parent feeds `progress` +
-	 * `mining` back in.
+	 * UX contract: one glance, one tap. Three effort presets carry
+	 * plain-language labels and device-calibrated time estimates; the effort
+	 * rail below them is always visible (no hidden "fine-tune" mode) and is a
+	 * real slider — thick filled track, grabbable thumb, live value bubble —
+	 * with ±1 steppers for precision and named thresholds marked on the rail.
+	 * A short "What is this?" explainer answers the inevitable question. While
+	 * publishing, the panel switches to a calm, bigger telemetry view: the live
+	 * zero-prefix receipt, an odds-based progress bar (mining is memoryless, so
+	 * the honest percent is the chance a valid hash already landed),
+	 * hashrate/elapsed/ETA chips, and a prominent cancel. The mining itself
+	 * runs in the PoW worker via feed.post/feed.reply; the parent feeds
+	 * `progress` + `mining` back in.
 	 *
-	 * `mini` renders the collapsed comment/reply variant: one slim bar whose
-	 * middle segment track is a drag slider (21 ticks, 1-bit steps, 0–20;
-	 * tier bands name every position), while the labeled sides expand the
-	 * full panel;
-	 * picking a preset collapses it again. While mining it becomes a live
+	 * `mini` renders the collapsed comment/reply variant: one slim bar with the
+	 * same rail (0–30 bits, 1-bit steps) between a label that opens the full
+	 * panel and a live bits/estimate readout. While mining it becomes a live
 	 * progress pill (odds fill, best/target bits, ✕ cancel).
 	 */
 	let {
@@ -80,8 +80,6 @@
 		}
 	] as const;
 
-	// Start expanded when the remembered difficulty is not a preset value.
-	let advanced = $state(pow > 0 && !PRESETS.some((preset) => preset.bits === pow));
 	let about = $state(false);
 	/** Collapsed-pill state for the `mini` variant — tap to reveal the panel. */
 	let open = $state(false);
@@ -95,15 +93,6 @@
 
 	// Device-calibrated time estimates (hashrate is measured live while mining).
 	const calibrated = $derived(powPrefs.state.lastHashrate > 0);
-
-	/** Fine-tune shortcuts: one tap to a named band instead of dragging a
-	 * 30-step slider. Reaching the far end (28+) stays one extra tap away. */
-	const QUICK_JUMPS = [
-		{ bits: 16, label: 'Solid' },
-		{ bits: 20, label: 'Shielded' },
-		{ bits: 24, label: 'Forged' },
-		{ bits: 28, label: 'Max' }
-	] as const;
 
 	function nudgePow(delta: number) {
 		if (mining) return;
@@ -134,6 +123,8 @@
 		progress ? Number.parseInt(progress.nonce, 10).toString(16).padStart(8, '0') : ''
 	);
 	const hashvizBits = $derived(mining && progress ? progress.best : pow);
+	/** How many leading hex zeros the mined ID will show (4 bits each). */
+	const zeroPrefix = $derived('0'.repeat(Math.min(Math.floor(pow / 4), 8)));
 
 	// Live receipt: the best candidate hash, leading zeros glowing. Re-mounts
 	// (pops) each time a longer zero prefix lands.
@@ -145,35 +136,16 @@
 	const liveRest = $derived(liveChars.slice(liveZeroCount));
 
 	// ---- Collapsed mini-bar state -------------------------------------------
-	/** Drag track: 21 ticks × 1 bit = quick ranks 0–20 (presets land on 0/20;
-	 * Forged 24+ stays one tap away in the expanded panel). */
-	const MINI_SEGS = 21;
-	const RANK_MAX = 20;
-	const filledTicks = $derived(
-		pow <= 0
-			? 0
-			: Math.min(
-					MINI_SEGS,
-					Math.max(1, Math.round((Math.min(pow, RANK_MAX) / RANK_MAX) * MINI_SEGS))
-				)
-	);
-	const miniSegments = $derived(Array.from({ length: MINI_SEGS }, (_, i) => i < filledTicks));
 	const miniIcon = $derived(
 		pow === 0 ? 'i-lucide-zap' : (tier?.icon ?? 'i-lucide-sliders-horizontal')
 	);
 	const miniStatus = $derived(
 		mining && progress ? `${progress.best}/${pow} bits · ${Math.floor(percent)}%` : null
 	);
-	/** Rank input position (clamped to the quick range; >20 pins at the end). */
-	const rankValue = $derived(Math.min(pow, RANK_MAX));
-
-	/** Scrub handler for the mini bar's drag track — fires continuously while
-	 * dragging, so the label/estimate/segments all follow the thumb live. */
-	function setRank(event: Event) {
-		if (mining) return;
-		const value = Number((event.currentTarget as HTMLInputElement).value);
-		if (Number.isFinite(value)) pow = value;
-	}
+	/** Compact live readout next to the mini rail. */
+	const miniReadout = $derived(pow === 0 ? 'off' : `${pow} bits · ${estimateLabel(pow)}`);
+	/** Tighter variant for phone widths, so the rail keeps most of the pill. */
+	const miniReadoutShort = $derived(pow === 0 ? 'off' : `${pow}b · ${estimateLabel(pow)}`);
 
 	function formatHashrate(rate: number) {
 		return rate >= 1_000_000
@@ -240,76 +212,87 @@
 			{/if}
 		</div>
 	{:else}
-		<!-- Picker pill: drag (or tap) the segment track to slide the effort rank;
-		     the labeled sides open the full panel for presets & fine-tune. -->
+		<!-- Picker pill: the rail itself is the control (drag or tap anywhere on
+		     it); the label on the left and the readout on the right both open the
+		     full panel for presets, telemetry and the explainer. On phones the
+		     rail drops to its own full-width row — a 78px rail is not draggable. -->
 		<div
 			class={cn(
-				'mt-2 flex w-full items-center justify-between gap-2 rounded-full border px-2.5 py-2 transition',
+				'mt-2 flex w-full flex-col gap-0.5 rounded-2xl border px-2.5 py-1.5 transition sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:px-2.5 sm:py-1.5',
 				pow > 0
 					? 'border-[color-mix(in_oklab,var(--ui-color-primary-500)_25%,transparent)] bg-primary-500/5'
 					: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/50'
 			)}
 		>
-			<button
-				type="button"
-				onclick={() => (open = true)}
-				aria-expanded={false}
-				title="Proof of Work — open details"
-				class="flex w-28 min-w-0 shrink-0 items-center gap-1.5 rounded-full px-1 py-0.5 transition hover:text-[var(--ui-color-primary-500)] active:scale-95"
-			>
-				<Icon
-					name={miniIcon}
-					class={cn(
-						'size-4 shrink-0',
-						pow > 0 ? 'text-[var(--ui-color-primary-500)]' : 'text-[var(--ui-text-dimmed)]'
-					)}
-				/>
-				<span
-					class={cn(
-						'max-w-[110px] truncate text-[11.5px] font-bold sm:max-w-none',
-						pow > 0 ? 'text-[var(--ui-text)]' : 'text-[var(--ui-text-muted)]'
-					)}
+			<div class="flex items-center justify-between gap-1.5 sm:contents">
+				<button
+					type="button"
+					onclick={() => (open = true)}
+					aria-expanded={false}
+					title="Proof of Work — presets and details"
+					class="order-1 flex shrink-0 items-center gap-1.5 rounded-full px-1 py-0.5 transition hover:text-[var(--ui-color-primary-500)] active:scale-95"
 				>
-					PoW {pow > 0 ? `· ${tier?.label ?? 'Custom'}` : 'off'}
-				</span>
-			</button>
-
-			<!-- Rank track: segments are the visual, an invisible native range input
-			     overlaid on top gives click / drag / keyboard for free. -->
-			<div class="flex-1">
-				<div
-					class="pow-rank-track relative w-full max-w-52"
-					title="Drag to set effort — {tier ? `${tier.label} (${pow} bits)` : `${pow} bits`}"
-				>
-					{#each miniSegments as on, index (index)}
-						<span class={on ? 'is-filled' : ''} aria-hidden="true"></span>
-					{/each}
-					<input
-						type="range"
-						class="pow-rank-input"
-						min="0"
-						max={RANK_MAX}
-						step="1"
-						value={rankValue}
-						oninput={setRank}
-						onchange={setRank}
-						aria-label="Proof of Work effort — drag to change"
+					<Icon
+						name={miniIcon}
+						class={cn(
+							'size-4 shrink-0',
+							pow > 0 ? 'text-[var(--ui-color-primary-500)]' : 'text-[var(--ui-text-dimmed)]'
+						)}
 					/>
-				</div>
+					<span
+						class={cn(
+							'text-[11.5px] font-bold whitespace-nowrap',
+							pow > 0 ? 'text-[var(--ui-text)]' : 'text-[var(--ui-text-muted)]'
+						)}
+					>
+						PoW
+						<span class="hidden sm:inline">
+							{pow > 0 ? `· ${tier?.label ?? 'Custom'}` : 'off'}
+						</span>
+					</span>
+				</button>
+
+				<button
+					type="button"
+					onclick={() => (open = true)}
+					aria-expanded={false}
+					title="Proof of Work — presets and details"
+					class="order-3 flex shrink-0 items-center gap-1 rounded-full px-1 py-0.5 transition hover:text-[var(--ui-color-primary-500)] active:scale-95"
+				>
+					<span
+						class={cn(
+							'hidden font-mono text-[10.5px] whitespace-nowrap sm:inline',
+							pow > 0 ? 'font-semibold text-[var(--ui-text-muted)]' : 'text-[var(--ui-text-dimmed)]'
+						)}
+					>
+						{pow > 0 ? miniReadout : 'drag to mine'}
+					</span>
+					<span
+						class={cn(
+							'font-mono text-[10.5px] whitespace-nowrap sm:hidden',
+							pow > 0 ? 'font-semibold text-[var(--ui-text-muted)]' : 'text-[var(--ui-text-dimmed)]'
+						)}
+					>
+						{pow > 0 ? miniReadoutShort : 'drag to mine'}
+					</span>
+					<Icon
+						name="i-lucide-chevron-down"
+						class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
+					/>
+				</button>
 			</div>
 
-			<button
-				type="button"
-				onclick={() => (open = true)}
-				aria-expanded={false}
-				title="Proof of Work — open details"
-				class="flex min-w-0 shrink-0 items-center gap-1 rounded-full px-1 py-0.5 transition hover:text-[var(--ui-color-primary-500)] active:scale-95"
-			>
-				<span class="truncate font-mono text-[10.5px] text-[var(--ui-text-dimmed)]">
-					{pow > 0 ? `${pow} bits · ${estimateLabel(pow)}` : 'drag to add'}
-				</span>
-				<Icon name="i-lucide-chevron-down" class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]" />
-			</button>
+			<!-- Effort rail: same bit scale and algorithm as the full panel. Full
+			     width on phones, between the labeled sides from sm up. -->
+			<PowSlider
+				bind:bits={pow}
+				{max}
+				size="sm"
+				disabled={mining}
+				bubble={false}
+				label="Proof of Work effort — drag to set bits"
+				class="order-2 w-full sm:min-w-0 sm:flex-1"
+			/>
 		</div>
 	{/if}
 {:else}
@@ -480,9 +463,9 @@
 				</p>
 			{/if}
 		{:else}
-			<!-- ================= Choosing: one tap presets ================= -->
+			<!-- ================= Choosing: one-tap presets + always-on rail ===== -->
 			<div
-				class="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2"
+				class="mt-2.5 grid grid-cols-3 gap-1.5"
 				role="radiogroup"
 				aria-label="Proof of Work effort"
 			>
@@ -494,160 +477,97 @@
 						title={preset.hint}
 						onclick={() => applyPreset(preset.bits)}
 						class={cn(
-							'relative flex flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2.5 text-center transition active:scale-[0.97] sm:py-3',
-							effCompact ? 'min-h-[76px]' : 'min-h-[84px]',
+							'flex min-w-0 items-center gap-1.5 rounded-lg border px-1.5 py-1.5 text-left transition active:scale-[0.97] sm:gap-2 sm:px-2 sm:py-2',
 							activePreset?.id === preset.id
-								? 'border-[color-mix(in_oklab,var(--ui-color-primary-500)_50%,transparent)] bg-[color-mix(in_oklab,var(--ui-color-primary-500)_13%,transparent)] text-[var(--ui-color-primary-500)] shadow-[0_0_18px_-6px_color-mix(in_oklab,var(--ui-color-primary-500)_45%,transparent)]'
+								? 'border-[color-mix(in_oklab,var(--ui-color-primary-500)_50%,transparent)] bg-[color-mix(in_oklab,var(--ui-color-primary-500)_13%,transparent)] text-[var(--ui-color-primary-500)] shadow-[0_0_16px_-6px_color-mix(in_oklab,var(--ui-color-primary-500)_45%,transparent)]'
 								: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_25%,transparent)] hover:bg-[color-mix(in_oklab,var(--ui-color-primary-500)_5%,transparent)] hover:text-[var(--ui-color-primary-500)]'
 						)}
 					>
-						{#if activePreset?.id === preset.id}
-							<span class="absolute top-1.5 right-1.5" aria-hidden="true">
-								<Icon name="i-lucide-circle-check" class="size-4" />
+						<Icon name={preset.icon} class="size-[17px] shrink-0 sm:size-[19px]" />
+						<span class="min-w-0 leading-tight">
+							<span class="block truncate text-[11px] font-bold sm:text-[12px]">
+								{preset.label}
 							</span>
-						{/if}
-						<Icon name={preset.icon} class="size-5 sm:size-6" />
-						<span class="text-[11.5px] font-bold sm:text-[12.5px]">{preset.label}</span>
-						<span class="font-mono text-[9.5px] text-[var(--ui-text-dimmed)]"
-							>{preset.bits} bits</span
-						>
-						<span class="text-[9.5px] font-semibold text-[var(--ui-text-dimmed)]">
-							{estimateLabel(preset.bits)}
+							{#if preset.bits === 0}
+								<span class="block truncate font-mono text-[9px] text-[var(--ui-text-dimmed)]">
+									no mining
+								</span>
+							{:else}
+								<!-- Phone widths get bits and time on two tiny lines; a single
+								     "20b · ≈ 2 s" line truncates in a 90px card. -->
+								<span class="block font-mono text-[9px] text-[var(--ui-text-dimmed)] sm:hidden">
+									{preset.bits}b
+								</span>
+								<span class="block font-mono text-[9px] text-[var(--ui-text-dimmed)] sm:hidden">
+									{estimateLabel(preset.bits)}
+								</span>
+								<span
+									class="hidden truncate font-mono text-[9.5px] text-[var(--ui-text-dimmed)] sm:block"
+								>
+									{preset.bits}b · {estimateLabel(preset.bits)}
+								</span>
+							{/if}
 						</span>
 					</button>
 				{/each}
 			</div>
 
-			<!-- Expectation setting: what happens when they hit post. -->
-			<p class="mt-2.5 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
-				{#if pow > 0}
-					Mining starts after you post — <span class="font-semibold text-[var(--ui-text-muted)]"
-						>{estimateLabel(pow)}</span
-					>
-					{calibrated ? 'on this device' : '(rough guess — your first mined note calibrates it)'}.
-				{:else}
-					Publishes instantly. Most people pick
-					<button
-						type="button"
-						onclick={() => applyPreset(20)}
-						class="font-semibold text-[var(--ui-color-primary-500)] underline decoration-dotted underline-offset-2 hover:decoration-solid"
-						>Shielded · 20 bits</button
-					>
-					to keep spam bots out.
-				{/if}
-			</p>
-
-			<!-- Power users: precise bits behind a disclosure, but the controls
-			     are tap-first — ±1 steppers and tier jumps, not just a drag. -->
-			<div class="mt-2">
+			<!-- The exact bits are no longer hidden behind a disclosure: the rail is
+			     a real slider, flanked by ±1 steppers for precise, tap-only use. -->
+			<div class="mt-2.5 flex items-center gap-1">
 				<button
 					type="button"
-					onclick={() => (advanced = !advanced)}
-					aria-expanded={advanced}
-					class="flex items-center gap-1 text-[10.5px] font-bold text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-color-primary-500)]"
+					onclick={() => nudgePow(-1)}
+					disabled={pow <= 0 || mining}
+					aria-label="Lower difficulty by one bit"
+					title="One bit less"
+					class="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] transition hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_35%,transparent)] hover:text-[var(--ui-color-primary-500)] active:scale-95 disabled:pointer-events-none disabled:opacity-30"
 				>
-					<Icon
-						name={advanced ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'}
-						class="size-3"
-					/>
-					Fine-tune difficulty
-					<span class="font-mono font-semibold">· {pow === 0 ? 'off' : `${pow} bits`}</span>
+					<Icon name="i-lucide-minus" class="size-4" />
 				</button>
-				{#if advanced}
-					<div class="mt-1.5 rounded-lg bg-[var(--ui-bg-muted)] p-2.5">
-						<!-- 1-bit stepper: a tap is faster and more precise than dragging. -->
-						<div class="flex items-center gap-2">
-							<button
-								type="button"
-								onclick={() => nudgePow(-1)}
-								disabled={pow <= 0}
-								aria-label="Lower difficulty by one bit"
-								class="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] transition hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_35%,transparent)] hover:text-[var(--ui-color-primary-500)] active:scale-95 disabled:pointer-events-none disabled:opacity-30"
-							>
-								<Icon name="i-lucide-minus" class="size-4" />
-							</button>
-							<div class="min-w-0 flex-1 text-center leading-tight">
-								<p class="font-mono text-[13px] font-bold text-[var(--ui-color-primary-500)]">
-									{pow} bits
-									<span class="font-sans text-[10px] font-semibold text-[var(--ui-text-muted)]">
-										· {pow === 0 ? 'mining off' : (tier?.label ?? 'Custom')}
-									</span>
-								</p>
-								<p class="mt-0.5 text-[10px] text-[var(--ui-text-dimmed)]">
-									{estimateLabel(pow)}{calibrated ? ' on this device' : ' (estimate)'}
-								</p>
-							</div>
-							<button
-								type="button"
-								onclick={() => nudgePow(1)}
-								disabled={pow >= max}
-								aria-label="Raise difficulty by one bit"
-								class="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] transition hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_35%,transparent)] hover:text-[var(--ui-color-primary-500)] active:scale-95 disabled:pointer-events-none disabled:opacity-30"
-							>
-								<Icon name="i-lucide-plus" class="size-4" />
-							</button>
-						</div>
-						<input
-							type="range"
-							min="0"
-							{max}
-							bind:value={pow}
-							class="pow-slider mt-2 w-full"
-							aria-label="Proof of Work difficulty"
-						/>
-						<div
-							class="mt-1 flex justify-between font-mono text-[9px] text-[var(--ui-text-dimmed)]"
-							aria-hidden="true"
-						>
-							<span>0</span><span>{Math.round(max / 2)}</span><span>{max}</span>
-						</div>
-						<!-- Named jumps: no pixel-hunting for the common bands. -->
-						<div class="mt-2 flex flex-wrap gap-1">
-							{#each QUICK_JUMPS as jump (jump.bits)}
-								<button
-									type="button"
-									onclick={() => (pow = jump.bits)}
-									aria-pressed={pow === jump.bits}
-									title={`${jump.bits} bits · ${jump.label} · ${estimateLabel(jump.bits)}`}
-									class={cn(
-										'rounded-full border px-2 py-1 text-[10px] font-bold transition active:scale-95',
-										pow === jump.bits
-											? 'border-[color-mix(in_oklab,var(--ui-color-primary-500)_45%,transparent)] bg-[color-mix(in_oklab,var(--ui-color-primary-500)_12%,transparent)] text-[var(--ui-color-primary-500)]'
-											: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_30%,transparent)] hover:text-[var(--ui-color-primary-500)]'
-									)}
-								>
-									<span class="font-mono">{jump.bits}</span>
-									{jump.label}
-								</button>
-							{/each}
-						</div>
-					</div>
-				{/if}
+				<PowSlider
+					bind:bits={pow}
+					{max}
+					disabled={mining}
+					label="Proof of Work difficulty"
+					class="min-w-0 flex-1"
+				/>
+				<button
+					type="button"
+					onclick={() => nudgePow(1)}
+					disabled={pow >= max || mining}
+					aria-label="Raise difficulty by one bit"
+					title="One bit more"
+					class="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] transition hover:border-[color-mix(in_oklab,var(--ui-color-primary-500)_35%,transparent)] hover:text-[var(--ui-color-primary-500)] active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+				>
+					<Icon name="i-lucide-plus" class="size-4" />
+				</button>
 			</div>
 
-			<!-- Preview: what the mined ID will look like. -->
-			<div
-				class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-[var(--ui-bg-muted)] px-2.5 py-2"
-			>
-				<HashViz bits={hashvizBits} {mining} class="hash-viz-lg" />
-				{#if pow > 0}
-					<p
-						class="min-w-0 flex-1 font-mono text-[10px] text-[var(--ui-text-dimmed)]"
-						aria-label="Preview of the mined note ID"
-					>
-						ID starts with
-						<span
-							class="font-bold text-[var(--ui-color-primary-500)] [text-shadow:0_0_5px_color-mix(in_oklab,var(--ui-color-primary-500)_55%,transparent)]"
+			<!-- One line of context instead of two stacked paragraphs: what happens
+			     on publish, plus the shape of the mined ID. -->
+			<div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+				<!-- Decorative on phones: the "00000" text below already says it all. -->
+				<HashViz bits={hashvizBits} {mining} class="hidden sm:inline-flex" />
+				<p class="min-w-0 flex-1 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+					{#if pow > 0}
+						<span class="font-mono font-semibold text-[var(--ui-text-muted)]"
+							>ID {zeroPrefix}·xxxx…</span
 						>
-							{'0'.repeat(Math.min(Math.floor(pow / 4), 8))}
-						</span>
-						<span aria-hidden="true">·xxxx…</span>
-					</p>
-				{:else}
-					<p class="flex-1 text-[10px] text-[var(--ui-text-dimmed)]">
-						Pick an effort to see the mined ID preview.
-					</p>
-				{/if}
+						— mined after you post, {estimateLabel(pow)}{calibrated
+							? ' on this device'
+							: ' (estimate)'}.
+					{:else}
+						<span class="font-semibold text-[var(--ui-text-muted)]">Publishes instantly.</span>
+						<button
+							type="button"
+							onclick={() => applyPreset(20)}
+							class="font-semibold text-[var(--ui-color-primary-500)] underline decoration-dotted underline-offset-2 hover:decoration-solid"
+							>Shielded · 20 bits</button
+						>
+						keeps spam bots out.
+					{/if}
+				</p>
 			</div>
 		{/if}
 

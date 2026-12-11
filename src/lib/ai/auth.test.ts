@@ -25,6 +25,7 @@ function signer(): NostrSigner {
 interface Call {
 	url: string;
 	body: Record<string, unknown> | null;
+	headers: Record<string, string> | null;
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -35,13 +36,18 @@ function setup(options: {
 	verify?: () => Response;
 	refresh?: () => Response;
 	available?: boolean;
+	appKey?: string;
 }) {
 	const calls: Call[] = [];
 	const clock = { now: 1_000_000 };
 	const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = String(input);
 		const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
-		calls.push({ url, body });
+		calls.push({
+			url,
+			body,
+			headers: (init?.headers as Record<string, string> | undefined) ?? null
+		});
 		if (url.endsWith('/v1/auth/challenge')) {
 			return jsonResponse({ challenge: 'chal-1', expiresAt: 'later' });
 		}
@@ -53,12 +59,19 @@ function setup(options: {
 		if (url.endsWith('/v1/auth/refresh')) {
 			return options.refresh?.() ?? jsonResponse({ tokens: tokens('access-2', 'refresh-2') });
 		}
+		if (url.endsWith('/v1/auth/logout-all')) {
+			return jsonResponse({ ok: true, revoked: 1 });
+		}
+		if (url.endsWith('/v1/auth/logout')) {
+			return jsonResponse({ ok: true });
+		}
 		throw new Error(`unexpected url ${url}`);
 	};
 	const store = memoryStore();
 	const auth = new BdgoAuth({
 		baseUrl: 'https://ai.test',
 		appId: 'bitos',
+		...(options.appKey ? { appKey: options.appKey } : {}),
 		signer: () =>
 			options.available === false
 				? {
@@ -142,7 +155,11 @@ describe('BdgoAuth', () => {
 			now: () => 1,
 			fetchImpl: async (input, init) => {
 				const url = String(input);
-				calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
+				calls.push({
+					url,
+					body: init?.body ? JSON.parse(String(init.body)) : null,
+					headers: (init?.headers as Record<string, string> | undefined) ?? null
+				});
 				if (url.endsWith('/v1/auth/refresh'))
 					return jsonResponse({ tokens: tokens('access-9', 'r9') });
 				return jsonResponse({}, 500);
@@ -155,6 +172,41 @@ describe('BdgoAuth', () => {
 	it('refuses to log in without an available signer', async () => {
 		const { auth } = setup({ available: false });
 		await expect(auth.token()).rejects.toMatchObject({ code: 'auth_error' });
+	});
+
+	it('sends X-App-Key at sign-in when configured', async () => {
+		const { auth, calls } = setup({ appKey: 'app-secret' });
+		await auth.token();
+		const verify = calls.find((call) => call.url.endsWith('/v1/auth/verify'));
+		expect(verify?.headers?.['X-App-Key']).toBe('app-secret');
+	});
+
+	it('logout() revokes the refresh session and clears storage', async () => {
+		const { auth, calls, store } = setup({});
+		await auth.token();
+		await auth.logout();
+
+		const logout = calls.find((call) => call.url.endsWith('/v1/auth/logout'));
+		expect(logout?.body).toEqual({ refreshToken: 'refresh-1' });
+		expect(store.getItem('bitos:ai:auth')).toBeNull();
+		expect(auth.hasSession).toBe(false);
+	});
+
+	it('logoutAll() refreshes, then revokes every session with the Bearer token', async () => {
+		const { auth, calls, store } = setup({});
+		await auth.token();
+		await auth.logoutAll();
+
+		expect(calls.map((call) => call.url)).toEqual([
+			'https://ai.test/v1/auth/challenge',
+			'https://ai.test/v1/auth/verify',
+			'https://ai.test/v1/auth/refresh',
+			'https://ai.test/v1/auth/logout-all'
+		]);
+		const logoutAll = calls.find((call) => call.url.endsWith('/v1/auth/logout-all'));
+		expect(logoutAll?.headers?.Authorization).toBe('Bearer access-2');
+		expect(store.getItem('bitos:ai:auth')).toBeNull();
+		expect(auth.hasSession).toBe(false);
 	});
 
 	it('clear() drops the cached session and storage', async () => {

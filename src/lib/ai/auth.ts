@@ -34,6 +34,8 @@ type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export interface BdgoAuthOptions {
 	baseUrl: string;
 	appId: string;
+	/** Required on `/v1/auth/verify` when the service enforces app keys. */
+	appKey?: string;
 	/** Injected in tests; defaults to the app's active account signer. */
 	signer?: () => NostrSigner;
 	fetchImpl?: Fetcher;
@@ -53,6 +55,7 @@ function browserStorage(): KeyValueStore | null {
 export class BdgoAuth {
 	private readonly baseUrl: string;
 	private readonly appId: string;
+	private readonly appKey: string | null;
 	private readonly fetchImpl: Fetcher;
 	private readonly storage: KeyValueStore | null;
 	private readonly now: () => number;
@@ -66,6 +69,7 @@ export class BdgoAuth {
 	constructor(options: BdgoAuthOptions) {
 		this.baseUrl = options.baseUrl.replace(/\/+$/, '');
 		this.appId = options.appId;
+		this.appKey = options.appKey?.trim() || null;
 		this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
 		this.storage = options.storage === undefined ? browserStorage() : options.storage;
 		this.now = options.now ?? (() => Date.now());
@@ -105,6 +109,63 @@ export class BdgoAuth {
 		this.refreshToken = null;
 		this.pending = null;
 		this.storage?.removeItem(STORAGE_KEY);
+	}
+
+	/**
+	 * Revoke this device's refresh session server-side, then clear locally.
+	 * Safe to call when already signed out; network failures are ignored.
+	 */
+	async logout(): Promise<void> {
+		const refreshToken = this.refreshToken;
+		if (refreshToken) {
+			try {
+				await this.fetchImpl(`${this.baseUrl}/v1/auth/logout`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+					body: JSON.stringify({ refreshToken })
+				});
+			} catch {
+				/* best effort: local clear still signs this device out */
+			}
+		}
+		this.clear();
+	}
+
+	/**
+	 * Revoke every refresh session for this account. Refreshes once to obtain a
+	 * valid Bearer token; if that fails, falls back to revoking this session.
+	 */
+	async logoutAll(): Promise<void> {
+		const refreshToken = this.refreshToken;
+		let accessToken = this.accessToken;
+		if (refreshToken) {
+			try {
+				accessToken = await this.refresh(refreshToken);
+			} catch {
+				/* keep the existing access token if still present */
+			}
+		}
+
+		if (accessToken) {
+			try {
+				await this.fetchImpl(`${this.baseUrl}/v1/auth/logout-all`, {
+					method: 'POST',
+					headers: {
+						Accept: 'application/json',
+						Authorization: `Bearer ${accessToken}`
+					}
+				});
+				this.clear();
+				return;
+			} catch {
+				/* fall back to revoking this session only */
+			}
+		}
+		if (refreshToken) {
+			await this.logout();
+			return;
+		}
+		this.clear();
 	}
 
 	private async obtain(forceRefresh: boolean): Promise<string> {
@@ -158,7 +219,11 @@ export class BdgoAuth {
 
 		const verifyResponse = await this.fetchImpl(`${this.baseUrl}/v1/auth/verify`, {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+			headers: {
+				'Content-Type': 'application/json',
+				Accept: 'application/json',
+				...(this.appKey ? { 'X-App-Key': this.appKey } : {})
+			},
 			body: JSON.stringify({
 				event,
 				challenge: challengeBody.challenge,

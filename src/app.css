@@ -1810,73 +1810,146 @@ html[data-reduced-motion='true'] *::after {
 		height: 16px;
 		border-radius: 1.5px;
 	}
-	/* Quick-rank drag track inside the mini PoW pill: 21 slim tick marks
-	 * spread across the track (1 tick ≈ 1 bit, 0–20); an invisible native
-	 * range input overlaid on top provides click / drag / keyboard scrubbing
-	 * for free. Width comes from utility classes on the element (max-w-52
-	 * w-full inside a flex-1 wrapper). */
-	.pow-rank-track {
+	/* PoW effort rail (shared by the composer panel and the comment bar).
+	 * A painted track + fill + thumb, with a transparent native range input on
+	 * top as the interaction layer, so click, drag, touch and keyboard all
+	 * behave natively while the control looks and feels like a real slider.
+	 * The thumb travel is inset by half its width to match the native range
+	 * mapping exactly — no drift between finger and knob. */
+	.pow-rail {
+		--pow-thumb: 18px;
+		--pow-inset: calc(var(--pow-thumb) / 2);
+		--pow-knob: calc(var(--pow-inset) + (100% - var(--pow-thumb)) * var(--pow-frac, 0));
+		position: relative;
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		height: 16px;
-		border-radius: 999px;
+		min-width: 0;
+		padding-block: 10px;
+		user-select: none;
+		-webkit-user-select: none;
 	}
-	/* Thin baseline under the ticks so the ruler reads as a slider track. */
-	.pow-rank-track::before {
-		content: '';
+	.pow-rail.is-sm {
+		--pow-thumb: 16px;
+		padding-block: 9px;
+	}
+	.pow-rail-body {
+		position: relative;
+		width: 100%;
+		height: 18px;
+	}
+	.pow-rail-track,
+	.pow-rail-fill {
 		position: absolute;
-		left: 1px;
-		right: 1px;
 		top: 50%;
-		height: 2px;
+		left: 0;
+		height: 6px;
 		transform: translateY(-50%);
 		border-radius: 999px;
-		background: var(--ui-text-dimmed);
-		opacity: 0.3;
 		pointer-events: none;
 	}
-	.pow-rank-track > span {
-		position: relative;
-		flex: 0 0 3px;
-		width: 3px;
-		height: 100%;
+	.pow-rail-track {
+		right: 0;
+		background: color-mix(in oklab, var(--ui-text-muted) 18%, transparent);
+		box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%);
+	}
+	.pow-rail-fill {
+		width: var(--pow-knob);
+		background: linear-gradient(
+			90deg,
+			color-mix(in oklab, var(--ui-color-primary-500) 70%, transparent),
+			var(--ui-color-primary-500)
+		);
+		box-shadow: 0 0 10px color-mix(in oklab, var(--ui-color-primary-500) 30%, transparent);
+	}
+	.pow-rail-tick {
+		position: absolute;
+		top: 50%;
+		width: 1px;
+		height: 8px;
+		transform: translate(-50%, -50%);
+		border-radius: 1px;
+		background: color-mix(in oklab, var(--ui-text-dimmed) 55%, transparent);
+		pointer-events: none;
+	}
+	.pow-rail-tick.is-strong {
+		width: 1.5px;
+		height: 12px;
+		background: color-mix(in oklab, var(--ui-text-muted) 70%, transparent);
+	}
+	.pow-rail-thumb {
+		position: absolute;
+		top: 50%;
+		left: var(--pow-knob);
+		width: var(--pow-thumb);
+		height: var(--pow-thumb);
+		transform: translate(-50%, -50%);
 		border-radius: 999px;
-		background: var(--ui-text-dimmed);
-		opacity: 0.45;
-		transition:
-			opacity 0.15s ease,
-			box-shadow 0.15s ease,
-			transform 0.15s ease;
+		background: var(--ui-bg-elevated, var(--surface-bg));
+		border: 3px solid var(--ui-color-primary-500);
+		box-shadow:
+			0 1px 4px rgb(0 0 0 / 18%),
+			0 0 10px color-mix(in oklab, var(--ui-color-primary-500) 35%, transparent);
 		pointer-events: none;
+		transition:
+			transform 0.12s ease,
+			box-shadow 0.12s ease;
 	}
-	.pow-rank-track > span.is-filled {
-		background: var(--ui-color-primary-500);
-		opacity: 1;
-		box-shadow: 0 0 6px color-mix(in oklab, var(--ui-color-primary-500) 45%, transparent);
+	.pow-rail:hover .pow-rail-thumb,
+	.pow-rail:has(.pow-rail-input:active) .pow-rail-thumb {
+		transform: translate(-50%, -50%) scale(1.12);
+		box-shadow:
+			0 1px 6px rgb(0 0 0 / 22%),
+			0 0 14px color-mix(in oklab, var(--ui-color-primary-500) 50%, transparent);
 	}
-	.pow-rank-track:hover > span {
-		opacity: 0.75;
+	.pow-rail:has(.pow-rail-input:focus-visible) .pow-rail-thumb {
+		outline: 2px solid color-mix(in oklab, var(--ui-color-primary-500) 45%, transparent);
+		outline-offset: 2px;
 	}
-	.pow-rank-track:hover > span.is-filled {
-		opacity: 1;
-		transform: scaleY(1.15);
+	/* Live value bubble: follows the knob, clamped so it never leaves the rail. */
+	.pow-rail-bubble {
+		position: absolute;
+		bottom: calc(50% + 10px);
+		left: clamp(2.4rem, var(--pow-knob), calc(100% - 2.4rem));
+		transform: translateX(-50%);
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--ui-bg-elevated, var(--surface-bg));
+		border: 1px solid color-mix(in oklab, var(--ui-color-primary-500) 28%, transparent);
+		box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+		color: var(--ui-text);
+		font-size: 9.5px;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		pointer-events: none;
+		z-index: 2;
 	}
-	.pow-rank-input {
+	.pow-rail-input {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 		margin: 0;
 		opacity: 0;
-		cursor: ew-resize;
+		cursor: grab;
+		touch-action: none;
 		appearance: none;
 		-webkit-appearance: none;
 		background: transparent;
 	}
-	.pow-rank-track:has(.pow-rank-input:focus-visible) {
-		outline: 2px solid color-mix(in oklab, var(--ui-color-primary-500) 55%, transparent);
-		outline-offset: 2px;
+	.pow-rail-input:active {
+		cursor: grabbing;
+	}
+	.pow-rail.is-disabled {
+		opacity: 0.55;
+	}
+	.pow-rail.is-disabled .pow-rail-input {
+		pointer-events: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pow-rail-thumb {
+			transition: none;
+		}
 	}
 	/* Pickaxe wiggle while the note is being mined. */
 	.pow-pick-swing {
@@ -2006,34 +2079,6 @@ html[data-reduced-motion='true'] *::after {
 	}
 	:where(.dark) .icon-btn {
 		color: var(--ui-color-primary-300);
-	}
-
-	/* PoW difficulty range slider. */
-	.pow-slider {
-		-webkit-appearance: none;
-		appearance: none;
-		height: 4px;
-		background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
-		border-radius: 2px;
-		outline: none;
-	}
-	.pow-slider::-webkit-slider-thumb {
-		-webkit-appearance: none;
-		width: 16px;
-		height: 16px;
-		background: var(--ui-color-primary-500);
-		border-radius: 50%;
-		cursor: pointer;
-		box-shadow: 0 0 12px color-mix(in oklab, var(--ui-color-primary-500) 45%, transparent);
-	}
-	.pow-slider::-moz-range-thumb {
-		width: 16px;
-		height: 16px;
-		background: var(--ui-color-primary-500);
-		border-radius: 50%;
-		cursor: pointer;
-		border: none;
-		box-shadow: 0 0 12px color-mix(in oklab, var(--ui-color-primary-500) 45%, transparent);
 	}
 
 	/* Premium post / explore / relay card. */

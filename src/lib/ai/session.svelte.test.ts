@@ -48,6 +48,7 @@ vi.mock('./mcp/registry.svelte', () => ({
 }));
 
 vi.mock('./transport/registry', () => ({
+	aiAuth: { logout: vi.fn(async () => {}) },
 	createAdapter: () => ({
 		id: 'bdgo' as const,
 		listModels: async () => [],

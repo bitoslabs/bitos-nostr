@@ -24,6 +24,7 @@
 		mediaLoaded,
 		busy,
 		canPost,
+		signedIn = true,
 		progressLabel,
 		progress,
 		phase,
@@ -44,6 +45,8 @@
 		mediaLoaded: boolean;
 		busy: boolean;
 		canPost: boolean;
+		/** Guests can compose and export; publishing needs a Nostr key. */
+		signedIn?: boolean;
 		progressLabel: string;
 		progress: number;
 		phase: MemeStudioPhase;
@@ -203,21 +206,32 @@
 			<Icon name="i-lucide-download" class="size-4" />
 			<span>{exportActionLabel}</span>
 		</button>
-		<button
-			type="button"
-			onclick={onPublish}
-			disabled={!canPost || busy}
-			title={publishActionLabel}
-			class="inline-flex h-9 items-center gap-2 rounded-full bg-warm-500 px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-5"
-		>
-			{#if busy}
-				<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-				{progressLabel || 'Working…'}{#if phase === 'rendering' || phase === 'uploading'}
-					· {Math.round(progress)}%{/if}
-			{:else}
-				<Icon name="i-lucide-send" class="size-4" />
-				{publishActionLabel}
-			{/if}
-		</button>
+		{#if signedIn}
+			<button
+				type="button"
+				onclick={onPublish}
+				disabled={!canPost || busy}
+				title={publishActionLabel}
+				class="inline-flex h-9 items-center gap-2 rounded-full bg-warm-500 px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-5"
+			>
+				{#if busy}
+					<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+					{progressLabel || 'Working…'}{#if phase === 'rendering' || phase === 'uploading'}
+						· {Math.round(progress)}%{/if}
+				{:else}
+					<Icon name="i-lucide-send" class="size-4" />
+					{publishActionLabel}
+				{/if}
+			</button>
+		{:else}
+			<a
+				href="/welcome"
+				title="Publishing needs a Nostr key — the export still works"
+				class="inline-flex h-9 items-center gap-2 rounded-full bg-warm-500 px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 sm:px-5"
+			>
+				<Icon name="i-lucide-log-in" class="size-4" />
+				Sign in to publish
+			</a>
+		{/if}
 	</div>
 </footer>

@@ -5,7 +5,7 @@
  * BYO: any OpenAI-compatible endpoint, billed by that vendor with the
  * creator's own key (device-local, never synced).
  */
-import { AI_APP_ID, AI_MOCK, AI_SERVICE_URL } from '../config';
+import { AI_APP_ID, AI_APP_KEY, AI_MOCK, AI_SERVICE_URL } from '../config';
 import { BdgoAuth } from '../auth';
 import { BdgoAdapter } from './bdgo';
 import { MockAdapter } from './mock';
@@ -15,7 +15,11 @@ import { aiSettings } from '../settings.svelte';
 import { providerKeys } from '../provider-keys.svelte';
 
 /** Shared auth so the JWT is reused across panel mounts and tricks. */
-export const aiAuth = new BdgoAuth({ baseUrl: AI_SERVICE_URL, appId: AI_APP_ID });
+export const aiAuth = new BdgoAuth({
+	baseUrl: AI_SERVICE_URL,
+	appId: AI_APP_ID,
+	appKey: AI_APP_KEY
+});
 
 /** The mock keeps per-order state, so it must be one instance per page. */
 let mockAdapter: MockAdapter | null = null;

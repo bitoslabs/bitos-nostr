@@ -13,7 +13,7 @@ import { consentAllows, restoreMemeAiConsent, revokeCloudAi } from './consent';
 import { mcpRegistry } from './mcp/registry.svelte';
 import { findSecrets, redactForProvider } from './redact';
 import { aiSettings, resolveAiLang } from './settings.svelte';
-import { createAdapter } from './transport/registry';
+import { aiAuth, createAdapter } from './transport/registry';
 import {
 	AiError,
 	type AiChatMessage,
@@ -169,6 +169,8 @@ class AiSessionStore {
 	/** Revoke cloud AI and drop everything that depended on it. */
 	revoke(): void {
 		this.clear();
+		// Best effort: also revoke the service-side refresh session.
+		void aiAuth.logout();
 		revokeCloudAi();
 	}
 

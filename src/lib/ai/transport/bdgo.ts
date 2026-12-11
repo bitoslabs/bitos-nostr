@@ -3,8 +3,8 @@
  *
  * Contract notes that are easy to get wrong:
  *  - the JWT carries the app id, so `X-App-Id` is not sent on this path;
- *  - every metered call needs a fresh `X-Request-Id` — the service uses it as
- *    the billing idempotency key (`ai:<requestId>`);
+ *  - `X-Request-Id` is for log correlation only; the service generates its own
+ *    billing idempotency key, so reusing a request id must not affect charges;
  *  - `tool_call.arguments` arrives as a JSON *string*;
  *  - `usage.freeTier` is a boolean here (an object in `/v1/billing/balance`).
  */
