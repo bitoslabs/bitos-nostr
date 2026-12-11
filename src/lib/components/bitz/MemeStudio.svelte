@@ -140,10 +140,13 @@
 	import { SFX_LABELS as sfxLabels, SFX_DURATIONS as sfxDurations } from '$lib/meme/sound-catalog';
 	import { cueTrackDurationSec } from '$lib/meme/cue-track';
 	import {
+		clipExportWindows,
 		clipsDuration,
+		clipsExportDurationSec,
 		makeVideoClip,
 		moveClip,
 		removeClip,
+		retimeCuesToClips,
 		sourceTimeAt,
 		splitClipAt,
 		timelineTimeAt,
@@ -1172,6 +1175,15 @@
 				const end = Math.max(start + 0.5, Math.min(change.endSec, duration));
 				trimStartSec = start;
 				trimEndSec = end;
+				// Expert mode exports the clip list, not the trim window — collapse it
+				// to the single approved window so the edit isn't silently ignored.
+				if (expertTimeline && videoClips.length > 0) {
+					const merged = makeVideoClip(start, end);
+					if (merged) {
+						videoClips = [merged];
+						selectedClipId = merged.id;
+					}
+				}
 				if (change.playbackRate) {
 					playbackRate = Math.min(3, Math.max(0.25, change.playbackRate));
 				}
@@ -1841,16 +1853,26 @@
 	);
 	/** Preview + export duration after speed — the number creators care about. */
 	const exportDurationSec = $derived(trimDuration / (playbackRate || 1));
-	/** Export length with speed ramps integrated: the trim span mapped through
-	 *  the window curve, then the base rate — drives the cue-mix length so
-	 *  audio and pixels share one timeline (see speed-track.ts). */
+	/** Expert clip sequence the recorder must replay (null = single trim window).
+	 *  Split/delete/reorder only means something if export replays the list. */
+	const exportClipWindows = $derived(
+		expertTimeline && mediaKind === 'video' && videoClips.length > 0
+			? clipExportWindows(videoClips, meta?.duration ?? 0)
+			: null
+	);
+	/** Export length with speed ramps integrated: the trim span — or the whole
+	 *  clip sequence — mapped through the window curve, then the base rate.
+	 *  Drives the cue-mix length so audio and pixels share one timeline
+	 *  (see speed-track.ts / video-clips.ts). */
 	const mediaSpanExportSec = $derived(
-		mediaMsToExportMs(speedWindows, trimDuration * 1000) / 1000 / (playbackRate || 1)
+		exportClipWindows
+			? clipsExportDurationSec(videoClips, speedWindows, playbackRate)
+			: mediaMsToExportMs(speedWindows, trimDuration * 1000) / 1000 / (playbackRate || 1)
 	);
 	/** Determines NIP-71 kind selection only; rendering is never capped here. */
 	const publicVideoDurationSec = $derived(
 		mediaKind === 'video'
-			? speedWindows.length
+			? speedWindows.length || exportClipWindows
 				? mediaSpanExportSec
 				: exportDurationSec
 			: mediaKind === 'image' && sfxCues.length
@@ -2037,15 +2059,43 @@
 		clampPlayheadToTrimWindow();
 	}
 
-	/** Keep one side of the base video at the red playhead. Video export uses a
-	 * contiguous trim window, so this is a true non-destructive cut: the source
-	 * file stays untouched and the other side can be restored by dragging trim. */
+	/** Keep one side of the base video at the red playhead. Outside expert mode
+	 *  video export uses a contiguous trim window, so this is a true
+	 *  non-destructive cut; in expert mode the clip sequence is what exports,
+	 *  so the cut drops the clips on the far side instead of moving a window
+	 *  the recorder no longer reads. */
 	function cutVideoAtPlayhead(keep: 'before' | 'after'): void {
 		const duration = meta?.duration ?? 0;
+		if (mediaKind !== 'video' || !duration) {
+			toasts.info('Move the playhead inside the video window before cutting');
+			return;
+		}
+		if (expertTimeline && videoClips.length) {
+			const total = clipsDuration(videoClips);
+			const at = Math.max(0, Math.min(stageSeconds, total));
+			if (at <= 0.1 || at >= total - 0.1) {
+				toasts.info('Move the playhead inside the video window before cutting');
+				return;
+			}
+			const next = splitClipAt(videoClips, at);
+			const mapped = sourceTimeAt(next, at);
+			if (next === videoClips || !mapped) {
+				toasts.info('Move the playhead inside a video clip to cut it');
+				return;
+			}
+			// `mapped.clipIndex` is the first half of the split: keep it (and
+			// everything before) for 'before', drop it for 'after'.
+			videoClips =
+				keep === 'before' ? next.slice(0, mapped.clipIndex + 1) : next.slice(mapped.clipIndex + 1);
+			selectedClipId = videoClips[0]?.id ?? null;
+			stageSeconds = Math.min(at, clipsDuration(videoClips));
+			toasts.success(`Kept the ${keep === 'before' ? 'start' : 'end'} of the video`);
+			return;
+		}
 		const at = Math.max(0, Math.min(stageSeconds, duration));
 		const start = trimStartSec;
 		const end = trimEndSec ?? duration;
-		if (mediaKind !== 'video' || !duration || at <= start + 0.1 || at >= end - 0.1) {
+		if (at <= start + 0.1 || at >= end - 0.1) {
 			toasts.info('Move the playhead inside the video window before cutting');
 			return;
 		}
@@ -4982,16 +5032,19 @@
 		await tick();
 		// Cue mix (synth + custom) rides alongside any source audio; attached
 		// inside renderVideoMeme via the extra-track hook below.
-		// Cue mix is built on the EXPORT timeline: media time re-mapped by the
-		// trim window, integrated through any speed ramps, then compressed by
-		// the base playbackRate (cues after trimEnd drop).
-		const exportCues = shiftCuesForExportWithSpeeds(
-			sfxCues,
-			speedWindows,
-			trimStartSec,
-			playbackRate,
-			mediaSpanExportSec
-		);
+		// Cue mix is built on the EXPORT timeline: with clips the cue moves to
+		// its clip's slot (and is dropped when that second was cut); otherwise
+		// media time is re-mapped by the trim window. Both integrate the speed
+		// ramps, then compress by the base playbackRate.
+		const exportCues = exportClipWindows
+			? retimeCuesToClips(sfxCues, videoClips, speedWindows, playbackRate)
+			: shiftCuesForExportWithSpeeds(
+					sfxCues,
+					speedWindows,
+					trimStartSec,
+					playbackRate,
+					mediaSpanExportSec
+				);
 		// Export audio length follows the same curve — ramped spans shrink/grow
 		// the timeline the cues live on.
 		const cueTrack = await cueAudioTrack(mediaSpanExportSec, exportCues, libraryDecodeSound);
@@ -5024,8 +5077,12 @@
 			// Speed ramps ride the media clock too: renderVideoMeme drives the
 			// video's playbackRate through the curve while recording.
 			speedWindows: speedWindows.length ? speedWindows : undefined,
-			trimStartSec: mediaKind === 'video' ? trimStartSec : undefined,
-			trimEndSec: mediaKind === 'video' ? (trimEndSec ?? undefined) : undefined,
+			// Expert timeline: the clip sequence replaces the trim window, so a
+			// split/delete/reorder lands in the file instead of only the preview.
+			clipWindows: exportClipWindows ?? undefined,
+			trimStartSec: mediaKind === 'video' && !exportClipWindows ? trimStartSec : undefined,
+			trimEndSec:
+				mediaKind === 'video' && !exportClipWindows ? (trimEndSec ?? undefined) : undefined,
 			playbackRate: mediaKind === 'video' ? playbackRate : undefined,
 			onProgress: (p) => {
 				progress = p.percent;

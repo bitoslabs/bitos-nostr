@@ -140,7 +140,12 @@ account switcher. Protected prefixes (`lib/auth/access.ts`): `/messages`,
   cards, and a pasted URL grows a live first-frame preview card (display
   only — a failed preview never blocks extraction).
 - Export: canvas WYSIWYG render → JPEG still / MediaRecorder WebM/MP4 / pure-TS
-  GIF encoder (median-cut + LZW).
+  GIF encoder (median-cut + LZW). The expert clip timeline is the export
+  source of truth: `renderVideoMeme` replays the clip windows in list order
+  (pausing the recorder across each seek, so no stale frames are muxed) and
+  cue audio is retimed onto the concatenated clock (`video-clips.ts`
+  `clipExportWindows` / `retimeCuesToClips`) — a split, delete, reorder or
+  "Cut ◀/▶" lands in the file, not just the preview.
 - Creator economy: value-splits manifest (basis points, display-only V1),
   zap-gated template marketplace, AI-provenance disclosure tag, remix chain
   (`remix` tag + compact payload + cycle guard).

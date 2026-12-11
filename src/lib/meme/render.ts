@@ -96,6 +96,13 @@ export interface VideoRenderOptions extends RenderOptions {
 	trimStartSec?: number;
 	/** Export window: stop at trimEndSec (default = source duration). */
 	trimEndSec?: number;
+	/**
+	 * Expert clip sequence: ordered source windows to concatenate. Takes over
+	 * from trimStartSec/trimEndSec — every window plays in order, the recorder
+	 * pauses across each seek (no stale frames muxed), and source time stays
+	 * the clock for overlays/FX/zooms/ramps.
+	 */
+	clipWindows?: Array<{ startSec: number; endSec: number }>;
 	/** Playback rate for the export pass (0.5–2; audio pitch follows). */
 	playbackRate?: number;
 	/**
@@ -579,10 +586,122 @@ export async function grabVideoFrame(
 	});
 }
 
+/** Source windows a clip-sequence export can actually play (ordered, clamped
+ *  to the media length, slivers dropped). */
+export function sequenceWindows(
+	windows: Array<{ startSec: number; endSec: number }> | undefined,
+	durationSec: number
+): Array<{ startSec: number; endSec: number }> | null {
+	if (!windows?.length) return null;
+	const limit = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : Infinity;
+	const out: Array<{ startSec: number; endSec: number }> = [];
+	for (const win of windows) {
+		const startSec = Math.max(0, Math.min(win.startSec, limit));
+		const endSec = Math.min(win.endSec, limit);
+		if (endSec - startSec >= 0.05) out.push({ startSec, endSec });
+	}
+	return out.length ? out : null;
+}
+
+/** Resolve once the element has a decoded frame at `sec` (or the seek budget
+ *  runs out — a stalled seek must not wedge the export). */
+function seekMedia(source: HTMLVideoElement, sec: number): Promise<void> {
+	if (Math.abs(source.currentTime - sec) < 0.02) return Promise.resolve();
+	return new Promise<void>((resolve) => {
+		let settled = false;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			source.removeEventListener('seeked', finish);
+			clearTimeout(timer);
+			resolve();
+		};
+		const timer = setTimeout(finish, 800);
+		source.addEventListener('seeked', finish);
+		source.currentTime = sec;
+	});
+}
+
+/** Play until the media clock reaches `endSec`. rAF (not `timeupdate`) so the
+ *  cut lands within a frame instead of overshooting by up to 250 ms; the
+ *  wall-clock deadline covers background renderers that throttle rAF. */
+function playUntil(source: HTMLVideoElement, endSec: number, signal?: AbortSignal): Promise<void> {
+	return new Promise<void>((resolve) => {
+		let settled = false;
+		let raf = 0;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			cancelAnimationFrame(raf);
+			clearTimeout(fallback);
+			source.removeEventListener('ended', finish);
+			signal?.removeEventListener('abort', finish);
+			source.pause();
+			resolve();
+		};
+		source.addEventListener('ended', finish);
+		signal?.addEventListener('abort', finish);
+		const remainingSec = Math.max(0, endSec - source.currentTime);
+		const fallback = setTimeout(finish, Math.min(remainingSec * 4000 + 4000, 120_000));
+		const tick = () => {
+			if (settled) return;
+			if (source.currentTime >= endSec - 0.04 || source.ended) {
+				finish();
+				return;
+			}
+			raf = requestAnimationFrame(tick);
+		};
+		raf = requestAnimationFrame(tick);
+	});
+}
+
+/**
+ * Replay `windows` back to back, pausing the recorder while the element seeks
+ * so the file holds only the frames the creator kept.
+ */
+async function playClipSequence(
+	windows: Array<{ startSec: number; endSec: number }>,
+	source: HTMLVideoElement,
+	recorder: MediaRecorder,
+	signal: AbortSignal | undefined,
+	onStep: (index: number, doneSec: number) => void,
+	paintFrame: () => void
+): Promise<void> {
+	let doneSec = 0;
+	for (let i = 0; i < windows.length; i++) {
+		if (signal?.aborted) break;
+		const win = windows[i]!;
+		if (i > 0) {
+			if (recorder.state === 'recording') recorder.pause();
+			source.pause();
+			await seekMedia(source, win.startSec);
+			if (signal?.aborted) break;
+			// Draw the post-seek frame BEFORE resuming, otherwise the recorder
+			// can mux a frame from the previous window into the new one.
+			paintFrame();
+			if (recorder.state === 'paused') recorder.resume();
+		} else {
+			source.currentTime = win.startSec;
+			await seekMedia(source, win.startSec);
+			if (signal?.aborted) break;
+		}
+		onStep(i, doneSec);
+		await source.play().catch(() => undefined);
+		await playUntil(source, win.endSec, signal);
+		doneSec += Math.max(0, win.endSec - win.startSec);
+	}
+	source.pause();
+	if (recorder.state === 'paused') recorder.resume();
+}
+
 /**
  * Export a video meme: replays the (muted) source while painting overlays per
  * frame onto a canvas, records the captured stream to a WebM/MP4 blob.
  * Real-time by design — overlay timing windows stay frame-accurate.
+ *
+ * With `clipWindows` it replays an ordered clip sequence instead of one trim
+ * window (expert timeline): each window plays in turn and the recorder pauses
+ * across the seek, so a split/delete/reorder really shows up in the file.
  */
 export async function renderVideoMeme(
 	source: HTMLVideoElement,
@@ -682,11 +801,20 @@ export async function renderVideoMeme(
 	source.playbackRate = ramps
 		? clampNum(rate * rateAt(ramps, source.currentTime * 1000), 0.5, 2)
 		: rate;
-	const startSec = Math.max(0, options.trimStartSec ?? 0);
-	const endSec =
-		options.trimEndSec !== undefined && Number.isFinite(options.trimEndSec)
+	// Expert clip sequence takes over from the single trim window.
+	const sequence = sequenceWindows(options.clipWindows, source.duration);
+	const startSec = sequence ? sequence[0]!.startSec : Math.max(0, options.trimStartSec ?? 0);
+	const endSec = sequence
+		? Infinity
+		: options.trimEndSec !== undefined && Number.isFinite(options.trimEndSec)
 			? Math.min(options.trimEndSec, Number.isFinite(source.duration) ? source.duration : Infinity)
 			: Infinity;
+	const sequenceTotalSec = sequence
+		? sequence.reduce((total, win) => total + (win.endSec - win.startSec), 0)
+		: 0;
+	/** Clip index + finished seconds — progress readout for the sequence path. */
+	let seqIndex = 0;
+	let seqDoneSec = 0;
 	// Duck the speaker monitor while the pass runs (graph audio unaffected).
 	if (monitor) monitor.gain.value = 0;
 	const restore = () => {
@@ -695,7 +823,7 @@ export async function renderVideoMeme(
 		source.playbackRate = 1;
 		if (monitor) monitor.gain.value = 1; // preview sound works again
 	};
-	const paint = () => {
+	const drawFrame = () => {
 		// Speed ramps: re-apply the rate every frame (clamped to the same
 		// 0.5–2 span the base rate uses). Media-timed windows + media-time
 		// paint inputs stay in sync with zero extra bookkeeping.
@@ -728,7 +856,18 @@ export async function renderVideoMeme(
 		if (options.drawingGroups?.length)
 			paintDrawingGroups(ctx, options.drawingGroups, canvas, source.currentTime * 1000);
 		paintAll(ctx, overlays, canvas, source.currentTime * 1000);
-		if (options.onProgress && endSec !== Infinity && endSec > startSec) {
+		if (options.onProgress && sequence) {
+			const win = sequence[Math.min(seqIndex, sequence.length - 1)]!;
+			const inside =
+				Math.min(Math.max(source.currentTime, win.startSec), win.endSec) - win.startSec;
+			options.onProgress({
+				percent: Math.min(
+					100,
+					Math.round(((seqDoneSec + Math.max(0, inside)) / Math.max(sequenceTotalSec, 0.001)) * 100)
+				),
+				deterministic: true
+			});
+		} else if (options.onProgress && endSec !== Infinity && endSec > startSec) {
 			options.onProgress({
 				percent: Math.min(
 					100,
@@ -742,44 +881,64 @@ export async function renderVideoMeme(
 				deterministic: true
 			});
 		}
+	};
+	const paint = () => {
+		drawFrame();
 		requestAnimationFrame(paint);
 	};
-	source.currentTime = startSec;
-	await source.play().catch(() => undefined);
-	recorder.start(250);
-	paint();
-	await new Promise<void>((resolve) => {
-		let settled = false;
-		const finish = () => {
-			if (settled) return;
-			settled = true;
-			source.removeEventListener('ended', finish);
-			source.removeEventListener('timeupdate', onTick);
-			clearTimeout(watchdog);
-			resolve();
-		};
-		const onTick = () => {
-			if (source.currentTime >= endSec - 0.05) {
+	if (sequence) {
+		// Clip sequence: the sequencer owns playback (first window included).
+		recorder.start(250);
+		paint();
+		await playClipSequence(
+			sequence,
+			source,
+			recorder,
+			options.signal,
+			(index, doneSec) => {
+				seqIndex = index;
+				seqDoneSec = doneSec;
+			},
+			drawFrame
+		);
+	} else {
+		source.currentTime = startSec;
+		await source.play().catch(() => undefined);
+		recorder.start(250);
+		paint();
+		await new Promise<void>((resolve) => {
+			let settled = false;
+			const finish = () => {
+				if (settled) return;
+				settled = true;
+				source.removeEventListener('ended', finish);
+				source.removeEventListener('timeupdate', onTick);
+				clearTimeout(watchdog);
+				resolve();
+			};
+			const onTick = () => {
+				if (source.currentTime >= endSec - 0.05) {
+					source.pause();
+					finish();
+				}
+			};
+			source.addEventListener('ended', finish);
+			source.addEventListener('timeupdate', onTick);
+			const abort = () => {
+				options.signal?.removeEventListener('abort', abort);
 				source.pause();
 				finish();
-			}
-		};
-		source.addEventListener('ended', finish);
-		source.addEventListener('timeupdate', onTick);
-		const abort = () => {
-			options.signal?.removeEventListener('abort', abort);
-			source.pause();
-			finish();
-		};
-		options.signal?.addEventListener('abort', abort);
-		// Wall-clock watchdog: hidden/background renderers throttle video
-		// decode, so 'ended'/'timeupdate' can stall forever — the export must
-		// still terminate (expected window + 5s, capped at 2 minutes).
-		const spanSec =
-			(endSec === Infinity ? (Number.isFinite(source.duration) ? source.duration : 30) : endSec) -
-			startSec;
-		const watchdog = setTimeout(finish, Math.min((spanSec / rate) * 1000 + 5000, 120_000));
-	});
+			};
+			options.signal?.addEventListener('abort', abort);
+			// Wall-clock watchdog: hidden/background renderers throttle video
+			// decode, so 'ended'/'timeupdate' can stall forever — the export must
+			// still terminate (expected window + 5s, capped at 2 minutes).
+			const spanSec =
+				(endSec === Infinity ? (Number.isFinite(source.duration) ? source.duration : 30) : endSec) -
+				startSec;
+			const watchdog = setTimeout(finish, Math.min((spanSec / rate) * 1000 + 5000, 120_000));
+		});
+	}
 	recorder.stop();
 	// Same muxer hazard as the in-studio paths: onstop may never fire on
 	// background renderers — race a force-flush instead of wedging forever.
