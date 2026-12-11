@@ -40,6 +40,13 @@
 					var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 					var dark = mode === 'dark' || (mode === 'system' && prefersDark);
 					document.documentElement.classList.toggle('dark', dark);
+					// No-flash rail width: mirror bits:prefs.navRail before first paint.
+					var navRail = 'labeled';
+					if (raw) {
+						var prefs = JSON.parse(raw);
+						if (prefs && prefs.navRail) navRail = prefs.navRail;
+					}
+					document.documentElement.dataset.navRail = navRail;
 				} catch (e) {}
 			})();
 		</script>

@@ -32,6 +32,7 @@
 	import RankExplainer from '$lib/components/feed/RankExplainer.svelte';
 	import { popovers } from '$lib/stores/popovers.svelte';
 	import { toasts } from '$lib/stores/toasts.svelte';
+	import { preferences } from '$lib/theme/preferences.svelte';
 
 	type FeedFilter = 'all' | 'originals' | 'replies' | 'media' | 'liked' | 'mine';
 	const filterOptions: { key: FeedFilter; label: string; icon: string }[] = [
@@ -52,6 +53,12 @@
 
 	let feedScroller: HTMLDivElement | undefined = $state();
 	const filterOpen = $derived(popovers.isOpen(filterMenuId));
+
+	/** Quick appearance switch in the feed toolbar (same convention as PublicShell). */
+	function toggleTheme() {
+		preferences.setMode(preferences.resolvedDark ? 'light' : 'dark');
+	}
+
 	let activeFilters = $state<FeedFilter[]>(['originals']);
 	let feedMode = $state<'foryou' | 'following'>('foryou');
 	let renderedCount = $state(INITIAL_RENDER_COUNT);
@@ -97,8 +104,7 @@
 			seen.add(note.id);
 			// Machine envelopes (encrypted-mesh handshakes, mix beacons, telemetry
 			// probes) are filtered with channel rosters under the same opt-in.
-			const humanReadable =
-				!isProtocolPayload(note.content) && !isMachineEnvelope(note.content);
+			const humanReadable = !isProtocolPayload(note.content) && !isMachineEnvelope(note.content);
 			return feedPreferences.state.showProtocolNotes || humanReadable;
 		});
 	});
@@ -786,7 +792,7 @@
 						</button>
 						<a
 							href="/discover"
-							class="text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] block size-4 xl:hidden"
+							class="block size-4 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] xl:hidden"
 							aria-label="Search Discover"
 							title="Search Discover"
 						>
@@ -794,11 +800,23 @@
 						</a>
 						<button
 							type="button"
+							onclick={toggleTheme}
+							class="text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
+							aria-label="Toggle light or dark theme"
+							title={preferences.resolvedDark ? 'Switch to light theme' : 'Switch to dark theme'}
+						>
+							<Icon name="i-lucide-sun" class="size-4 dark:hidden" />
+							<Icon name="i-lucide-moon" class="hidden size-4 dark:block" />
+						</button>
+						<button
+							type="button"
 							onclick={(e) => {
 								e.stopPropagation();
 								popovers.toggle(filterMenuId);
 							}}
-							class="text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] size-4 {!activeFilters.includes('all') || activeFilters.length > 1
+							class="size-4 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] {!activeFilters.includes(
+								'all'
+							) || activeFilters.length > 1
 								? 'is-active text-primary-500'
 								: ''}"
 							aria-label="Filters"

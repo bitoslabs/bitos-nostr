@@ -3,7 +3,8 @@
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import GifPicker, { type GifChoice } from '$lib/components/feed/GifPicker.svelte';
 	import MemeSvgIconPicker from '$lib/components/bitz/MemeSvgIconPicker.svelte';
-	import { STICKER_PACKS, isEmojiOnly } from '$lib/meme/stickers';
+	import { STICKER_PACKS, isEmojiOnly, searchStickers } from '$lib/meme/stickers';
+	import { stickerRecents, type RecentSticker } from '$lib/stores/sticker-recents.svelte';
 	import {
 		parseEmojiPack,
 		rankEmojiPacks,
@@ -41,6 +42,8 @@
 	 */
 	let {
 		open = $bindable(false),
+		/** Render the whole hub inside the studio tool panel instead of a dialog. */
+		inline = false,
 		/** Glyph emoji pick → text-overlay sticker. */
 		onAdd,
 		/** Custom (kind-30030) emoji pick → image layer. */
@@ -57,6 +60,7 @@
 		layerSlots = 6
 	}: {
 		open?: boolean;
+		inline?: boolean;
 		onAdd: (emoji: string) => void;
 		onPickCustom?: (emoji: NostrEmoji) => void;
 		onPickSvg?: (icon: { name: string; url: string }) => void;
@@ -71,6 +75,34 @@
 
 	// ---- emoji (glyph) source -------------------------------------------------
 	let customSticker = $state('');
+	/** Curated-sticker search (keyword table, not pack labels). */
+	let emojiQuery = $state('');
+	const emojiResults = $derived(searchStickers(emojiQuery));
+
+	/** Every pick records into recents first, so the strip works across tabs. */
+	function pickGlyph(emoji: string): void {
+		stickerRecents.record({ kind: 'glyph', value: emoji });
+		onAdd(emoji);
+	}
+	function pickCustomEmoji(emoji: NostrEmoji): void {
+		stickerRecents.record({ kind: 'image', url: emoji.url, name: emoji.name });
+		onPickCustom?.(emoji);
+	}
+	function pickSvgIcon(icon: { name: string; url: string }): void {
+		stickerRecents.record({ kind: 'image', url: icon.url, name: icon.name });
+		onPickSvg?.(icon);
+	}
+	function pickGif(gif: GifChoice): void {
+		stickerRecents.record({ kind: 'image', url: gif.url, name: gif.title ?? 'gif' });
+		onPickGif?.(gif);
+	}
+	function useRecent(entry: RecentSticker): void {
+		if (entry.kind === 'glyph') {
+			onAdd(entry.value);
+			return;
+		}
+		onPickCustom?.({ name: entry.name, url: entry.url });
+	}
 
 	function addCustom(): void {
 		const text = customSticker.trim();
@@ -79,7 +111,7 @@
 			toasts.error('Stickers are emoji only — paste or type emoji (😂🔥💀)');
 			return;
 		}
-		onAdd(text);
+		pickGlyph(text);
 		customSticker = '';
 	}
 
@@ -179,7 +211,7 @@
 	}
 
 	$effect(() => {
-		if (open && tab === 'packs') void discover();
+		if ((inline || open) && tab === 'packs') void discover();
 	});
 
 	// ---- pack builder (mass production) --------------------------------------
@@ -312,39 +344,114 @@
 	];
 </script>
 
-<Dialog bind:open title="Stickers & GIFs" width="max-w-2xl">
-	<div class="flex h-[64vh] max-h-[calc(85vh-6rem)] flex-col gap-2">
-		<!-- One-dialog source switch: every sticker source lives behind these five tabs. -->
-		<div
-			class="flex shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-[var(--ui-bg-muted)] p-0.5"
-		>
-			{#each TABS as t (t.key)}
+{#snippet hub()}
+	<div
+		class={inline ? 'flex flex-col gap-3' : 'flex h-[64vh] max-h-[calc(85vh-6rem)] flex-col gap-2'}
+	>
+		<!-- One surface, five sticker sources. -->
+		{#if inline}
+			<div class="grid grid-cols-3 gap-1">
+				{#each TABS as t (t.key)}
+					<button
+						type="button"
+						onclick={() => (tab = t.key)}
+						aria-pressed={tab === t.key}
+						class="relative flex h-10 flex-col items-center justify-center gap-0.5 rounded-lg border text-[10.5px] font-bold transition {tab ===
+						t.key
+							? 'border-warm-500/50 bg-warm-500/12 text-warm-600'
+							: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:border-[var(--ui-border-accented)] hover:text-[var(--ui-text)]'}"
+					>
+						<Icon name={t.icon} class="size-4" />
+						{t.label}
+						{#if t.key === 'packs' && emojiPacks.list.length}
+							<span
+								class="absolute top-1 right-1 rounded-full bg-primary-500/15 px-1 font-mono text-[9px] font-bold text-primary-600"
+							>
+								{emojiPacks.list.length}
+							</span>
+						{/if}
+						{#if t.key === 'build' && basket.length}
+							<span
+								class="absolute top-1 right-1 rounded-full bg-warm-500/20 px-1 font-mono text-[9px] font-bold text-warm-600"
+							>
+								{basket.length}
+							</span>
+						{/if}
+					</button>
+				{/each}
+			</div>
+		{:else}
+			<div
+				class="flex shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-[var(--ui-bg-muted)] p-0.5"
+			>
+				{#each TABS as t (t.key)}
+					<button
+						type="button"
+						onclick={() => (tab = t.key)}
+						aria-pressed={tab === t.key}
+						class="flex flex-1 items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] font-bold whitespace-nowrap transition {tab ===
+						t.key
+							? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
+							: 'text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text-muted)]'}"
+					>
+						<Icon name={t.icon} class="size-3.5" />
+						{t.label}
+						{#if t.key === 'packs' && emojiPacks.list.length}
+							<span
+								class="rounded-full bg-primary-500/15 px-1 font-mono text-[10px] text-primary-600"
+							>
+								{emojiPacks.list.length}
+							</span>
+						{/if}
+						{#if t.key === 'build' && basket.length}
+							<span class="rounded-full bg-warm-500/20 px-1 font-mono text-[10px] text-warm-600">
+								{basket.length}
+							</span>
+						{/if}
+					</button>
+				{/each}
+			</div>
+		{/if}
+
+		<!-- Recents: the last picks across every source, one tap to re-add. -->
+		{#if stickerRecents.list.length}
+			<div class="flex shrink-0 items-center gap-1.5">
+				<span
+					class="shrink-0 text-[9.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+				>
+					Recent
+				</span>
+				<div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pb-0.5">
+					{#each stickerRecents.list as recent (recent.kind === 'glyph' ? `g:${recent.value}` : `i:${recent.url}`)}
+						<button
+							type="button"
+							onclick={() => useRecent(recent)}
+							title={recent.kind === 'glyph' ? `Add ${recent.value}` : `Add :${recent.name}:`}
+							class="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg-muted)] transition hover:bg-warm-500/15 active:scale-95"
+						>
+							{#if recent.kind === 'glyph'}
+								<span class="text-[16px] leading-none">{recent.value}</span>
+							{:else}
+								<img
+									src={recent.url}
+									alt={recent.name}
+									loading="lazy"
+									class="size-5 object-contain"
+								/>
+							{/if}
+						</button>
+					{/each}
+				</div>
 				<button
 					type="button"
-					onclick={() => (tab = t.key)}
-					aria-pressed={tab === t.key}
-					class="flex flex-1 items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] font-bold whitespace-nowrap transition {tab ===
-					t.key
-						? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
-						: 'text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text-muted)]'}"
+					onclick={() => stickerRecents.clear()}
+					title="Clear recent stickers"
+					class="shrink-0 text-[9.5px] font-bold text-[var(--ui-text-dimmed)] uppercase transition hover:text-[var(--ui-text)]"
 				>
-					<Icon name={t.icon} class="size-3.5" />
-					{t.label}
-					{#if t.key === 'packs' && emojiPacks.list.length}
-						<span
-							class="rounded-full bg-primary-500/15 px-1 font-mono text-[10px] text-primary-600"
-						>
-							{emojiPacks.list.length}
-						</span>
-					{/if}
-					{#if t.key === 'build' && basket.length}
-						<span class="rounded-full bg-warm-500/20 px-1 font-mono text-[10px] text-warm-600">
-							{basket.length}
-						</span>
-					{/if}
+					Clear
 				</button>
-			{/each}
-		</div>
+			</div>
+		{/if}
 
 		<!-- Collect-mode banner: taps feed the pack basket (mass production). -->
 		{#if tab !== 'emoji' && tab !== 'build'}
@@ -367,7 +474,7 @@
 			</button>
 		{/if}
 
-		<div class="min-h-0 flex-1 overflow-y-auto pr-0.5">
+		<div class={inline ? 'pr-0.5' : 'min-h-0 flex-1 overflow-y-auto pr-0.5'}>
 			<!-- ── EMOJI ─────────────────────────────────────────────────────── -->
 			{#if tab === 'emoji'}
 				<div class="mb-2 flex items-center gap-1">
@@ -395,29 +502,72 @@
 						<Icon name="i-lucide-plus" class="size-4" />
 					</button>
 				</div>
-				<div class="space-y-3">
-					{#each STICKER_PACKS as pack (pack.id)}
-						<section>
-							<h3
-								class="mb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
-							>
-								{pack.label}
-							</h3>
-							<div class="grid grid-cols-9 gap-1 sm:grid-cols-11">
-								{#each pack.stickers as emoji (emoji)}
-									<button
-										type="button"
-										onclick={() => onAdd(emoji)}
-										aria-label={`Add ${emoji} sticker`}
-										class="grid aspect-square place-items-center rounded-lg text-[19px] leading-none transition hover:scale-110 hover:bg-[var(--ui-bg-muted)] active:scale-95"
-									>
-										{emoji}
-									</button>
-								{/each}
-							</div>
-						</section>
-					{/each}
+				<div
+					class="mb-2 flex items-center gap-1.5 rounded-full border border-[var(--ui-border-muted)] px-2.5 py-1.5"
+				>
+					<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]" />
+					<input
+						type="search"
+						bind:value={emojiQuery}
+						placeholder="Search stickers — rocket, fire, moon…"
+						aria-label="Search stickers"
+						class="w-full bg-transparent text-[12px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+					/>
+					{#if emojiQuery}
+						<button
+							type="button"
+							onclick={() => (emojiQuery = '')}
+							aria-label="Clear sticker search"
+							class="grid size-4 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
+						>
+							<Icon name="i-lucide-x" class="size-3" />
+						</button>
+					{/if}
 				</div>
+				{#if emojiQuery.trim()}
+					{#if emojiResults.length}
+						<div class="grid {inline ? 'grid-cols-8' : 'grid-cols-9 sm:grid-cols-11'} gap-1">
+							{#each emojiResults as emoji (emoji)}
+								<button
+									type="button"
+									onclick={() => pickGlyph(emoji)}
+									aria-label={`Add ${emoji} sticker`}
+									class="grid aspect-square place-items-center rounded-lg text-[18px] leading-none transition hover:scale-110 hover:bg-[var(--ui-bg-muted)] active:scale-95"
+								>
+									{emoji}
+								</button>
+							{/each}
+						</div>
+					{:else}
+						<p class="py-4 text-center text-[11.5px] text-[var(--ui-text-muted)]">
+							Nothing matches “{emojiQuery.trim()}” — type the emoji above to add it anyway.
+						</p>
+					{/if}
+				{:else}
+					<div class="space-y-3">
+						{#each STICKER_PACKS as pack (pack.id)}
+							<section>
+								<h3
+									class="mb-1.5 text-[10.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+								>
+									{pack.label}
+								</h3>
+								<div class="grid {inline ? 'grid-cols-8' : 'grid-cols-9 sm:grid-cols-11'} gap-1">
+									{#each pack.stickers as emoji (emoji)}
+										<button
+											type="button"
+											onclick={() => pickGlyph(emoji)}
+											aria-label={`Add ${emoji} sticker`}
+											class="grid aspect-square place-items-center rounded-lg text-[18px] leading-none transition hover:scale-110 hover:bg-[var(--ui-bg-muted)] active:scale-95"
+										>
+											{emoji}
+										</button>
+									{/each}
+								</div>
+							</section>
+						{/each}
+					</div>
+				{/if}
 			{/if}
 
 			<!-- ── PACKS: installed grids + relay browse, one surface ─────────── -->
@@ -621,7 +771,7 @@
 												onclick={() =>
 													collectMode
 														? addToBasket({ name: emoji.name, url: emoji.url })
-														: onPickCustom?.(emoji)}
+														: pickCustomEmoji(emoji)}
 												title={`:${emoji.name}:`}
 												class="grid aspect-square place-items-center rounded-lg bg-[var(--ui-bg)] transition hover:scale-110 active:scale-95"
 											>
@@ -704,13 +854,20 @@
 					max={Math.max(1, layerSlots)}
 					onbrowse={onBrowse}
 					onpick={(gif) =>
-						collectMode ? addToBasket(gifEntry(gif, basket.length + 1)) : onPickGif?.(gif)}
+						collectMode ? addToBasket(gifEntry(gif, basket.length + 1)) : pickGif(gif)}
 					onpickmany={(gifs) => {
 						if (collectMode) {
 							for (let i = 0; i < gifs.length; i++)
 								addToBasket(gifEntry(gifs[i]!, basket.length + 1 + i));
 							toasts.success(`Collected ${gifs.length} stickers into My pack`);
 						} else {
+							for (let i = gifs.length - 1; i >= 0; i--) {
+								stickerRecents.record({
+									kind: 'image',
+									url: gifs[i]!.url,
+									name: gifs[i]!.title ?? 'gif'
+								});
+							}
 							onAddGifs?.(gifs);
 						}
 					}}
@@ -720,7 +877,7 @@
 			<!-- ── ICONS ──────────────────────────────────────────────────────── -->
 			{#if tab === 'icons'}
 				<MemeSvgIconPicker
-					onPick={(icon) => (collectMode ? addToBasket(iconEntry(icon)) : onPickSvg?.(icon))}
+					onPick={(icon) => (collectMode ? addToBasket(iconEntry(icon)) : pickSvgIcon(icon))}
 				/>
 			{/if}
 
@@ -890,4 +1047,12 @@
 			</button>
 		{/if}
 	</div>
-</Dialog>
+{/snippet}
+
+{#if inline}
+	{@render hub()}
+{:else}
+	<Dialog bind:open title="Stickers & GIFs" width="max-w-2xl">
+		{@render hub()}
+	</Dialog>
+{/if}

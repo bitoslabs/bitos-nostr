@@ -7,8 +7,10 @@ import {
 	imageOverlayVisibleAt,
 	isHttpUrl,
 	makeImageOverlay,
+	normalizeBg,
 	normalizeCrop,
 	normalizeImageOverlay,
+	layerRenderKey,
 	wholeImageAspect,
 	MAX_IMAGE_OVERLAYS,
 	MIN_CROP
@@ -262,5 +264,34 @@ describe('image-overlay', () => {
 		expect(wholeImageAspect(layer)).toBeCloseTo(2);
 		// Uncropped → aspect already is the whole ratio.
 		expect(wholeImageAspect({ aspect: 1.33, crop: undefined })).toBeCloseTo(1.33);
+	});
+
+	it('background cut-out hints normalize, sanitize and round-trip the wire', () => {
+		expect(normalizeBg({ color: '#FFF', tolerance: 30 })).toEqual({
+			color: '#fff',
+			tolerance: 30
+		});
+		expect(normalizeBg({ color: 'white', tolerance: 30 })).toBeUndefined();
+		expect(normalizeBg({ color: '#000000', tolerance: 500 })).toEqual({
+			color: '#000000',
+			tolerance: 100
+		});
+
+		const layer = normalizeImageOverlay({
+			src: 'https://cdn.example.com/sticker.png',
+			aspect: 1,
+			bg: { color: '#FFFFFF', tolerance: 24 }
+		})!;
+		expect(layer.bg).toEqual({ color: '#ffffff', tolerance: 24 });
+
+		const back = decodeImageOverlay(encodeImageOverlay(layer))!;
+		expect(back.bg).toEqual({ color: '#ffffff', tolerance: 24 });
+	});
+
+	it('layerRenderKey separates cut-out variants from the original source', () => {
+		expect(layerRenderKey({ src: 'https://x/sticker.png' })).toBe('https://x/sticker.png');
+		expect(
+			layerRenderKey({ src: 'https://x/sticker.png', bg: { color: '#fff', tolerance: 18 } })
+		).toBe('https://x/sticker.png#bg:#fff:18');
 	});
 });

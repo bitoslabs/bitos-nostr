@@ -182,6 +182,30 @@ describe('createMemeDraftWriter', () => {
 		expect(readMemeDraft()?.sensitive).toBe(true);
 	});
 
+	it('carries timed effect tracks and a pinned timeline length', () => {
+		vi.useFakeTimers();
+		const writer = createMemeDraftWriter();
+		writer.write({
+			media: null,
+			overlays: [],
+			caption: '',
+			sensitive: false,
+			destination: 'bitz',
+			selectedId: null,
+			fxWindows: [{ fx: 'glitch', startMs: 0, endMs: 600, intensity: 0.7 }],
+			speedWindows: [{ startMs: 0, endMs: 800, rate: 2 }],
+			zoomWindows: [{ startMs: 0, endMs: 1500, factor: 2, cx: 0.5, cy: 0.5 }],
+			pinnedLengthSec: 5
+		});
+		vi.advanceTimersByTime(600);
+		const draft = readMemeDraft();
+		expect(draft).not.toBeNull();
+		expect(draft?.fxWindows).toHaveLength(1);
+		expect(draft?.speedWindows).toHaveLength(1);
+		expect(draft?.zoomWindows).toHaveLength(1);
+		expect(draft?.pinnedLengthSec).toBe(5);
+	});
+
 	it('clear removes stored draft and pending write', () => {
 		vi.useFakeTimers();
 		const writer = createMemeDraftWriter();

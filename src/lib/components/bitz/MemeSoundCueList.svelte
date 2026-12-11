@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import CueTrimWaveform from './CueTrimWaveform.svelte';
 	import type { MemeSfxCue } from '$lib/meme/schema';
 	import { formatDuration } from '$lib/utils/format';
 
@@ -12,7 +13,11 @@
 		onSeek,
 		onPreview,
 		onStopPreview,
-		onRemove
+		onRemove,
+		selectedCueId = null,
+		onSelectCue,
+		onPatchCueTrim,
+		naturalSecFor
 	}: {
 		cues: MemeSfxCue[];
 		busy: boolean;
@@ -23,6 +28,15 @@
 		onPreview: (cue: MemeSfxCue) => void;
 		onStopPreview: () => void;
 		onRemove: (id: string) => void;
+		/** Selected cue (waveform editor follows the selection). */
+		selectedCueId?: string | null;
+		onSelectCue: (id: string) => void;
+		onPatchCueTrim: (
+			id: string,
+			trim: { offsetMs: number | null; durationMs: number | null }
+		) => void;
+		/** Untrimmed length of a cue's sound (synth recipe or library file). */
+		naturalSecFor: (cue: MemeSfxCue) => number;
 	} = $props();
 
 	let playingCueId = $state<string | null>(null);
@@ -54,43 +68,71 @@
 {#if cues.length}
 	<ul class="mt-2 flex flex-col gap-1">
 		{#each cues as cue (cue.id)}
+			{@const isSelected = selectedCueId === cue.id}
 			<li
-				class="flex items-center justify-between gap-2 rounded-lg bg-[var(--ui-bg)] px-2.5 py-1.5 text-[12px]"
+				class="rounded-lg bg-[var(--ui-bg)] px-2.5 py-1.5 text-[12px] transition {isSelected
+					? 'ring-1 ring-warm-500/50'
+					: ''}"
 			>
-				<span class="flex items-center gap-1.5 font-semibold">
-					<Icon name={iconFor(cue)} class="size-3.5 text-warm-500" />
-					{labelFor(cue)}
+				<div class="flex items-center justify-between gap-2">
 					<button
 						type="button"
-						disabled={busy || !timelineActive}
-						title="Jump the playhead to this cue"
-						onclick={() => onSeek(cue.atMs / 1000)}
-						class="rounded-full bg-[var(--ui-bg-muted)] px-1.5 py-px font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+						onclick={() => onSelectCue(cue.id)}
+						aria-pressed={isSelected}
+						title="Select to trim its waveform"
+						class="flex min-w-0 flex-1 items-center gap-1.5 text-left font-semibold"
 					>
-						@ {formatDuration(cue.atMs / 1000)}
+						<Icon name={iconFor(cue)} class="size-3.5 shrink-0 text-warm-500" />
+						<span class="truncate">{labelFor(cue)}</span>
+						{#if cue.durationMs}
+							<span
+								class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-warm-600"
+							>
+								{(cue.durationMs / 1000).toFixed(2)}s
+							</span>
+						{/if}
 					</button>
-				</span>
-				<span class="flex items-center gap-1">
-					<button
-						type="button"
-						class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-						aria-label={`Preview ${labelFor(cue)}`}
-						onclick={() => preview(cue)}
-					>
-						<Icon
-							name={playingCueId === cue.id ? 'i-lucide-square' : 'i-lucide-play'}
-							class="size-3.5"
+					<span class="flex shrink-0 items-center gap-1">
+						<button
+							type="button"
+							disabled={busy || !timelineActive}
+							title="Jump the playhead to this cue"
+							onclick={() => onSeek(cue.atMs / 1000)}
+							class="rounded-full bg-[var(--ui-bg-muted)] px-1.5 py-px font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+						>
+							@ {formatDuration(cue.atMs / 1000)}
+						</button>
+						<button
+							type="button"
+							class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+							aria-label={`Preview ${labelFor(cue)}`}
+							onclick={() => preview(cue)}
+						>
+							<Icon
+								name={playingCueId === cue.id ? 'i-lucide-square' : 'i-lucide-play'}
+								class="size-3.5"
+							/>
+						</button>
+						<button
+							type="button"
+							class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
+							aria-label={`Remove ${labelFor(cue)}`}
+							onclick={() => onRemove(cue.id)}
+						>
+							<Icon name="i-lucide-x" class="size-3.5" />
+						</button>
+					</span>
+				</div>
+				{#if isSelected}
+					<div class="mt-1.5">
+						<CueTrimWaveform
+							{cue}
+							naturalSec={naturalSecFor(cue)}
+							{busy}
+							onTrim={(trim) => onPatchCueTrim(cue.id, trim)}
 						/>
-					</button>
-					<button
-						type="button"
-						class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
-						aria-label={`Remove ${labelFor(cue)}`}
-						onclick={() => onRemove(cue.id)}
-					>
-						<Icon name="i-lucide-x" class="size-3.5" />
-					</button>
-				</span>
+					</div>
+				{/if}
 			</li>
 		{/each}
 	</ul>

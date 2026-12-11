@@ -97,6 +97,8 @@ interface WireCue {
 	a: number; // atMs
 	g: number; // gain
 	l?: number; // mixer lane
+	d?: number; // play length ms (trim out)
+	o?: number; // in-point ms (trim in)
 }
 
 /** Compact zoom window: [startMs, endMs, factor(2dp), cx(2dp), cy(2dp)]. */
@@ -124,17 +126,15 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.startMs !== undefined && ol.endMs !== undefined) w.w = [ol.startMs, ol.endMs];
 			return w;
 		}),
-		c: payload.sfxCues.map((cue) =>
-			cue.sfx === 'custom'
-				? {
-						s: cue.sfx,
-						...(cue.soundId ? { i: cue.soundId } : {}),
-						a: cue.atMs,
-						g: cue.gain,
-						...(cue.lane ? { l: cue.lane } : {})
-					}
-				: { s: cue.sfx, a: cue.atMs, g: cue.gain, ...(cue.lane ? { l: cue.lane } : {}) }
-		),
+		c: payload.sfxCues.map((cue) => ({
+			s: cue.sfx,
+			...(cue.sfx === 'custom' && cue.soundId ? { i: cue.soundId } : {}),
+			a: cue.atMs,
+			g: cue.gain,
+			...(cue.lane ? { l: cue.lane } : {}),
+			...(cue.durationMs ? { d: Math.round(cue.durationMs) } : {}),
+			...(cue.offsetMs ? { o: Math.round(cue.offsetMs) } : {})
+		})),
 		// Color look rides as `l` ("look") — omitted when none so old payloads
 		// stay byte-identical and the 700-char budget goes to content.
 		...(payload.lookId && payload.lookId !== 'none' ? { l: payload.lookId } : {}),
@@ -217,7 +217,9 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 				soundId: w.i,
 				atMs: w.a,
 				gain: w.g,
-				lane: w.l
+				lane: w.l,
+				durationMs: w.d,
+				offsetMs: w.o
 			}))
 		);
 		const imageLayers = (parsed.g ?? [])

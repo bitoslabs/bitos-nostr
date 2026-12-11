@@ -1,6 +1,8 @@
+import { isGuestSettingsSection } from '$lib/settings/sections';
+
 export const STANDALONE_PUBLIC_ROUTES = new Set(['/about', '/privacy', '/terms', '/welcome']);
 
-const PROTECTED_ROUTE_PREFIXES = ['/messages', '/notifications', '/bookmarks', '/settings', '/zaps'];
+const PROTECTED_ROUTE_PREFIXES = ['/messages', '/notifications', '/bookmarks', '/zaps'];
 
 export function isStandalonePublicRoute(pathname: string) {
 	return STANDALONE_PUBLIC_ROUTES.has(pathname);
@@ -8,6 +10,13 @@ export function isStandalonePublicRoute(pathname: string) {
 
 export function isProtectedRoute(pathname: string) {
 	if (pathname === '/profile') return true;
+	// Guest-usable settings sections (appearance, media, language, help, about)
+	// are open to everyone; account-specific sections still need a key.
+	if (pathname === '/settings') return false;
+	if (pathname.startsWith('/settings/')) {
+		const section = pathname.slice('/settings/'.length).split('/')[0];
+		return !isGuestSettingsSection(section);
+	}
 	return PROTECTED_ROUTE_PREFIXES.some(
 		(prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
 	);
@@ -42,11 +51,11 @@ export function authMessageForPath(pathname: string) {
 				'Create or import a key to load your own profile, publish metadata, and manage your public identity.'
 		};
 	}
-	if (pathname === '/settings' || pathname.startsWith('/settings/')) {
+	if (pathname.startsWith('/settings/')) {
 		return {
-			title: 'Settings need an active identity',
+			title: 'This setting needs your key',
 			description:
-				'Sign in to manage your profile, security options, media providers, and account-specific preferences.'
+				'Sign in to manage account, privacy, security, lightning, and notification settings. Appearance, media, language, and help stay open without login.'
 		};
 	}
 	if (pathname === '/zaps') {

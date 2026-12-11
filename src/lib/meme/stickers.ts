@@ -51,6 +51,73 @@ export const STICKER_PACKS: StickerPack[] = [
 /** Distinct emoji across all packs (recents seed-order, deduped). */
 export const ALL_STICKERS: string[] = [...new Set(STICKER_PACKS.flatMap((p) => p.stickers))];
 
+/**
+ * Search words per curated glyph (emoji have no names in the packs). Kept
+ * deliberately small — one obvious English word per sticker is enough for the
+ * studio's "search stickers" box.
+ */
+export const STICKER_KEYWORDS: Record<string, string[]> = {
+	'₿': ['bitcoin', 'btc', 'crypto'],
+	'🚀': ['rocket', 'moon', 'launch', 'pump', 'up', 'send'],
+	'🌕': ['moon', 'full'],
+	'⚡': ['bolt', 'lightning', 'zap', 'energy'],
+	'🟠': ['orange', 'circle', 'coin'],
+	'📈': ['chart', 'up', 'pump', 'green', 'growth'],
+	'📉': ['chart', 'down', 'dump', 'red', 'loss'],
+	'💎': ['diamond', 'hands', 'hodl'],
+	'🙌': ['hands', 'celebrate', 'praise', 'yay'],
+	'😂': ['laugh', 'lol', 'joy', 'funny', 'cry'],
+	'💀': ['skull', 'dead', 'rip'],
+	'😈': ['devil', 'evil', 'smirk'],
+	'🤡': ['clown', 'joker'],
+	'👀': ['eyes', 'look', 'watch'],
+	'🔥': ['fire', 'lit', 'hot', 'flame'],
+	'💯': ['hundred', 'perfect', 'score'],
+	'🫡': ['salute', 'respect', 'yes'],
+	'😭': ['cry', 'sob', 'sad', 'tears'],
+	'🥲': ['smile', 'tear', 'bittersweet'],
+	'😤': ['triumph', 'huff', 'angry'],
+	'🤯': ['mind', 'blown', 'shock', 'wow'],
+	'😴': ['sleep', 'tired', 'zzz'],
+	'🤔': ['think', 'hmm', 'question'],
+	'😳': ['flushed', 'embarrassed', 'blush'],
+	'🥶': ['cold', 'freeze', 'frozen'],
+	'💰': ['money', 'bag', 'rich'],
+	'🤑': ['money', 'mouth', 'greed'],
+	'💸': ['money', 'fly', 'spend', 'burn'],
+	'🪙': ['coin', 'token'],
+	'🏦': ['bank', 'finance'],
+	'💥': ['boom', 'explosion', 'impact'],
+	'🌪️': ['tornado', 'storm'],
+	'🚨': ['alarm', 'alert', 'siren', 'warning'],
+	'☠️': ['skull', 'poison', 'dead'],
+	'🎮': ['game', 'controller', 'play'],
+	'🏆': ['trophy', 'win', 'first'],
+	'🧠': ['brain', 'smart', 'big'],
+	'🍄': ['mushroom', 'shroom'],
+	'❤️': ['heart', 'love', 'red'],
+	'🧡': ['heart', 'love', 'orange'],
+	'💜': ['heart', 'love', 'purple'],
+	'🖤': ['heart', 'love', 'black'],
+	'💌': ['letter', 'love', 'mail'],
+	'🫶': ['heart', 'hands', 'love'],
+	'✨': ['sparkle', 'shine', 'magic']
+};
+
+/** Case-insensitive sticker search over the curated packs. Matches the glyph
+ *  itself (typing an emoji returns it) and the keyword table above. */
+export function searchStickers(query: string): string[] {
+	const q = query.trim().toLowerCase();
+	if (!q) return [];
+	return ALL_STICKERS.filter((glyph) => {
+		if (glyph === q) return true;
+		const words = STICKER_KEYWORDS[glyph];
+		// Prefix/substring of a keyword: "rock" → rocket. The reverse (query
+		// containing the keyword) made "zzzz" match 😴 via "zzz".
+		return !!words?.some((word) => word.includes(q));
+	});
+}
+
 export const MAX_RECENT_STICKERS = 16;
 
 /** Default motion cycled onto fresh stickers so they land feeling alive —

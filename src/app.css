@@ -2277,3 +2277,14 @@ html[data-reduced-motion='true'] *::after {
 		}
 	}
 }
+
+/* Desktop navigation rail width — mirrors preferences.state.navRail.
+   app.html seeds html[data-nav-rail] before first paint so an icon-only
+   rail never flashes at the labelled width on reload. */
+.nav-rail-aside {
+	width: 260px;
+	transition: width 0.2s ease;
+}
+html[data-nav-rail='icons'] .nav-rail-aside {
+	width: 88px;
+}

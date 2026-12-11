@@ -51,6 +51,12 @@ export interface MemeDraftData {
 	/** Timeline state — optional for recovery of older drafts. */
 	sfxCues?: unknown[];
 	imageLayers?: unknown[];
+	/** Timed effect tracks (remix wire f/z/s) — additive, older drafts lack them. */
+	fxWindows?: unknown[];
+	speedWindows?: unknown[];
+	zoomWindows?: unknown[];
+	/** User-set timeline length for stills (sound-on-image memes). */
+	pinnedLengthSec?: number | null;
 	/** Editable vector strokes, stored separately from the source media. */
 	drawingGroups?: unknown[];
 	trimStartSec?: number;
@@ -78,7 +84,9 @@ export function readMemeDraft(): MemeDraftData | null {
 			parsed.destinations !== undefined &&
 			(!Array.isArray(parsed.destinations) ||
 				parsed.destinations.length === 0 ||
-				parsed.destinations.some((value) => value !== 'bitz' && value !== 'story' && value !== 'note'))
+				parsed.destinations.some(
+					(value) => value !== 'bitz' && value !== 'story' && value !== 'note'
+				))
 		) {
 			return null;
 		}
@@ -88,6 +96,10 @@ export function readMemeDraft(): MemeDraftData | null {
 			(Array.isArray(parsed.sfxCues) && parsed.sfxCues.length > 0) ||
 			(Array.isArray(parsed.imageLayers) && parsed.imageLayers.length > 0) ||
 			(Array.isArray(parsed.drawingGroups) && parsed.drawingGroups.length > 0) ||
+			(Array.isArray(parsed.fxWindows) && parsed.fxWindows.length > 0) ||
+			(Array.isArray(parsed.speedWindows) && parsed.speedWindows.length > 0) ||
+			(Array.isArray(parsed.zoomWindows) && parsed.zoomWindows.length > 0) ||
+			(typeof parsed.pinnedLengthSec === 'number' && parsed.pinnedLengthSec > 0) ||
 			parsed.caption.trim().length > 0;
 		if (!hasWork) return null;
 		return parsed;

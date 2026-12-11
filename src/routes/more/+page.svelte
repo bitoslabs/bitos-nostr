@@ -80,9 +80,8 @@
 		{
 			to: '/settings',
 			label: 'Settings',
-			caption: 'Relays, keys & privacy',
-			icon: 'i-lucide-settings-2',
-			requiresAuth: true
+			caption: 'Appearance, media & account',
+			icon: 'i-lucide-settings-2'
 		}
 	];
 
@@ -156,10 +155,11 @@
 				<a href="/#composer" class="icon-btn size-9" aria-label="New note">
 					<Icon name="i-lucide-pen-line" class="size-[18px]" />
 				</a>
-				<a href="/settings" class="icon-btn size-9" aria-label="Settings">
-					<Icon name="i-lucide-settings-2" class="size-[18px]" />
-				</a>
 			{/if}
+			<!-- Settings is open to guests too (device-local preferences). -->
+			<a href="/settings" class="icon-btn size-9" aria-label="Settings">
+				<Icon name="i-lucide-settings-2" class="size-[18px]" />
+			</a>
 		{/snippet}
 	</PageHeader>
 
@@ -388,10 +388,10 @@
 								<span class="min-w-0 flex-1">
 									<span class="flex items-center gap-1 text-[13px] font-bold text-[var(--ui-text)]">
 										<span class="truncate">{accountName(account)}</span>
-									<AccountIdentityBadges
-										profile={profiles.get(account.pk) ?? account.profile}
-										showLightning={false}
-									/>
+										<AccountIdentityBadges
+											profile={profiles.get(account.pk) ?? account.profile}
+											showLightning={false}
+										/>
 									</span>
 									<span class="block truncate font-mono text-[10.5px] text-[var(--ui-text-muted)]">
 										{profiles.get(account.pk)?.nip05?.trim() || shortKey(account.npub, 8, 5)}

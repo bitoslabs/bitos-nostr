@@ -50,9 +50,28 @@ export function sourceTimeAt(
 	return null;
 }
 
+/**
+ * Inverse of sourceTimeAt: the output-timeline timestamp for a source second.
+ * Source ranges the cut deleted (gaps between clips) resolve to the timeline
+ * position where the next clip starts, so a playhead passing through a gap
+ * parks on the cut instead of running backwards.
+ */
+export function timelineTimeAt(clips: VideoClip[], sourceSec: number): number {
+	let offset = 0;
+	for (let i = 0; i < clips.length; i++) {
+		const clip = clips[i]!;
+		if (sourceSec < clip.startSec) return offset;
+		if (sourceSec <= clip.endSec) return offset + (sourceSec - clip.startSec);
+		offset += clipDuration(clip);
+	}
+	return offset;
+}
+
 /** Split a clip at output-timeline time. Returns the original array when the
- * point lies on an edge or outside the sequence. */
-export function splitClipAt(clips: VideoClip[], timelineSec: number): VideoClip[] {
+ * point lies on an edge or outside the sequence. */ export function splitClipAt(
+	clips: VideoClip[],
+	timelineSec: number
+): VideoClip[] {
 	let offset = 0;
 	for (let i = 0; i < clips.length; i++) {
 		const clip = clips[i]!;

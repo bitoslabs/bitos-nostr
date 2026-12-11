@@ -61,6 +61,12 @@ export interface MemeImageOverlay {
 	 * stage box and the export both display exactly the cropped region.
 	 */
 	crop?: { x: number; y: number; w: number; h: number };
+	/**
+	 * Optional background cut-out: flood-fill the border-connected region near
+	 * `color` to transparent (static images only). Stored as a hint — the
+	 * original src stays untouched and the cut-out is re-derived on load.
+	 */
+	bg?: { color: string; tolerance: number };
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -100,6 +106,24 @@ export function normalizeCrop(
 	const x = Math.min(clamp(num(o.x, 0), 0, 1), 1 - w);
 	const y = Math.min(clamp(num(o.y, 0), 0, 1), 1 - h);
 	return { x, y, w, h };
+}
+
+/** Tolerant cut-out hint parse: hex color + 0–100 tolerance. */
+export function normalizeBg(raw: unknown): { color: string; tolerance: number } | undefined {
+	if (!raw || typeof raw !== 'object') return undefined;
+	const o = raw as Record<string, unknown>;
+	const color = typeof o.color === 'string' ? o.color.trim().toLowerCase() : '';
+	if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(color)) return undefined;
+	const tolerance = clamp(num(o.tolerance, 18), 0, 100);
+	return { color, tolerance: Math.round(tolerance) };
+}
+
+/** Asset-cache key for a layer's rendered source (cut-outs get their own key
+ *  so the original bytes stay cached for a different tolerance). */
+export function layerRenderKey(layer: Pick<MemeImageOverlay, 'src' | 'bg'>): string {
+	return layer.bg
+		? `${layer.src}#bg:${layer.bg.color}:${Math.round(layer.bg.tolerance)}`
+		: layer.src;
 }
 
 /**
@@ -145,6 +169,7 @@ export function normalizeImageOverlay(raw: unknown): MemeImageOverlay | null {
 	const lookId = memeLookOf(o.lookId);
 	const motionId = layerMotionOf(o.motionId);
 	const crop = normalizeCrop(o.crop);
+	const bg = normalizeBg(o.bg);
 	const overlay: MemeImageOverlay = {
 		id: typeof o.id === 'string' && o.id.trim() ? o.id.slice(0, 64) : newId(),
 		src: src.slice(0, 512),
@@ -163,7 +188,8 @@ export function normalizeImageOverlay(raw: unknown): MemeImageOverlay | null {
 		flipV: o.flipV === true ? true : undefined,
 		...(lookId !== 'none' ? { lookId } : {}),
 		...(motionId !== 'none' ? { motionId } : {}),
-		...(crop ? { crop } : {})
+		...(crop ? { crop } : {}),
+		...(bg ? { bg } : {})
 	};
 	if (
 		overlay.startMs !== undefined &&
@@ -225,6 +251,7 @@ export interface WireImageOverlay {
 	k?: string; // per-layer look id (only when set)
 	m?: string; // ambient motion preset id (only when set)
 	c?: [number, number, number, number]; // source crop [x, y, w, h] (only when set)
+	b?: [string, number]; // background cut-out [hex color, tolerance] (only when set)
 }
 
 export function encodeImageOverlay(overlay: MemeImageOverlay): WireImageOverlay {
@@ -251,6 +278,7 @@ export function encodeImageOverlay(overlay: MemeImageOverlay): WireImageOverlay 
 			round2(overlay.crop.w),
 			round2(overlay.crop.h)
 		];
+	if (overlay.bg) w.b = [overlay.bg.color, Math.round(overlay.bg.tolerance)];
 	return w;
 }
 
@@ -271,7 +299,8 @@ export function decodeImageOverlay(w: unknown): MemeImageOverlay | null {
 		flipV: raw.fv === 1,
 		lookId: raw.k,
 		motionId: raw.m,
-		crop: raw.c ? { x: raw.c[0], y: raw.c[1], w: raw.c[2], h: raw.c[3] } : undefined
+		crop: raw.c ? { x: raw.c[0], y: raw.c[1], w: raw.c[2], h: raw.c[3] } : undefined,
+		bg: raw.b ? { color: raw.b[0], tolerance: raw.b[1] } : undefined
 	});
 }
 

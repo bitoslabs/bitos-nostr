@@ -18,6 +18,8 @@ import {
 export type ColorMode = 'light' | 'dark' | 'system';
 export type RoundedMode = 'sharp' | 'soft' | 'round' | 'pillowy';
 export type DensityMode = 'normal' | 'compact';
+/** Desktop navigation rail presentation: full labels or a narrow icon rail. */
+export type NavRailMode = 'labeled' | 'icons';
 
 export interface Preferences {
 	mode: ColorMode;
@@ -25,6 +27,7 @@ export interface Preferences {
 	neutral: NeutralKey;
 	rounded: RoundedMode;
 	density: DensityMode;
+	navRail: NavRailMode;
 	/** Global font-size multiplier for accessibility. */
 	fontSize: 'sm' | 'md' | 'lg';
 	reducedMotion: boolean;
@@ -40,6 +43,7 @@ export const DEFAULTS: Preferences = {
 	neutral: 'slate',
 	rounded: 'round',
 	density: 'normal',
+	navRail: 'labeled',
 	fontSize: 'md',
 	reducedMotion: false,
 	highContrast: false
@@ -105,6 +109,7 @@ class PrefsStore {
 		this.resolvedDark =
 			this.state.mode === 'dark' || (this.state.mode === 'system' && prefersDark());
 		html.classList.toggle('dark', this.resolvedDark);
+		html.dataset.navRail = this.state.navRail;
 		html.dataset.reducedMotion = String(this.state.reducedMotion);
 		html.dataset.highContrast = String(this.state.highContrast);
 		html.style.fontSize = FONT_PX[this.state.fontSize] ?? '16px';
@@ -134,6 +139,7 @@ class PrefsStore {
 		if (!knownNeutrals.includes(this.state.neutral)) this.state.neutral = DEFAULTS.neutral;
 		if (!Object.keys(RADIUS).includes(this.state.rounded)) this.state.rounded = DEFAULTS.rounded;
 		if (!['normal', 'compact'].includes(this.state.density)) this.state.density = DEFAULTS.density;
+		if (!['labeled', 'icons'].includes(this.state.navRail)) this.state.navRail = DEFAULTS.navRail;
 		if (!['sm', 'md', 'lg'].includes(this.state.fontSize)) this.state.fontSize = DEFAULTS.fontSize;
 		this.state.reducedMotion = Boolean(this.state.reducedMotion);
 		this.state.highContrast = Boolean(this.state.highContrast);
@@ -164,6 +170,8 @@ class PrefsStore {
 	setNeutral = (v: NeutralKey) => this.set('neutral', v);
 	setRounded = (v: RoundedMode) => this.set('rounded', v);
 	setDensity = (v: DensityMode) => this.set('density', v);
+	setNavRail = (v: NavRailMode) => this.set('navRail', v);
+	toggleNavRail = () => this.set('navRail', this.state.navRail === 'icons' ? 'labeled' : 'icons');
 	setFontSize = (v: Preferences['fontSize']) => this.set('fontSize', v);
 	setReducedMotion = (v: boolean) => this.set('reducedMotion', v);
 	setHighContrast = (v: boolean) => this.set('highContrast', v);

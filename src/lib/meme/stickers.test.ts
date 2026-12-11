@@ -5,7 +5,8 @@ import {
 	isStickerOverlay,
 	makeSticker,
 	parseStickerPacks,
-	STICKER_PACKS
+	STICKER_PACKS,
+	searchStickers
 } from './stickers';
 import { makeOverlay, normalizeOverlay } from './schema';
 
@@ -73,5 +74,13 @@ describe('stickers', () => {
 		]);
 		expect(packs).toHaveLength(2);
 		expect(packs[1]!.label.length).toBeLessThanOrEqual(40);
+	});
+
+	it('searchStickers finds curated stickers by keyword or glyph', () => {
+		expect(searchStickers('rocket')).toContain('🚀');
+		expect(searchStickers('FIRE')).toContain('🔥');
+		expect(searchStickers('🔥')).toEqual(['🔥']);
+		expect(searchStickers('zzzz')).toEqual([]);
+		expect(searchStickers('   ')).toEqual([]);
 	});
 });

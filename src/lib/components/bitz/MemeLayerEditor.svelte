@@ -18,6 +18,8 @@
 		renderSrc,
 		busy = false,
 		canArrange = true,
+		canRemoveBg = true,
+		onToggleBg,
 		onPatch,
 		onDuplicate,
 		onOpenCrop,
@@ -31,6 +33,10 @@
 		busy?: boolean;
 		/** z-order buttons are hidden on single-layer stages. */
 		canArrange?: boolean;
+		/** Animated sources would freeze on frame 1 — hide the cut-out tool. */
+		canRemoveBg?: boolean;
+		/** Parent samples the image's real border color before enabling. */
+		onToggleBg?: () => void;
 		onPatch: (id: string, patch: Partial<MemeImageOverlay>) => void;
 		onDuplicate: (id: string) => void;
 		/** Open the source-crop editor for this layer. */
@@ -46,6 +52,31 @@
 		onPatch(layer.id, {
 			size: Math.min(MAX_IMAGE_SIZE, Math.max(MIN_IMAGE_SIZE, pct / 100))
 		});
+	}
+
+	const bgTolerance = $derived(layer.bg?.tolerance ?? 24);
+
+	function toggleBg(): void {
+		if (busy || !canRemoveBg) return;
+		if (layer.bg) {
+			onPatch(layer.id, { bg: undefined });
+			return;
+		}
+		if (onToggleBg) {
+			onToggleBg();
+			return;
+		}
+		onPatch(layer.id, { bg: { color: '#ffffff', tolerance: 24 } });
+	}
+
+	function patchBgTolerance(value: number): void {
+		if (!layer.bg) return;
+		onPatch(layer.id, { bg: { ...layer.bg, tolerance: Math.round(value) } });
+	}
+
+	function patchBgColor(color: string): void {
+		if (!layer.bg) return;
+		onPatch(layer.id, { bg: { ...layer.bg, color } });
 	}
 
 	function nudgeRotate(delta: number) {
@@ -117,6 +148,61 @@
 			     delete button per layer, not two. -->
 		</div>
 	</div>
+
+	<!-- Background cut-out: flood-fills the border-connected color away.
+	     Stored as a hint, so the original image stays untouched and the
+	     cut-out is re-derived on load/remix (wire `b` field). -->
+	{#if canRemoveBg}
+		<div class="mt-2 rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-2">
+			<div class="flex items-center gap-1.5">
+				<Icon name="i-lucide-wand-2" class="size-3.5 shrink-0 text-warm-500" />
+				<button
+					type="button"
+					disabled={busy}
+					onclick={toggleBg}
+					aria-pressed={!!layer.bg}
+					class="flex h-6 items-center rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {layer.bg
+						? 'bg-warm-500 text-white'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+				>
+					{layer.bg ? 'Background removed' : 'Remove background'}
+				</button>
+				{#if layer.bg}
+					<label
+						class="ml-auto flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+						title="The color to erode from the edges"
+					>
+						<input
+							type="color"
+							value={layer.bg.color}
+							oninput={(event) => patchBgColor(event.currentTarget.value)}
+							aria-label="Background color"
+							class="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
+						/>
+					</label>
+				{/if}
+			</div>
+			{#if layer.bg}
+				<label class="mt-1.5 flex items-center gap-2">
+					<span class="text-[9.5px] font-bold text-[var(--ui-text-muted)] uppercase">Tolerance</span
+					>
+					<input
+						type="range"
+						min="0"
+						max="80"
+						step="1"
+						value={bgTolerance}
+						aria-label="Background removal tolerance"
+						oninput={(event) => patchBgTolerance(Number(event.currentTarget.value))}
+						class="min-w-0 flex-1 accent-warm-500"
+					/>
+					<span class="w-6 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)]">
+						{bgTolerance}
+					</span>
+				</label>
+			{/if}
+		</div>
+	{/if}
 
 	<!-- z-order (user ask 2026-08-26 "move up to front, send to back"):
 	     later array slots paint on top (paintImageOverlays paints in array

@@ -15,19 +15,25 @@
 	 * per-window delete + strength. Pure controls: the parent owns the
 	 * `windows` state via onAdd/onRemove/onIntensity, exactly like the look
 	 * picker owns nothing but `onPick`.
+	 *
+	 * `inline` renders the body straight into the studio tool panel (no
+	 * popover); the default keeps the compact popover trigger.
 	 */
 	let {
 		id,
+		inline = false,
 		windows,
+		durationSec,
 		stageSeconds,
 		timelineActive,
-		durationSec,
 		busy = false,
 		onAdd,
 		onRemove,
-		onIntensity
+		onIntensity,
+		onEnableTimeline
 	}: {
 		id: string;
+		inline?: boolean;
 		windows: FrameFxWindow[];
 		/** Current playhead in seconds (window start when adding). */
 		stageSeconds: number;
@@ -39,6 +45,8 @@
 		onAdd: (fx: FrameFxId, atMs: number) => void;
 		onRemove: (index: number) => void;
 		onIntensity: (index: number, intensity: number) => void;
+		/** Offered when the timeline is off — activation lives in the parent. */
+		onEnableTimeline?: () => void;
 	} = $props();
 
 	function fmt(ms: number): string {
@@ -46,52 +54,59 @@
 	}
 </script>
 
-<Popover
-	{id}
-	float
-	placement="top-start"
-	width="auto"
-	label="Frame FX"
-	triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-	triggerActiveClass="bg-warm-500/15 text-warm-600"
->
-	{#snippet trigger()}
-		<Icon name="i-lucide-wand-sparkles" class="size-3.5" />
-		FX
-		{#if windows.length}
-			<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
-				{windows.length}
-			</span>
-		{/if}
-	{/snippet}
-	<div class="w-64 max-w-[80vw] p-2">
+{#snippet body()}
+	<div class={inline ? 'flex flex-col gap-2.5' : 'w-64 max-w-[80vw] p-2'}>
 		<p
-			class="px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+			class="text-[11px] leading-snug font-semibold text-[var(--ui-text-muted)] {inline
+				? ''
+				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase'}"
 		>
 			{timelineActive
-				? 'Tap an effect — starts at the playhead'
-				: 'Turn on the timeline first (fx are timed)'}
+				? 'Tap an effect — it starts at the playhead'
+				: 'Effects are timed — turn on the timeline to place them'}
 		</p>
-		<div class="flex flex-wrap gap-1">
+		{#if !timelineActive && onEnableTimeline}
+			<button
+				type="button"
+				onclick={onEnableTimeline}
+				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+			>
+				<Icon name="i-lucide-timer" class="size-4" />
+				Enable timeline
+			</button>
+		{/if}
+		<div class="flex flex-wrap gap-1.5">
 			{#each FRAME_FX_IDS as fx (fx)}
 				<button
 					type="button"
 					disabled={busy || !timelineActive || windows.length >= MAX_FX_WINDOWS}
 					onclick={() => onAdd(fx, Math.round(stageSeconds * 1000))}
-					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-30"
+					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-50"
 					title={FRAME_FX_LABELS[fx]}
 				>
 					{FRAME_FX_LABELS[fx]}
 				</button>
 			{/each}
 		</div>
+		<p class="text-[10px] leading-snug text-[var(--ui-text-muted)]">
+			Windows run on the clip timeline{durationSec > 0
+				? ` — ${durationSec.toFixed(1)}s total`
+				: ''}.
+		</p>
 		{#if windows.length}
-			<div class="mt-2 flex max-h-44 flex-col gap-1 overflow-y-auto">
+			<div class="flex flex-col gap-1.5 {inline ? '' : 'mt-1 max-h-44 overflow-y-auto'}">
+				<p class="text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase">
+					On the timeline
+				</p>
 				{#each windows as win, i (i)}
-					<div class="flex items-center gap-1.5 rounded-lg bg-[var(--ui-bg-accented)] px-2 py-1">
-						<span class="flex-1 truncate text-[11px] font-bold text-[var(--ui-text)]">
-							{FRAME_FX_LABELS[win.fx]}
-							<span class="font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+					<div
+						class="flex items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5"
+					>
+						<span class="min-w-0 flex-1">
+							<span class="block truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+								{FRAME_FX_LABELS[win.fx]}
+							</span>
+							<span class="block font-mono text-[10px] text-[var(--ui-text-dimmed)]">
 								{fmt(win.startMs)}–{fmt(win.endMs)}
 							</span>
 						</span>
@@ -109,13 +124,38 @@
 							type="button"
 							onclick={() => onRemove(i)}
 							aria-label={`Remove ${FRAME_FX_LABELS[win.fx]}`}
-							class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-red-500/10 hover:text-red-500"
+							class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-red-500/10 hover:text-red-500"
 						>
-							<Icon name="i-lucide-x" class="size-3" />
+							<Icon name="i-lucide-x" class="size-3.5" />
 						</button>
 					</div>
 				{/each}
 			</div>
 		{/if}
 	</div>
-</Popover>
+{/snippet}
+
+{#if inline}
+	{@render body()}
+{:else}
+	<Popover
+		{id}
+		float
+		placement="top-start"
+		width="auto"
+		label="Frame FX"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerActiveClass="bg-warm-500/15 text-warm-600"
+	>
+		{#snippet trigger()}
+			<Icon name="i-lucide-wand-sparkles" class="size-3.5" />
+			FX
+			{#if windows.length}
+				<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
+					{windows.length}
+				</span>
+			{/if}
+		{/snippet}
+		{@render body()}
+	</Popover>
+{/if}

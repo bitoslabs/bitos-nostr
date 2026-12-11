@@ -534,7 +534,7 @@
 		>
 			<!-- Desktop nav rail (premium icon rail) -->
 			<aside
-				class="z-20 hidden w-[260px] shrink-0 border-r border-[var(--ui-border-muted)] lg:flex lg:flex-col"
+				class="nav-rail-aside z-20 hidden shrink-0 border-r border-[var(--ui-border-muted)] lg:flex lg:flex-col"
 			>
 				<NavRail />
 			</aside>

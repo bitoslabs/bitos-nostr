@@ -48,6 +48,7 @@
 		onPatchDrawing,
 		onStartDrawingEdit,
 		onPatchBase,
+		onBaseDragStart,
 		onRemoveLayer,
 		onReorderLayer,
 		onPatchCue,
@@ -102,6 +103,9 @@
 		onStartDrawingEdit?: (id: string) => void;
 		/** Drag-edit the base video's trim window (video bases only). */
 		onPatchBase?: (patch: { startMs?: number; endMs?: number }) => void;
+		/** Fires at base-row pointerdown: the parent freezes the trim origin so
+		 *  projected drag times map to one stable source window. */
+		onBaseDragStart?: () => void;
 		/** Row actions on image layers: remove + z-order moves. */
 		onRemoveLayer?: (id: string) => void;
 		onReorderLayer?: (id: string, dir: -1 | 1) => void;
@@ -669,6 +673,7 @@
 							aria-label={`${baseTrack.label} track`}
 							onpointerdown={(e) => {
 								if (!baseTrack.draggable || !onPatchBase) return;
+								onBaseDragStart?.();
 								onSelectBase?.();
 								onSpanPointerDown(
 									e,
@@ -698,14 +703,15 @@
 								<span
 									class="pointer-events-none absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center gap-1 text-[8.5px] font-bold text-white/60"
 								>
-									⇔ drag the edges to trim — then the window slides
+									⇔ drag an edge to trim · drag the bar to slide a shorter window
 								</span>
 							{/if}
 							{#if baseTrack.draggable && onPatchBase}
 								<span
 									class="group/handle absolute inset-y-0 left-0 flex w-3 cursor-ew-resize items-center justify-center rounded-l-md hover:bg-white/40"
 									title="Trim start"
-									onpointerdown={(e) =>
+									onpointerdown={(e) => {
+										onBaseDragStart?.();
 										onSpanPointerDown(
 											e,
 											'base',
@@ -715,7 +721,8 @@
 												endMs: baseTrack.endSec * 1000
 											},
 											'start'
-										)}
+										);
+									}}
 									{...spanHandlers}
 								>
 									<span class="h-2 w-0.5 rounded-full bg-white/0 group-hover/handle:bg-white/80"
@@ -724,7 +731,8 @@
 								<span
 									class="group/handle absolute inset-y-0 right-0 flex w-3 cursor-ew-resize items-center justify-center rounded-r-md hover:bg-white/40"
 									title="Trim end"
-									onpointerdown={(e) =>
+									onpointerdown={(e) => {
+										onBaseDragStart?.();
 										onSpanPointerDown(
 											e,
 											'base',
@@ -734,7 +742,8 @@
 												endMs: baseTrack.endSec * 1000
 											},
 											'end'
-										)}
+										);
+									}}
 									{...spanHandlers}
 								>
 									<span class="h-2 w-0.5 rounded-full bg-white/0 group-hover/handle:bg-white/80"
@@ -916,7 +925,7 @@
 				{/each}
 
 				{#if cues.length}
-					{#each Array(cueLaneCount) as _, lane}
+					{#each Array.from({ length: cueLaneCount }, (_, lane) => lane) as lane (lane)}
 						<div
 							class="relative h-3.5 border-t border-[var(--ui-border-muted)]/40 first:border-t-0"
 						>
@@ -940,9 +949,9 @@
 										tabindex="-1"
 										class="absolute top-0 h-3.5 rounded-sm bg-warm-500/80 {selected
 											? 'ring-1 ring-white ring-offset-1 ring-offset-warm-500'
-											: ''} {trimmed
-											? 'border-r-2 border-dashed border-white/80'
-											: ''} {onPatchCue ? 'cursor-ew-resize hover:brightness-110' : ''}"
+											: ''} {trimmed ? 'border-r-2 border-dashed border-white/80' : ''} {onPatchCue
+											? 'cursor-ew-resize hover:brightness-110'
+											: ''}"
 										style="left:{(cue.atMs / 1000) * pxPerSec}px; width:{Math.max(
 											8,
 											meta.durationSec * pxPerSec
