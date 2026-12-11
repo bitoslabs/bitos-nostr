@@ -113,7 +113,15 @@
 		StudioSnapshot
 	} from '$lib/ai/tools/host';
 	import { exportErrorMessage } from '$lib/meme/export-support';
-	import type { VideoClip } from '$lib/meme/video-clips';
+	import {
+		clipExportWindows,
+		clipsExportDurationSec,
+		makeVideoClip,
+		moveClip,
+		removeClip,
+		retimeCuesToClips,
+		type VideoClip
+	} from '$lib/meme/video-clips';
 	import {
 		DEFAULT_FX_INTENSITY,
 		FRAME_FX_IDS,
@@ -295,6 +303,28 @@
 	let trimStart = $state(0);
 	let trimEnd = $state<number | null>(null);
 	let playbackRate = $state(1);
+	/** Expert clip sequence (split / delete / reorder). Mobile keeps the
+	 *  SOURCE clock for its playhead; the list is the edit list, so deleted
+	 *  ranges are skipped during playback and never exported. `trimStart`/
+	 *  `trimEnd` stay the envelope (min start / max end) for surfaces that
+	 *  don't know about clips. */
+	let clips = $state<VideoClip[]>([]);
+	let clipMode = $state(false);
+	let selectedClipId = $state<string | null>(null);
+	/** Clip being played — gaps advance to the NEXT clip in list order. */
+	let activeClipIndex = 0;
+	/** Source ranges the clip sequence cut out (strip shading). */
+	const clipGaps = $derived.by(() => {
+		if (!clipMode || !clips.length || duration <= 0) return [];
+		const sorted = [...clips].sort((a, b) => a.startSec - b.startSec);
+		const gaps: Array<{ start: number; end: number }> = [];
+		let cursor = sorted[0]!.startSec;
+		for (const clip of sorted) {
+			if (clip.startSec > cursor + 0.01) gaps.push({ start: cursor, end: clip.startSec });
+			cursor = Math.max(cursor, clip.endSec);
+		}
+		return gaps;
+	});
 	/** Sound-effect cues staged against media time (same schema as desktop). */
 	let sfxCues = $state<MemeSfxCue[]>([]);
 	/** Artboard + framing (zoom/pan) — the same model as the desktop stage;
@@ -509,11 +539,6 @@
 	let selectedCueId = $state<string | null>(null);
 	let resumedLabel = $state('');
 	let resumedMedia = $state<MemeSlotMedia | null>(null);
-	/** Clip sequence carried by the resumed slot (desktop-only edit) + the trim
-	 *  window it was shown with — re-saving keeps the list only while the window
-	 *  is untouched, so mobile never silently flattens an expert cut. */
-	let resumedSlotClips = $state<VideoClip[] | null>(null);
-	let resumedSlotTrim = $state<{ start: number; end: number | null } | null>(null);
 
 	let stageEl = $state<HTMLDivElement | null>(null);
 	/** Natural media size (for the `source` artboard's aspect + export size). */
@@ -740,6 +765,9 @@
 		trimEnd: number | null;
 		playbackRate: number;
 		lookId: MemeLookId;
+		clips: VideoClip[];
+		clipMode: boolean;
+		selectedClipId: string | null;
 	}
 	const undoStack: UndoState[] = [];
 	const redoStack: UndoState[] = [];
@@ -914,6 +942,12 @@
 		pickedFile = file;
 		mediaUrl = ownedUrl;
 		mediaKind = file.type.startsWith('video/') ? 'video' : 'image';
+		// A different source invalidates the cut sequence. Saved-project restores
+		// assign their own list right after this call.
+		clips = [];
+		clipMode = false;
+		selectedClipId = null;
+		activeClipIndex = 0;
 		void decodeStagedGif(file);
 	}
 
@@ -1048,17 +1082,12 @@
 		resumedSlotId = slot.id;
 		resumedLabel = slot.label;
 		resumedMedia = slot.media;
-		// The expert cut sequence is a desktop-only edit. Play its envelope here,
-		// say so, and keep the list so a plain re-save doesn't silently flatten
-		// the project (changing the trim window clears it — see saveWip).
-		resumedSlotClips = slot.clips?.length ? slot.clips.map((clip) => ({ ...clip })) : null;
-		resumedSlotTrim = { start: trimStart, end: trimEnd };
-		if (resumedSlotClips && resumedSlotClips.length > 1) {
-			toasts.info(
-				'This layout has an expert cut — mobile previews its window only. Trim it here and the cut sequence is replaced.',
-				6000
-			);
-		}
+		// Expert clip sequence rides the slot (the schema keeps it now).
+		clips = parseClips(slot.clips);
+		clipMode = clips.length > 0;
+		selectedClipId = clips[0]?.id ?? null;
+		activeClipIndex = 0;
+		if (clipMode) clipEnvelope();
 		selectedId = null;
 		toasts.info(`“${slot.label}” restored`);
 		haptic(15);
@@ -1194,13 +1223,8 @@
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
 			playbackRate,
-			// A desktop expert cut survives a mobile visit as long as its window
-			// is untouched (same rule as the slot resume path).
-			...(resumedSlotClips &&
-			resumedSlotTrim &&
-			resumedSlotTrim.start === trimStart &&
-			resumedSlotTrim.end === trimEnd
-				? { clips: resumedSlotClips.map((clip) => ({ ...clip })), expertTimeline: true }
+			...(clipMode && clips.length
+				? { clips: clips.map((clip) => ({ ...clip })), expertTimeline: true }
 				: {})
 		});
 	});
@@ -1237,32 +1261,11 @@
 		trimStart = Math.max(0, draft.trimStartSec ?? 0);
 		trimEnd = draft.trimEndSec ?? null;
 		playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
-		// A desktop expert cut can't be edited here; hold on to it so this
-		// shell's autosave doesn't flatten the project behind the creator's back.
-		resumedSlotClips = Array.isArray(draft.clips)
-			? draft.clips
-					.map((raw) => {
-						if (!raw || typeof raw !== 'object') return null;
-						const row = raw as { id?: unknown; startSec?: unknown; endSec?: unknown };
-						const start = Number(row.startSec);
-						const end = Number(row.endSec);
-						if (!Number.isFinite(start) || !Number.isFinite(end) || end - start < 0.1) return null;
-						return {
-							id: typeof row.id === 'string' && row.id ? row.id : crypto.randomUUID(),
-							startSec: start,
-							endSec: end
-						} satisfies VideoClip;
-					})
-					.filter((clip): clip is VideoClip => !!clip)
-					.slice(0, 32)
-			: null;
-		resumedSlotTrim = resumedSlotClips ? { start: trimStart, end: trimEnd } : null;
-		if (resumedSlotClips && resumedSlotClips.length > 1) {
-			toasts.info(
-				'Recovered a desktop expert cut — mobile previews its window only. Trim it here and the cut sequence is replaced.',
-				6000
-			);
-		}
+		clips = parseClips(draft.clips);
+		clipMode = clips.length > 0;
+		selectedClipId = clips[0]?.id ?? null;
+		activeClipIndex = 0;
+		if (clipMode) clipEnvelope();
 		caption = draft.caption;
 		sensitive = draft.sensitive;
 		destinations = draft.destinations?.length ? [...draft.destinations] : [draft.destination];
@@ -1521,7 +1524,10 @@
 			trimStart,
 			trimEnd,
 			playbackRate,
-			lookId
+			lookId,
+			clips: clips.map((clip) => ({ ...clip })),
+			clipMode,
+			selectedClipId
 		};
 	}
 
@@ -1536,6 +1542,10 @@
 		trimEnd = state.trimEnd;
 		playbackRate = state.playbackRate;
 		lookId = state.lookId;
+		clips = state.clips.map((clip) => ({ ...clip }));
+		clipMode = state.clipMode;
+		selectedClipId = state.selectedClipId;
+		activeClipIndex = Math.min(activeClipIndex, Math.max(0, clips.length - 1));
 		// A restored window can land behind the playhead; the timeupdate loop
 		// would snap it back mid-playback, so do it here instead.
 		if (
@@ -1637,7 +1647,9 @@
 				playbackRate,
 				captions,
 				zoomWindows.length,
-				sfxCues.length
+				sfxCues.length,
+				// A clip edit changes the export — stale proposals must expire.
+				clipMode ? clips.map((clip) => [clip.startSec, clip.endSec]) : null
 			])
 		};
 	}
@@ -1714,6 +1726,16 @@
 				const end = Math.max(start + 0.5, Math.min(change.endSec, duration));
 				trimStart = start;
 				trimEnd = end;
+				// Clip mode exports the list, not the window — collapse it to the
+				// approved window so the edit isn't silently ignored.
+				if (clipMode && clips.length) {
+					const merged = makeVideoClip(start, end);
+					if (merged) {
+						clips = [merged];
+						selectedClipId = merged.id;
+						activeClipIndex = 0;
+					}
+				}
 				if (change.playbackRate) {
 					playbackRate = Math.min(3, Math.max(0.25, change.playbackRate));
 				}
@@ -2389,11 +2411,17 @@
 		const video = videoEl;
 		if (!video) return;
 		if (video.paused) {
-			// Desktop parity: start (or restart) at the trim window so the
-			// transport and the shaded window always agree.
-			const end = trimEnd ?? video.duration ?? 0;
-			if (video.currentTime < trimStart || video.currentTime >= end) {
-				video.currentTime = trimStart;
+			// Desktop parity: start (or restart) at the window start so the
+			// transport and the shaded window always agree. Clips: the first
+			// clip of the sequence, not the envelope.
+			const startSec = sequenceStartSec();
+			const end =
+				clipMode && clips.length
+					? clips[clips.length - 1]!.endSec
+					: (trimEnd ?? video.duration ?? 0);
+			if (video.currentTime < startSec || video.currentTime >= end) {
+				video.currentTime = startSec;
+				activeClipIndex = 0;
 			}
 			// Autoplay policy (mobile): a muted autoplay element can still refuse
 			// an unmuted play(); retry once muted so the preview never stalls.
@@ -2502,8 +2530,35 @@
 			return;
 		}
 		if (!videoEl) return;
-		videoEl.currentTime = next;
-		currentTime = next;
+		// Expert clips: a seek into a cut parks on the next played second so the
+		// stage never sits on a frame the export would drop.
+		const target = clipMode && clips.length ? snapOutOfGap(next) : next;
+		videoEl.currentTime = target;
+		currentTime = target;
+	}
+
+	/** Nearest played second at or after `sec` (clips are list-ordered, but a
+	 *  seek should land on real footage, so the closest window wins). */
+	function snapOutOfGap(sec: number): number {
+		if (!clips.length) return sec;
+		for (const clip of clips) {
+			if (sec >= clip.startSec && sec <= clip.endSec) return sec;
+		}
+		let best = clips[0]!.startSec;
+		let bestDelta = Infinity;
+		for (const clip of clips) {
+			const delta = Math.min(Math.abs(clip.startSec - sec), Math.abs(clip.endSec - sec));
+			if (delta < bestDelta) {
+				bestDelta = delta;
+				best = clip.startSec <= sec && sec <= clip.endSec ? sec : clip.startSec;
+			}
+		}
+		return best;
+	}
+
+	/** Where playback should start (and where Stop rewinds to). */
+	function sequenceStartSec(): number {
+		return clipMode && clips.length ? clips[0]!.startSec : trimStart;
 	}
 
 	/** ±0.5s nudge — park the playhead on the beat before dropping a sound
@@ -2523,8 +2578,10 @@
 			currentTime = 0;
 		} else if (videoEl) {
 			videoEl.pause();
-			videoEl.currentTime = trimStart;
-			currentTime = trimStart;
+			const startSec = sequenceStartSec();
+			videoEl.currentTime = startSec;
+			currentTime = startSec;
+			if (clipMode) activeClipIndex = 0;
 		}
 		haptic(10);
 	}
@@ -2573,6 +2630,35 @@
 			toasts.info('Add a video to cut it');
 			return;
 		}
+		if (clipMode && clips.length) {
+			// The clip list is what exports — cut the sequence, not a window the
+			// recorder no longer reads.
+			const at = Math.max(0, Math.min(currentTime, dur));
+			const next: VideoClip[] = [];
+			for (const clip of clips) {
+				if (clip.endSec <= at + 0.05) {
+					if (keep === 'before') next.push(clip);
+				} else if (clip.startSec >= at - 0.05) {
+					if (keep === 'after') next.push(clip);
+				} else {
+					const trimmed = keep === 'before' ? { ...clip, endSec: at } : { ...clip, startSec: at };
+					if (trimmed.endSec - trimmed.startSec >= 0.1) next.push(trimmed);
+				}
+			}
+			if (!next.length) {
+				toasts.info('Move the playhead inside the sequence before cutting');
+				return;
+			}
+			snapshot();
+			clips = next;
+			selectedClipId = clips[0]?.id ?? null;
+			activeClipIndex = 0;
+			clipEnvelope();
+			seekPlayhead(snapOutOfGap(at));
+			toasts.success(`Kept the ${keep === 'before' ? 'start' : 'end'} of the video`);
+			haptic();
+			return;
+		}
 		const at = Math.max(0, Math.min(currentTime, dur));
 		const start = trimStart;
 		const end = trimEnd ?? dur;
@@ -2585,6 +2671,112 @@
 		else trimStart = at;
 		toasts.success(`Kept the ${keep === 'before' ? 'start' : 'end'} of the video`);
 		haptic();
+	}
+
+	/* ---- expert clips (split / delete / reorder) ----------------------------
+	 * The mobile playhead stays on the SOURCE clock; the clip list is the edit
+	 * list: playback jumps over cut ranges, and the export replays the windows
+	 * in list order (`clipWindows`). `trimStart`/`trimEnd` become the envelope
+	 * so surfaces that don't understand clips still open a sane window. */
+	function clipEnvelope(): void {
+		if (!clips.length) return;
+		trimStart = Math.min(...clips.map((clip) => clip.startSec));
+		trimEnd = Math.max(...clips.map((clip) => clip.endSec));
+	}
+
+	/** Tolerant clip list from storage / a remote project (ids kept when sane). */
+	function parseClips(raw: unknown): VideoClip[] {
+		if (!Array.isArray(raw)) return [];
+		const out: VideoClip[] = [];
+		for (const item of raw.slice(0, 32)) {
+			if (!item || typeof item !== 'object') continue;
+			const row = item as { id?: unknown; startSec?: unknown; endSec?: unknown };
+			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec));
+			if (!clip) continue;
+			if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
+			out.push(clip);
+		}
+		return out;
+	}
+
+	function enableClips(): void {
+		if (mediaKind !== 'video' || !duration) {
+			toasts.info('Add a video to split it into clips');
+			return;
+		}
+		snapshot();
+		const first = makeVideoClip(trimStart, trimEnd ?? duration);
+		if (!first) return;
+		clips = [first];
+		clipMode = true;
+		selectedClipId = first.id;
+		activeClipIndex = 0;
+		clipEnvelope();
+		haptic(15);
+	}
+
+	function exitClips(): void {
+		snapshot();
+		clips = [];
+		clipMode = false;
+		selectedClipId = null;
+		activeClipIndex = 0;
+		toasts.info('Back to one window — the first cut range may be in the export again');
+		haptic();
+	}
+
+	/** Split the clip under the playhead. Mobile's clock is source time, so
+	 *  this splits the containing window (not an output-timeline position). */
+	function splitClipHere(): void {
+		if (!clipMode || !clips.length) return;
+		const at = Math.max(0, Math.min(currentTime, duration));
+		const index = clips.findIndex((clip) => at > clip.startSec + 0.1 && at < clip.endSec - 0.1);
+		if (index < 0) {
+			toasts.info('Move the playhead inside a clip to split it');
+			return;
+		}
+		const clip = clips[index]!;
+		const second = makeVideoClip(at, clip.endSec);
+		if (!second) return;
+		snapshot();
+		clips = [...clips.slice(0, index), { ...clip, endSec: at }, second, ...clips.slice(index + 1)];
+		selectedClipId = second.id;
+		clipEnvelope();
+		toasts.success('Clip split at the playhead');
+		haptic();
+	}
+
+	function deleteSelectedClip(): void {
+		if (!selectedClipId || clips.length <= 1) {
+			toasts.info('Keep at least one clip in the sequence');
+			return;
+		}
+		snapshot();
+		clips = removeClip(clips, selectedClipId);
+		selectedClipId = clips[0]?.id ?? null;
+		activeClipIndex = Math.min(activeClipIndex, clips.length - 1);
+		clipEnvelope();
+		const spot = snapOutOfGap(currentTime);
+		seekPlayhead(spot);
+		haptic();
+	}
+
+	function moveSelectedClip(direction: -1 | 1): void {
+		if (!selectedClipId) return;
+		const next = moveClip(clips, selectedClipId, direction);
+		if (next === clips) return;
+		snapshot();
+		clips = next;
+		haptic();
+	}
+
+	function selectClip(clip: VideoClip): void {
+		selectedClipId = clip.id;
+		activeClipIndex = Math.max(
+			0,
+			clips.findIndex((row) => row.id === clip.id)
+		);
+		seekPlayhead(clip.startSec);
 	}
 
 	/** Speed follows the state (Trim & speed sheet + ramps) onto the element:
@@ -2826,14 +3018,9 @@
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
 			playbackRate,
-			// Keep a resumed expert cut intact while its window is untouched —
-			// editing the trim here replaces the sequence (the load toast says so).
-			...(resumedSlotClips &&
-			resumedSlotTrim &&
-			resumedSlotTrim.start === trimStart &&
-			resumedSlotTrim.end === trimEnd &&
-			!pickedFile
-				? { clips: resumedSlotClips.map((clip) => ({ ...clip })), expertTimeline: true }
+			// Expert clip sequence is part of the project — save the list itself.
+			...(clipMode && clips.length
+				? { clips: clips.map((clip) => ({ ...clip })), expertTimeline: true }
 				: {}),
 			zoomWindows,
 			fxWindows,
@@ -2981,8 +3168,10 @@
 		resumedSlotId = null;
 		resumedLabel = '';
 		resumedMedia = null;
-		resumedSlotClips = null;
-		resumedSlotTrim = null;
+		clips = [];
+		clipMode = false;
+		selectedClipId = null;
+		activeClipIndex = 0;
 		imageLayers = [];
 		selectedLayerId = null;
 		drawingGroups = [];
@@ -3340,12 +3529,18 @@
 		if (!video) throw new Error('Add a video first');
 		const winStart = trimStart;
 		const winEnd = trimEnd ?? (video.duration || 0);
-		// Export length under any speed curve: map the trim end through the
-		// ramps, then compress by the base rate (mirrors the desktop studio's
-		// mediaSpanExportSec math).
+		// Expert clips: the recorder replays the windows in list order, so the
+		// export length and the cue clock both go through the clip sequence.
+		const exportClips =
+			clipMode && clips.length ? clipExportWindows(clips, video.duration || duration) : null;
+		// Export length under any speed curve: map the window (or the whole clip
+		// sequence) through the ramps, then compress by the base rate (mirrors
+		// the desktop studio's mediaSpanExportSec math).
 		const runtimeSec = Math.max(
 			0.5,
-			(mediaMsToExportMs(speedWindows, winEnd * 1000) / 1000 - winStart) / (playbackRate || 1)
+			exportClips
+				? clipsExportDurationSec(clips, speedWindows, playbackRate)
+				: (mediaMsToExportMs(speedWindows, winEnd * 1000) / 1000 - winStart) / (playbackRate || 1)
 		);
 		const size = evenSize(
 			artboardId === 'source'
@@ -3355,15 +3550,11 @@
 					})
 				: renderTarget
 		);
-		// Cue sheet → export timeline (trim window + speed), then a mixed
-		// audio track for the recorder (synth-only cues need no decoder).
-		const exportCues = shiftCuesForExportWithSpeeds(
-			sfxCues,
-			speedWindows,
-			winStart,
-			playbackRate,
-			runtimeSec
-		);
+		// Cue sheet → export timeline (clip slots, else trim window + speed), then
+		// a mixed audio track for the recorder (synth-only cues need no decoder).
+		const exportCues = exportClips
+			? retimeCuesToClips(sfxCues, clips, speedWindows, playbackRate)
+			: shiftCuesForExportWithSpeeds(sfxCues, speedWindows, winStart, playbackRate, runtimeSec);
 		const cueTrack = exportCues.length
 			? await cueAudioTrack(runtimeSec, exportCues, cueDecodeSound)
 			: null;
@@ -3389,8 +3580,11 @@
 				: undefined,
 			fxWindows: fxWindows.length ? fxWindows : undefined,
 			speedWindows: speedWindows.length ? speedWindows : undefined,
-			trimStartSec: winStart,
-			trimEndSec: Number.isFinite(winEnd) ? winEnd : undefined,
+			// Expert clip sequence replaces the trim window (same recorder path
+			// as the desktop studio).
+			clipWindows: exportClips ?? undefined,
+			trimStartSec: exportClips ? undefined : winStart,
+			trimEndSec: exportClips || !Number.isFinite(winEnd) ? undefined : winEnd,
 			playbackRate,
 			onProgress: (p) => (pubPercent = p.percent)
 		});
@@ -3934,6 +4128,23 @@
 					ontimeupdate={(e) => {
 						const v = e.currentTarget;
 						currentTime = v.currentTime;
+						if (clipMode && clips.length) {
+							// Expert clips: play the windows in LIST order and jump over
+							// every deleted range (the export does the same).
+							const inside = clips.findIndex(
+								(clip) =>
+									v.currentTime >= clip.startSec - 0.02 && v.currentTime < clip.endSec - 0.02
+							);
+							if (inside >= 0) {
+								activeClipIndex = inside;
+								return;
+							}
+							if (v.paused || v.seeking) return;
+							const next = clips[activeClipIndex + 1] ?? clips[0]!;
+							v.currentTime = next.startSec;
+							currentTime = next.startSec;
+							return;
+						}
 						// Manual loop inside the trim window (Phase 2).
 						if (trimEnd !== null && v.currentTime >= trimEnd) v.currentTime = trimStart;
 						else if (v.currentTime < trimStart - 0.05) v.currentTime = trimStart;
@@ -4405,6 +4616,26 @@
 						: 100}%"
 					aria-hidden="true"
 				></div>
+				<!-- Expert clips: cut ranges inside the envelope are dead space —
+				     the same shading as the trim edges, so the strip matches what
+				     plays and what exports. -->
+				{#each clipGaps as gap, gapIndex (gapIndex)}
+					<div
+						class="pointer-events-none absolute inset-y-0 bg-black/60 backdrop-grayscale"
+						style="left:{duration > 0
+							? Math.min(100, (gap.start / duration) * 100)
+							: 0}%; width:{duration > 0
+							? Math.max(
+									0,
+									Math.min(
+										100 - (gap.start / duration) * 100,
+										((gap.end - gap.start) / duration) * 100
+									)
+								)
+							: 0}%"
+						aria-hidden="true"
+					></div>
+				{/each}
 				<!-- Effect-track markers (pointer-events-none — scrub owns the strip):
 				     FX windows (primary), zoom punches (cyan), speed ramps (amber). -->
 				{#each fxWindows as win (win.startMs + '-' + win.endMs + '-' + win.fx)}
@@ -5424,38 +5655,122 @@
 					{fmtTime(trimStart)} — {fmtTime(trimEnd ?? duration)} ·
 					{((trimEnd ?? duration) - trimStart).toFixed(1)}s
 				</p>
-				<label class="flex flex-col gap-1.5">
-					<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">Start</span>
-					<input
-						type="range"
-						min="0"
-						max={Math.max(0, (trimEnd ?? duration) - 0.5)}
-						step="0.1"
-						value={trimStart}
-						oninput={(e) => {
-							const v = Number(e.currentTarget.value);
-							trimStart = Math.min(v, (trimEnd ?? duration) - 0.5);
-							if (videoEl) videoEl.currentTime = trimStart;
-						}}
-						onpointerdown={beginGesture}
-						onchange={endGesture}
-						class="accent-warm-500"
-					/>
-				</label>
-				<label class="flex flex-col gap-1.5">
-					<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">End</span>
-					<input
-						type="range"
-						min={Math.min(duration, trimStart + 0.5)}
-						max={duration}
-						step="0.1"
-						value={trimEnd ?? duration}
-						oninput={(e) => (trimEnd = Math.max(Number(e.currentTarget.value), trimStart + 0.5))}
-						onpointerdown={beginGesture}
-						onchange={endGesture}
-						class="accent-warm-500"
-					/>
-				</label>
+				{#if mediaKind === 'video'}
+					<!-- Expert clips: the edit list that actually exports. The sliders
+					     hide while it's active — the list owns the window. -->
+					<div class="rounded-xl border border-violet-500/25 bg-violet-500/5 p-2.5">
+						<div class="flex items-center justify-between gap-2">
+							<p class="text-[10px] font-bold tracking-wider text-violet-600 uppercase">
+								{clipMode ? `Clips · ${clips.length}` : 'Clips'}
+							</p>
+							{#if clipMode}
+								<span class="font-mono text-[10px] text-white/40 tabular-nums">
+									{clipsExportDurationSec(clips, speedWindows, playbackRate).toFixed(1)}s export
+								</span>
+							{/if}
+						</div>
+						{#if clipMode}
+							<div class="mt-1.5 flex flex-wrap gap-1">
+								{#each clips as clip, index (clip.id)}
+									<button
+										type="button"
+										onclick={() => selectClip(clip)}
+										class="rounded-md border px-2 py-1 text-left text-[10px] font-bold transition {selectedClipId ===
+										clip.id
+											? 'border-violet-500 bg-violet-500 text-white'
+											: 'border-violet-500/25 bg-white/5 text-white/60'}"
+									>
+										{index + 1} · {clip.startSec.toFixed(1)}–{clip.endSec.toFixed(1)}s
+									</button>
+								{/each}
+							</div>
+							<div class="mt-2 grid grid-cols-2 gap-1.5">
+								<button
+									type="button"
+									onclick={splitClipHere}
+									class="rounded-lg bg-violet-500/15 py-2 text-[11px] font-bold text-violet-600"
+								>
+									Split at playhead
+								</button>
+								<button
+									type="button"
+									onclick={deleteSelectedClip}
+									disabled={clips.length <= 1}
+									class="rounded-lg bg-red-500/10 py-2 text-[11px] font-bold text-red-500 disabled:opacity-40"
+								>
+									Delete clip
+								</button>
+								<button
+									type="button"
+									onclick={() => moveSelectedClip(-1)}
+									class="rounded-lg bg-white/10 py-2 text-[11px] font-bold text-white/70"
+								>
+									Earlier
+								</button>
+								<button
+									type="button"
+									onclick={() => moveSelectedClip(1)}
+									class="rounded-lg bg-white/10 py-2 text-[11px] font-bold text-white/70"
+								>
+									Later
+								</button>
+							</div>
+							<button
+								type="button"
+								onclick={exitClips}
+								class="mt-1.5 w-full rounded-full bg-white/5 py-1.5 text-[10.5px] font-bold text-white/50"
+							>
+								Back to one window
+							</button>
+						{:else}
+							<p class="mt-1 text-[10.5px] leading-relaxed text-white/45">
+								Split the video into windows you can delete or reorder — the export plays them in
+								this order.
+							</p>
+							<button
+								type="button"
+								onclick={enableClips}
+								class="mt-1.5 w-full rounded-lg bg-violet-500/15 py-2 text-[11px] font-bold text-violet-600"
+							>
+								Split into clips
+							</button>
+						{/if}
+					</div>
+				{/if}
+				{#if !clipMode}
+					<label class="flex flex-col gap-1.5">
+						<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">Start</span>
+						<input
+							type="range"
+							min="0"
+							max={Math.max(0, (trimEnd ?? duration) - 0.5)}
+							step="0.1"
+							value={trimStart}
+							oninput={(e) => {
+								const v = Number(e.currentTarget.value);
+								trimStart = Math.min(v, (trimEnd ?? duration) - 0.5);
+								if (videoEl) videoEl.currentTime = trimStart;
+							}}
+							onpointerdown={beginGesture}
+							onchange={endGesture}
+							class="accent-warm-500"
+						/>
+					</label>
+					<label class="flex flex-col gap-1.5">
+						<span class="text-[11px] font-bold tracking-wide text-white/50 uppercase">End</span>
+						<input
+							type="range"
+							min={Math.min(duration, trimStart + 0.5)}
+							max={duration}
+							step="0.1"
+							value={trimEnd ?? duration}
+							oninput={(e) => (trimEnd = Math.max(Number(e.currentTarget.value), trimStart + 0.5))}
+							onpointerdown={beginGesture}
+							onchange={endGesture}
+							class="accent-warm-500"
+						/>
+					</label>
+				{/if}
 				<div>
 					<p class="mb-1.5 text-[11px] font-bold tracking-wide text-white/50 uppercase">Speed</p>
 					<div class="flex gap-2">
@@ -5480,13 +5795,19 @@
 				<button
 					type="button"
 					onclick={() => {
+						if (clipMode) {
+							toasts.info('Leave the clip sequence to reset the window');
+							return;
+						}
 						if (trimStart === 0 && trimEnd === null && playbackRate === 1) return;
 						snapshot();
 						trimStart = 0;
 						trimEnd = null;
 						playbackRate = 1;
 					}}
-					class="w-full rounded-full bg-white/10 py-2.5 text-[13px] font-bold text-white/80 transition active:scale-[0.98]"
+					class="w-full rounded-full bg-white/10 py-2.5 text-[13px] font-bold text-white/80 transition active:scale-[0.98] {clipMode
+						? 'opacity-40'
+						: ''}"
 				>
 					Reset window
 				</button>
