@@ -12,19 +12,24 @@
 	 * rows list the track with per-window rate re-pick + delete. Pure
 	 * controls: the parent owns `windows` via onAdd/onRate/onRemove, exactly
 	 * like the FX picker.
+	 *
+	 * `inline` renders the body straight into the studio tool panel.
 	 */
 	let {
 		id,
+		inline = false,
 		windows,
+		durationSec,
 		stageSeconds,
 		timelineActive,
-		durationSec,
 		busy = false,
 		onAdd,
 		onRate,
-		onRemove
+		onRemove,
+		onEnableTimeline
 	}: {
 		id: string;
+		inline?: boolean;
 		windows: SpeedWindow[];
 		/** Current playhead in seconds (window start when adding). */
 		stageSeconds: number;
@@ -36,6 +41,8 @@
 		onAdd: (rate: number, atMs: number) => void;
 		onRate: (index: number, rate: number) => void;
 		onRemove: (index: number) => void;
+		/** Offered when the timeline is off — activation lives in the parent. */
+		onEnableTimeline?: () => void;
 	} = $props();
 
 	function fmt(ms: number): string {
@@ -43,39 +50,34 @@
 	}
 </script>
 
-<Popover
-	{id}
-	float
-	placement="top-start"
-	width="auto"
-	label="Speed ramps"
-	triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-	triggerActiveClass="bg-warm-500/15 text-warm-600"
->
-	{#snippet trigger()}
-		<Icon name="i-lucide-gauge" class="size-3.5" />
-		Speed
-		{#if windows.length}
-			<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
-				{windows.length}
-			</span>
-		{/if}
-	{/snippet}
-	<div class="w-64 max-w-[80vw] p-2">
+{#snippet body()}
+	<div class={inline ? 'flex flex-col gap-2.5' : 'w-64 max-w-[80vw] p-2'}>
 		<p
-			class="px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+			class="text-[11px] leading-snug font-semibold text-[var(--ui-text-muted)] {inline
+				? ''
+				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase'}"
 		>
 			{timelineActive
-				? 'Tap a rate — starts at the playhead'
-				: 'Turn on the timeline first (ramps are timed)'}
+				? 'Tap a rate — it starts at the playhead'
+				: 'Speed ramps are timed — turn on the timeline to place them'}
 		</p>
-		<div class="flex flex-wrap gap-1">
+		{#if !timelineActive && onEnableTimeline}
+			<button
+				type="button"
+				onclick={onEnableTimeline}
+				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+			>
+				<Icon name="i-lucide-timer" class="size-4" />
+				Enable timeline
+			</button>
+		{/if}
+		<div class="flex flex-wrap gap-1.5">
 			{#each RATES as r (r)}
 				<button
 					type="button"
 					disabled={busy || !timelineActive || windows.length >= MAX_SPEED_WINDOWS}
 					onclick={() => onAdd(r, Math.round(stageSeconds * 1000))}
-					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 font-mono text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-30"
+					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 font-mono text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-50"
 					title={r < 1 ? `Slow-mo ${r}×` : `Speed-up ${r}×`}
 				>
 					{r}×
@@ -83,14 +85,23 @@
 			{/each}
 		</div>
 		{#if windows.length}
-			<div class="mt-2 flex max-h-44 flex-col gap-1 overflow-y-auto">
+			<div class="flex flex-col gap-1.5 {inline ? '' : 'mt-1 max-h-44 overflow-y-auto'}">
+				<p class="text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase">
+					On the timeline
+				</p>
 				{#each windows as win, i (i)}
-					<div class="flex items-center gap-1.5 rounded-lg bg-[var(--ui-bg-accented)] px-2 py-1">
-						<span class="flex-1 truncate text-[11px] font-bold text-[var(--ui-text)]">
-							<span class="font-mono {win.rate < 1 ? 'text-sky-500' : 'text-warm-600'}">
+					<div
+						class="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5"
+					>
+						<span class="min-w-0 flex-1">
+							<span
+								class="font-mono text-[11.5px] font-bold {win.rate < 1
+									? 'text-sky-500'
+									: 'text-warm-600'}"
+							>
 								{win.rate}×
 							</span>
-							<span class="font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+							<span class="ml-1 font-mono text-[10px] text-[var(--ui-text-dimmed)]">
 								{fmt(win.startMs)}–{fmt(win.endMs)}
 							</span>
 						</span>
@@ -119,8 +130,35 @@
 				{/each}
 			</div>
 		{/if}
-		<p class="px-1 pt-1.5 text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
-			Ramps ride on top of the base speed — rates clamp to {MIN_RATE}×–{MAX_RATE}×.
+		<p class="text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
+			Ramps ride on top of the base speed — rates clamp to {MIN_RATE}×–{MAX_RATE}×{durationSec > 0
+				? `; the clip runs ${durationSec.toFixed(1)}s`
+				: ''}.
 		</p>
 	</div>
-</Popover>
+{/snippet}
+
+{#if inline}
+	{@render body()}
+{:else}
+	<Popover
+		{id}
+		float
+		placement="top-start"
+		width="auto"
+		label="Speed ramps"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerActiveClass="bg-warm-500/15 text-warm-600"
+	>
+		{#snippet trigger()}
+			<Icon name="i-lucide-gauge" class="size-3.5" />
+			Speed
+			{#if windows.length}
+				<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
+					{windows.length}
+				</span>
+			{/if}
+		{/snippet}
+		{@render body()}
+	</Popover>
+{/if}

@@ -278,10 +278,9 @@
 					</p>
 					<a
 						href="/welcome"
-						class="ui4-compose mt-3 flex items-center justify-center gap-2 rounded-full py-2.5 text-[13px] font-semibold"
+						class="ui4-compose mt-3 flex items-center justify-center rounded-full py-2.5 text-[13px] font-semibold"
 						aria-label="Login — create or import a key"
 					>
-						<img src="/bitos-lightning-bolt.svg" alt="" draggable="false" class="h-4 w-auto" />
 						<span>Login</span>
 					</a>
 				</div>

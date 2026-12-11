@@ -130,7 +130,7 @@
 	import MemeLookPicker from '$lib/components/bitz/MemeLookPicker.svelte';
 	import MemeFxPicker from '$lib/components/bitz/MemeFxPicker.svelte';
 	import MemeBuddyPicker from '$lib/components/bitz/MemeBuddyPicker.svelte';
-	import MemeStickerPicker from '$lib/components/bitz/MemeStickerPicker.svelte';
+	import MemeMediaHubDialog from '$lib/components/bitz/MemeMediaHubDialog.svelte';
 	import { mediaLibrary } from '$lib/stores/media-library.svelte';
 	import { encodeAnimatedGif, type GifEncodeFrame } from '$lib/meme/gif-encode';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
@@ -192,7 +192,13 @@
 	import { syncOverlaysToCues } from '$lib/meme/caption-sync';
 	import { popovers } from '$lib/stores/popovers.svelte';
 	import { recentHashtags } from '$lib/stores/recent-hashtags.svelte';
-	import { canvasFiltersSupported, memeLookCss, memeLookOf, type MemeLookId } from '$lib/meme/look';
+	import {
+		canvasFiltersSupported,
+		MEME_LOOKS,
+		memeLookCss,
+		memeLookOf,
+		type MemeLookId
+	} from '$lib/meme/look';
 	import { bitzHashLink } from '$lib/utils/bitz-links';
 	import { rewriteMentions } from '$lib/utils/nip27';
 	import type { TrackedMention } from '$lib/utils/mentions';
@@ -912,6 +918,37 @@
 	// ---- Draw & Record MVP (DRW-1) -------------------------------------------
 	let drawingGroups = $state<DrawingGroup[]>([]);
 	let drawActive = $state(false);
+
+	/**
+	 * Desktop tool rail: one contextual panel at a time (null = the tool grid).
+	 * Standard editor IA — the rail never stacks every picker at once.
+	 */
+	type ToolId = 'templates' | 'stickers' | 'image' | 'buddy' | 'look' | 'fx' | 'speed' | 'draw';
+	let activeTool = $state<ToolId | null>(null);
+	const toolTitle = $derived(
+		activeTool === 'templates'
+			? 'Templates'
+			: activeTool === 'stickers'
+				? 'Stickers & emoji'
+				: activeTool === 'image'
+					? 'Image layers'
+					: activeTool === 'buddy'
+						? 'Bitz Buddy'
+						: activeTool === 'look'
+							? 'Looks'
+							: activeTool === 'fx'
+								? 'Effects'
+								: activeTool === 'speed'
+									? 'Speed ramps'
+									: activeTool === 'draw'
+										? 'Draw'
+										: ''
+	);
+	function openTool(tool: ToolId) {
+		popovers.close();
+		activeTool = tool;
+	}
+
 	let drawingTool = $state<DrawingTool>('pen');
 	let drawingColor = $state('#ffffff');
 	let drawingRecentColors = $state<string[]>([]);
@@ -1658,6 +1695,18 @@
 		expertTimeline = true;
 	}
 
+	/**
+	 * Tool panels (FX, speed) need a clock. Video gets the expert timeline;
+	 * a static meme gets a 5s length so timing controls stop being a dead end.
+	 */
+	function activateTimeline(): void {
+		if (mediaKind === 'video') {
+			enableExpertTimeline();
+			return;
+		}
+		if (!timelineActive) pinnedLengthSec = 5;
+	}
+
 	function splitVideoClipAtPlayhead(): void {
 		const wasExpert = expertTimeline;
 		if (!wasExpert) enableExpertTimeline();
@@ -2042,9 +2091,6 @@
 	function layerLookCss(layer: MemeImageOverlay): string {
 		return layer.lookId && layer.lookId !== 'none' ? memeLookCss(layer.lookId) : 'none';
 	}
-
-	/** The layer the inspector edits (null = nothing selected). */
-	const selectedLayer = $derived(imageLayers.find((l) => l.id === selectedLayerId) ?? null);
 
 	/** Reorder = z-order: later array slots paint on top (paintImageOverlays). */
 	function moveLayerRow(id: string, dir: -1 | 1) {
@@ -3294,7 +3340,8 @@
 			if (c.id !== id) return c;
 			if (durationMs === null || durationMs >= cueNaturalSec(c) * 1000 - 50) {
 				if (c.durationMs === undefined) return c;
-				const { durationMs: _reset, ...rest } = c;
+				const rest = { ...c };
+				delete rest.durationMs;
 				return rest;
 			}
 			return { ...c, durationMs: Math.max(50, Math.round(durationMs)) };
@@ -5219,647 +5266,863 @@
 					{/snippet}
 
 					{#snippet toolsPane()}
-						<!-- Tool rail: layouts, stickers, image layers, looks -->
+						<!-- Tool rail: a standard tool grid that swaps one contextual panel
+						     into the rail. No stacked pickers, no modal sticker dialog. -->
 						<div class="flex min-w-0 flex-col gap-3">
-							<MemeTemplateSlotTools
-								{overlays}
-								mediaKind={mediaKind ?? undefined}
-								{busy}
-								{dirty}
-								{slotBusyId}
-								bind:templateName
-								bind:showTemplateSave
-								bind:slotName
-								{applyTemplate}
-								{applyImageLayout}
-								{addOverlay}
-								{applySavedTemplate}
-								{newDraftFromSavedTemplate}
-								{removeSavedTemplate}
-								{saveCurrentTemplate}
-								{openSlot}
-								{duplicateSlot}
-								{renameSlot}
-								{removeSlot}
-								{saveCurrentSlot}
-								currentPubkey={me?.pk ?? ''}
-							/>
-							<div
-								class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 py-2.5"
-							>
-								<div class="flex items-center justify-between gap-2">
-									<span
-										class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
-										><Icon name="i-lucide-pencil-line" class="size-3.5" /> Draw</span
+							{#if activeTool}
+								<div
+									class="flex shrink-0 items-center gap-1 border-b border-[var(--ui-border-muted)] pb-2.5"
+								>
+									<button
+										type="button"
+										onclick={() => (activeTool = null)}
+										aria-label="Back to all tools"
+										class="-ml-1.5 grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 									>
+										<Icon name="i-lucide-chevron-left" class="size-4" />
+									</button>
+									<h2 class="min-w-0 flex-1 truncate text-[13px] font-bold text-[var(--ui-text)]">
+										{toolTitle}
+									</h2>
+								</div>
+							{:else}
+								<!-- Tool grid: two columns of tiles with live hints. -->
+								<div class="grid shrink-0 grid-cols-2 gap-1.5">
+									<button
+										type="button"
+										onclick={() => openTool('templates')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-layout-template" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Templates
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{TEMPLATES.length} layouts
+										</span>
+									</button>
+									<button
+										type="button"
+										disabled={busy}
+										onclick={() => addOverlay()}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-type" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Text
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{overlays.length
+												? `${overlays.length} caption${overlays.length === 1 ? '' : 's'}`
+												: '+ Add caption'}
+										</span>
+									</button>
+									<button
+										type="button"
+										onclick={() => openTool('stickers')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-smile-plus" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Stickers
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											emoji · GIF · icons
+										</span>
+									</button>
+									<button
+										type="button"
+										onclick={() => openTool('image')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-image-plus" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Image
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{imageLayers.length}/{MAX_IMAGE_OVERLAYS} layers
+										</span>
+									</button>
+									<button
+										type="button"
+										onclick={() => openTool('fx')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-wand-sparkles" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Effects
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{fxWindows.length ? `${fxWindows.length} on track` : 'flash · glitch · shake'}
+										</span>
+									</button>
+									<button
+										type="button"
+										disabled={!looksAvailable}
+										title={looksAvailable
+											? 'Color grades for the base media'
+											: 'This browser cannot preview looks'}
+										onclick={() => openTool('look')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-sparkles" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Looks
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{!looksAvailable
+												? 'not supported here'
+												: lookId === 'none'
+													? 'color grades'
+													: (MEME_LOOKS.find((look) => look.id === lookId)?.label ??
+														'color grades')}
+										</span>
+									</button>
+									<button
+										type="button"
+										onclick={() => openTool('speed')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-gauge" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Speed
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											{speedWindows.length ? `${speedWindows.length} ramps` : 'slow-mo · speed-up'}
+										</span>
+									</button>
+									<button
+										type="button"
+										onclick={() => openTool('buddy')}
+										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-bitcoin" class="size-4" />
+										</span>
+										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											Buddy
+										</span>
+										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
+											mascot · props
+										</span>
+									</button>
+									<button
+										type="button"
+										onclick={() => openTool('draw')}
+										class="group col-span-2 flex items-center gap-2.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+									>
+										<span
+											class="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+										>
+											<Icon name="i-lucide-pencil-line" class="size-4" />
+										</span>
+										<span class="min-w-0 flex-1">
+											<span class="block truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+												Draw
+											</span>
+											<span class="block truncate text-[10px] text-[var(--ui-text-muted)]">
+												pen · colors · record a take
+											</span>
+										</span>
+										{#if drawActive}
+											<span
+												class="flex shrink-0 items-center gap-1 rounded-full bg-warm-500/15 px-1.5 py-0.5 text-[9px] font-bold text-warm-600"
+											>
+												<span class="size-1.5 animate-pulse rounded-full bg-warm-500"></span>
+												ON
+											</span>
+										{/if}
+										<Icon
+											name="i-lucide-chevron-right"
+											class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
+										/>
+									</button>
+								</div>
+							{/if}
+
+							{#if activeTool === 'templates'}
+								<MemeTemplateSlotTools
+									{overlays}
+									mediaKind={mediaKind ?? undefined}
+									{busy}
+									{dirty}
+									{slotBusyId}
+									bind:templateName
+									bind:showTemplateSave
+									bind:slotName
+									{applyTemplate}
+									{applyImageLayout}
+									{applySavedTemplate}
+									{newDraftFromSavedTemplate}
+									{removeSavedTemplate}
+									{saveCurrentTemplate}
+									{openSlot}
+									{duplicateSlot}
+									{renameSlot}
+									{removeSlot}
+									{saveCurrentSlot}
+									currentPubkey={me?.pk ?? ''}
+								/>
+							{:else if activeTool === 'draw'}
+								<div class="flex flex-col gap-2">
 									<button
 										type="button"
 										disabled={busy}
 										onclick={() => (drawActive = !drawActive)}
 										aria-pressed={drawActive}
-										class="rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {drawActive
+										class="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-[12.5px] font-bold transition active:scale-[0.99] disabled:opacity-40 {drawActive
 											? 'bg-warm-500 text-white'
-											: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
-										>{drawActive ? 'Drawing on' : 'Draw'}</button
+											: 'border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text)] hover:border-warm-500/40'}"
 									>
-								</div>
-								<button
-									type="button"
-									disabled={busy}
-									onclick={openRecordingPreflight}
-									class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-2 py-1.5 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/40 hover:text-warm-600 disabled:opacity-40"
-								>
-									<Icon name="i-lucide-circle-dot" class="size-3.5 text-red-500" /> Record performance
-								</button>
-								{#if recordingPreflightOpen && recordingCapabilities}
-									<div
-										class="mt-2 rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-2"
+										<Icon name="i-lucide-pencil-line" class="size-4" />
+										{drawActive ? 'Drawing on — tap to stop' : 'Start drawing'}
+									</button>
+									<button
+										type="button"
+										disabled={busy}
+										onclick={openRecordingPreflight}
+										class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/40 hover:text-warm-600 disabled:opacity-40"
 									>
-										<div class="flex items-center justify-between gap-2">
-											<span class="text-[10px] font-bold text-[var(--ui-text)]"
-												>Performance check</span
-											>
-											<button
-												type="button"
-												onclick={() => (recordingPreflightOpen = false)}
-												aria-label="Close performance check"
-												class="text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
-												><Icon name="i-lucide-x" class="size-3" /></button
-											>
-										</div>
-										<div class="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[9.5px]">
-											{#each [['Pointer drawing', recordingCapabilities?.pointer], ['Microphone', recordingCapabilities?.microphone], ['Canvas capture', recordingCapabilities?.canvasCapture], ['Video recorder', recordingCapabilities?.mediaRecorder]] as capability}
-												<span class={capability[1] ? 'text-emerald-600' : 'text-red-500'}
-													>● {capability[0]}</span
+										<Icon name="i-lucide-circle-dot" class="size-3.5 text-red-500" /> Record performance
+									</button>
+									{#if recordingPreflightOpen && recordingCapabilities}
+										<div
+											class="mt-2 rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] p-2"
+										>
+											<div class="flex items-center justify-between gap-2">
+												<span class="text-[10px] font-bold text-[var(--ui-text)]"
+													>Performance check</span
 												>
-											{/each}
-										</div>
-										<button
-											type="button"
-											disabled={!recordingCapabilities?.pointer}
-											onclick={beginPerformanceCountdown}
-											class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
-											>Start drawing take</button
-										>
-										<button
-											type="button"
-											disabled={!recordingCapabilities?.microphone}
-											onclick={() => {
-												recordingPreflightOpen = false;
-												soundDialogOpen = true;
-											}}
-											class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
-											>Continue to microphone</button
-										>
-									</div>
-								{/if}
-								{#if performanceCountdown !== null || performanceRecording}
-									<div
-										class="mt-2 rounded-lg border border-red-500/35 bg-red-500/10 px-2 py-1.5 text-[10px] font-bold text-red-500"
-										role="status"
-									>
-										{#if performanceCountdown !== null}
-											Starting performance in {performanceCountdown}…
-											<button
-												type="button"
-												onclick={stopPerformanceRecording}
-												class="ml-2 rounded border border-red-500/35 px-1.5 py-0.5 text-[9px]"
-												>Cancel</button
-											>
-										{:else}
-											<span class="inline-flex items-center gap-1"
-												><span class="size-1.5 animate-pulse rounded-full bg-red-500"
-												></span>Recording {formatDuration(performanceElapsedMs / 1000)}</span
-											>
-											<button
-												type="button"
-												onclick={stopPerformanceRecording}
-												class="ml-2 rounded bg-red-500 px-1.5 py-0.5 text-[9px] text-white"
-												>Stop</button
-											>
-										{/if}
-									</div>
-								{/if}
-								{#if performanceReview}
-									<div
-										class="mt-2 rounded-lg border border-warm-500/30 bg-warm-500/10 p-2 text-[10px]"
-									>
-										<div class="font-bold text-[var(--ui-text)]">Review latest take</div>
-										<p class="mt-0.5 text-[var(--ui-text-muted)]">
-											{formatDuration(performanceReview.durationMs / 1000)} · {performanceReview
-												.drawingGroupIds.length} drawing{performanceReview.drawingGroupIds
-												.length === 1
-												? ''
-												: 's'} · {performanceReview.cueIds.length} cue{performanceReview.cueIds
-												.length === 1
-												? ''
-												: 's'}
-										</p>
-										<div class="mt-1.5 flex gap-1">
-											<button
-												type="button"
-												onclick={() => (performanceReviewId = null)}
-												class="rounded-full bg-warm-500 px-2 py-1 text-[9px] font-bold text-white"
-												>Keep</button
-											>
-											<button
-												type="button"
-												onclick={() => retryPerformanceTake(performanceReview!.id)}
-												class="rounded-full px-2 py-1 text-[9px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
-												>Retry</button
-											>
-											<button
-												type="button"
-												onclick={() => discardPerformanceTake(performanceReview!.id)}
-												class="rounded-full px-2 py-1 text-[9px] font-bold text-red-500 hover:bg-red-500/10"
-												>Discard</button
-											>
-										</div>
-									</div>
-								{/if}
-								{#if drawActive}
-									<div class="mt-2 flex flex-wrap items-center gap-1">
-										{#each ['pen', 'marker', 'eraser', 'line', 'arrow', 'rectangle', 'ellipse'] as tool}
-											<button
-												type="button"
-												onclick={() => (drawingTool = tool as DrawingTool)}
-												aria-pressed={drawingTool === tool}
-												class="rounded-full px-2 py-1 text-[10px] font-bold {drawingTool === tool
-													? 'bg-warm-500/15 text-warm-600'
-													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
-												>{tool}</button
-											>
-										{/each}
-										<input
-											type="color"
-											bind:value={drawingColor}
-											onchange={(event) =>
-												rememberDrawingColor((event.currentTarget as HTMLInputElement).value)}
-											aria-label="Drawing color"
-											class="ml-1 size-6 cursor-pointer rounded border-0 bg-transparent p-0"
-										/>
-									</div>
-									<div class="mt-1.5 flex flex-wrap items-center gap-1">
-										<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
-											>Colors</span
-										>
-										{#each DRAWING_RECOMMENDED_COLORS as paletteColor (paletteColor)}
-											<button
-												type="button"
-												onclick={() => selectDrawingColor(paletteColor)}
-												aria-label={`Use ${paletteColor} drawing color`}
-												aria-pressed={drawingColor.toLowerCase() === paletteColor}
-												class="size-4 rounded-full border border-black/25 ring-offset-1 ring-offset-[var(--ui-bg)] {drawingColor.toLowerCase() ===
-												paletteColor
-													? 'ring-2 ring-warm-500'
-													: 'hover:scale-110'}"
-												style={`background-color: ${paletteColor}`}
-											></button>
-										{/each}
-									</div>
-									{#if drawingRecentColors.length}
-										<div class="mt-1 flex flex-wrap items-center gap-1">
-											<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
-												>Recent</span
-											>
-											{#each drawingRecentColors as recentColor (recentColor)}
 												<button
 													type="button"
-													onclick={() => selectDrawingColor(recentColor)}
-													aria-label={`Use recent ${recentColor} drawing color`}
-													aria-pressed={drawingColor.toLowerCase() === recentColor}
+													onclick={() => (recordingPreflightOpen = false)}
+													aria-label="Close performance check"
+													class="text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
+													><Icon name="i-lucide-x" class="size-3" /></button
+												>
+											</div>
+											<div class="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[9.5px]">
+												{#each [['Pointer drawing', recordingCapabilities?.pointer], ['Microphone', recordingCapabilities?.microphone], ['Canvas capture', recordingCapabilities?.canvasCapture], ['Video recorder', recordingCapabilities?.mediaRecorder]] as capability (capability[0])}
+													<span class={capability[1] ? 'text-emerald-600' : 'text-red-500'}
+														>● {capability[0]}</span
+													>
+												{/each}
+											</div>
+											<button
+												type="button"
+												disabled={!recordingCapabilities?.pointer}
+												onclick={beginPerformanceCountdown}
+												class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
+												>Start drawing take</button
+											>
+											<button
+												type="button"
+												disabled={!recordingCapabilities?.microphone}
+												onclick={() => {
+													recordingPreflightOpen = false;
+													soundDialogOpen = true;
+												}}
+												class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
+												>Continue to microphone</button
+											>
+										</div>
+									{/if}
+									{#if performanceCountdown !== null || performanceRecording}
+										<div
+											class="mt-2 rounded-lg border border-red-500/35 bg-red-500/10 px-2 py-1.5 text-[10px] font-bold text-red-500"
+											role="status"
+										>
+											{#if performanceCountdown !== null}
+												Starting performance in {performanceCountdown}…
+												<button
+													type="button"
+													onclick={stopPerformanceRecording}
+													class="ml-2 rounded border border-red-500/35 px-1.5 py-0.5 text-[9px]"
+													>Cancel</button
+												>
+											{:else}
+												<span class="inline-flex items-center gap-1"
+													><span class="size-1.5 animate-pulse rounded-full bg-red-500"
+													></span>Recording {formatDuration(performanceElapsedMs / 1000)}</span
+												>
+												<button
+													type="button"
+													onclick={stopPerformanceRecording}
+													class="ml-2 rounded bg-red-500 px-1.5 py-0.5 text-[9px] text-white"
+													>Stop</button
+												>
+											{/if}
+										</div>
+									{/if}
+									{#if performanceReview}
+										<div
+											class="mt-2 rounded-lg border border-warm-500/30 bg-warm-500/10 p-2 text-[10px]"
+										>
+											<div class="font-bold text-[var(--ui-text)]">Review latest take</div>
+											<p class="mt-0.5 text-[var(--ui-text-muted)]">
+												{formatDuration(performanceReview.durationMs / 1000)} · {performanceReview
+													.drawingGroupIds.length} drawing{performanceReview.drawingGroupIds
+													.length === 1
+													? ''
+													: 's'} · {performanceReview.cueIds.length} cue{performanceReview.cueIds
+													.length === 1
+													? ''
+													: 's'}
+											</p>
+											<div class="mt-1.5 flex gap-1">
+												<button
+													type="button"
+													onclick={() => (performanceReviewId = null)}
+													class="rounded-full bg-warm-500 px-2 py-1 text-[9px] font-bold text-white"
+													>Keep</button
+												>
+												<button
+													type="button"
+													onclick={() => retryPerformanceTake(performanceReview!.id)}
+													class="rounded-full px-2 py-1 text-[9px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+													>Retry</button
+												>
+												<button
+													type="button"
+													onclick={() => discardPerformanceTake(performanceReview!.id)}
+													class="rounded-full px-2 py-1 text-[9px] font-bold text-red-500 hover:bg-red-500/10"
+													>Discard</button
+												>
+											</div>
+										</div>
+									{/if}
+									{#if drawActive}
+										<div class="mt-2 flex flex-wrap items-center gap-1">
+											{#each ['pen', 'marker', 'eraser', 'line', 'arrow', 'rectangle', 'ellipse'] as tool (tool)}
+												<button
+													type="button"
+													onclick={() => (drawingTool = tool as DrawingTool)}
+													aria-pressed={drawingTool === tool}
+													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingTool === tool
+														? 'bg-warm-500/15 text-warm-600'
+														: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+													>{tool}</button
+												>
+											{/each}
+											<input
+												type="color"
+												bind:value={drawingColor}
+												onchange={(event) =>
+													rememberDrawingColor((event.currentTarget as HTMLInputElement).value)}
+												aria-label="Drawing color"
+												class="ml-1 size-6 cursor-pointer rounded border-0 bg-transparent p-0"
+											/>
+										</div>
+										<div class="mt-1.5 flex flex-wrap items-center gap-1">
+											<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+												>Colors</span
+											>
+											{#each DRAWING_RECOMMENDED_COLORS as paletteColor (paletteColor)}
+												<button
+													type="button"
+													onclick={() => selectDrawingColor(paletteColor)}
+													aria-label={`Use ${paletteColor} drawing color`}
+													aria-pressed={drawingColor.toLowerCase() === paletteColor}
 													class="size-4 rounded-full border border-black/25 ring-offset-1 ring-offset-[var(--ui-bg)] {drawingColor.toLowerCase() ===
-													recentColor
+													paletteColor
 														? 'ring-2 ring-warm-500'
 														: 'hover:scale-110'}"
-													style={`background-color: ${recentColor}`}
+													style={`background-color: ${paletteColor}`}
 												></button>
 											{/each}
 										</div>
-									{/if}
-									<label
-										class="mt-2 flex items-center gap-2 text-[10.5px] font-bold text-[var(--ui-text-muted)]"
-										>Size <input
-											type="range"
-											min="0.3"
-											max="6"
-											step="0.1"
-											value={drawingWidth * 100}
-											oninput={(e) =>
-												(drawingWidth = Number((e.currentTarget as HTMLInputElement).value) / 100)}
-											class="h-1 flex-1 accent-warm-500"
-										/></label
-									>
-									<label
-										class="mt-1.5 flex items-center gap-2 text-[10.5px] font-bold text-[var(--ui-text-muted)]"
-										>Opacity <input
-											type="range"
-											min="10"
-											max="100"
-											step="5"
-											value={drawingOpacity * 100}
-											oninput={(event) =>
-												(drawingOpacity =
-													Number((event.currentTarget as HTMLInputElement).value) / 100)}
-											class="h-1 flex-1 accent-warm-500"
-										/></label
-									>
-									<div class="mt-1.5 flex flex-wrap items-center gap-1">
-										<button
-											type="button"
-											onclick={() => (drawingPressureEnabled = !drawingPressureEnabled)}
-											aria-pressed={drawingPressureEnabled}
-											class="rounded-full px-2 py-1 text-[10px] font-bold {drawingPressureEnabled
-												? 'bg-warm-500/15 text-warm-600'
-												: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
-											>Pressure</button
-										>
-										<button
-											type="button"
-											onclick={() => (drawWithFinger = !drawWithFinger)}
-											aria-pressed={drawWithFinger}
-											class="rounded-full px-2 py-1 text-[10px] font-bold {drawWithFinger
-												? 'bg-warm-500/15 text-warm-600'
-												: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
-											>Finger</button
-										>
-									</div>
-									<div class="mt-1.5 flex flex-wrap items-center gap-1">
-										<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
-											>Smooth</span
-										>
-										{#each ['off', 'smooth', 'strong'] as smoothing}
-											<button
-												type="button"
-												onclick={() => (drawingSmoothing = smoothing as DrawingSmoothing)}
-												aria-pressed={drawingSmoothing === smoothing}
-												class="rounded-full px-2 py-1 text-[10px] font-bold {drawingSmoothing ===
-												smoothing
-													? 'bg-warm-500/15 text-warm-600'
-													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
-												>{smoothing}</button
-											>
-										{/each}
-									</div>
-									<div class="mt-2 border-t border-[var(--ui-border-muted)] pt-2">
-										<div class="mb-1 flex items-center justify-between">
-											<span class="text-[10px] font-bold text-[var(--ui-text-muted)]"
-												>Live sound pad</span
-											>
-											<span class="font-mono text-[9px] text-[var(--ui-text-dimmed)]"
-												>@ {formatDuration(performanceClockMs() / 1000)}</span
-											>
-										</div>
-										<div class="grid grid-cols-3 gap-1">
-											{#each ['pop', 'boom', 'ding', 'whoosh', 'laugh', 'bruh'] as sfx}
-												<button
-													type="button"
-													disabled={busy || sfxCues.length >= 16}
-													onclick={() => addLiveSfxCue(sfx as MemeSfxId)}
-													class="rounded-md bg-[var(--ui-bg)] px-1.5 py-1.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-30"
-													>{sfxLabels[sfx as MemeSfxId]}</button
+										{#if drawingRecentColors.length}
+											<div class="mt-1 flex flex-wrap items-center gap-1">
+												<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+													>Recent</span
 												>
-											{/each}
-										</div>
-									</div>
-									{#if drawingGroups.length}
-										<div class="mt-2 space-y-1">
-											{#each drawingGroups as group, index (group.id)}
-												<div
-													class="flex items-center gap-1 rounded-lg px-1.5 py-1 {selectedDrawingGroup?.id ===
-													group.id
-														? 'bg-warm-500/10'
-														: 'bg-[var(--ui-bg)]/50'}"
-												>
+												{#each drawingRecentColors as recentColor (recentColor)}
 													<button
 														type="button"
-														onclick={() => {
-															selectedDrawingGroupId = group.id;
-															selectedCueId = null;
-															selectedId = null;
-															selectedLayerId = null;
-															selectedBaseTrack = false;
-														}}
-														class="min-w-0 flex-1 truncate text-left text-[10px] font-bold text-[var(--ui-text)]"
-														>{group.label}</button
-													>
-													<button
-														type="button"
-														onclick={() =>
-															commitDrawingGroupPatch(group.id, { hidden: !group.hidden })}
-														aria-label={group.hidden
-															? `Show ${group.label}`
-															: `Hide ${group.label}`}
-														class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
-														><Icon
-															name={group.hidden ? 'i-lucide-eye-off' : 'i-lucide-eye'}
-															class="size-3"
-														/></button
-													>
-													<button
-														type="button"
-														onclick={() =>
-															commitDrawingGroupPatch(group.id, { locked: !group.locked })}
-														aria-label={group.locked
-															? `Unlock ${group.label}`
-															: `Lock ${group.label}`}
-														class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
-														><Icon
-															name={group.locked ? 'i-lucide-lock' : 'i-lucide-lock-open'}
-															class="size-3"
-														/></button
-													>
-													<button
-														type="button"
-														disabled={index === drawingGroups.length - 1}
-														onclick={() => moveDrawingGroup(group.id, 1)}
-														aria-label={`Bring ${group.label} forward`}
-														class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
-														><Icon name="i-lucide-arrow-up" class="size-3" /></button
-													>
-													<button
-														type="button"
-														disabled={index === 0}
-														onclick={() => moveDrawingGroup(group.id, -1)}
-														aria-label={`Send ${group.label} backward`}
-														class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
-														><Icon name="i-lucide-arrow-down" class="size-3" /></button
-													>
-													<button
-														type="button"
-														onclick={() => removeDrawingGroup(group.id)}
-														aria-label={`Delete ${group.label}`}
-														class="rounded p-0.5 text-red-500 hover:bg-red-500/10"
-														><Icon name="i-lucide-trash-2" class="size-3" /></button
-													>
-												</div>
-											{/each}
-										</div>
-										<label
-											class="mt-2 flex items-center gap-2 text-[10px] font-bold text-[var(--ui-text-muted)]"
-											>Name <input
-												value={selectedDrawingGroup?.label ?? ''}
-												disabled={!selectedDrawingGroup}
-												onchange={(event) => {
-													const group = selectedDrawingGroup;
-													if (group)
-														commitDrawingGroupPatch(group.id, {
-															label: (event.currentTarget as HTMLInputElement).value.slice(0, 40)
-														});
-												}}
-												class="min-w-0 flex-1 rounded bg-[var(--ui-bg)] px-1.5 py-1 text-[10px] text-[var(--ui-text)] outline-none"
-											/></label
-										>
-										{#if selectedDrawingStroke}
-											<div class="mt-2 border-t border-[var(--ui-border-muted)] pt-2">
-												<div class="flex items-center justify-between gap-2">
-													<span class="text-[10px] font-bold text-[var(--ui-text-muted)]"
-														>Selected style</span
-													>
-													<input
-														type="color"
-														value={selectedDrawingStroke.color}
-														onchange={(event) =>
-															setSelectedDrawingColor(
-																(event.currentTarget as HTMLInputElement).value
-															)}
-														aria-label="Selected drawing color"
-														class="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
-													/>
-												</div>
-												<label
-													class="mt-1 flex items-center gap-2 text-[10px] font-bold text-[var(--ui-text-muted)]"
-													>Width <input
-														type="range"
-														min="0.3"
-														max="6"
-														step="0.1"
-														value={selectedDrawingStroke.width * 100}
-														onchange={(event) =>
-															patchSelectedDrawingStyle({
-																color: selectedDrawingStroke.color,
-																width:
-																	Number((event.currentTarget as HTMLInputElement).value) / 100,
-																opacity: selectedDrawingStroke.opacity
-															})}
-														class="h-1 flex-1 accent-warm-500"
-													/></label
-												>
-												<label
-													class="mt-1 flex items-center gap-2 text-[10px] font-bold text-[var(--ui-text-muted)]"
-													>Opacity <input
-														type="range"
-														min="10"
-														max="100"
-														step="5"
-														value={selectedDrawingStroke.opacity * 100}
-														onchange={(event) =>
-															patchSelectedDrawingStyle({
-																color: selectedDrawingStroke.color,
-																width: selectedDrawingStroke.width,
-																opacity:
-																	Number((event.currentTarget as HTMLInputElement).value) / 100
-															})}
-														class="h-1 flex-1 accent-warm-500"
-													/></label
-												>
+														onclick={() => selectDrawingColor(recentColor)}
+														aria-label={`Use recent ${recentColor} drawing color`}
+														aria-pressed={drawingColor.toLowerCase() === recentColor}
+														class="size-4 rounded-full border border-black/25 ring-offset-1 ring-offset-[var(--ui-bg)] {drawingColor.toLowerCase() ===
+														recentColor
+															? 'ring-2 ring-warm-500'
+															: 'hover:scale-110'}"
+														style={`background-color: ${recentColor}`}
+													></button>
+												{/each}
 											</div>
 										{/if}
-										<div class="mt-2 flex flex-wrap items-center gap-1">
-											<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
-												>Playback</span
+										<label
+											class="mt-2 flex items-center gap-2 text-[10.5px] font-bold text-[var(--ui-text-muted)]"
+											>Size <input
+												type="range"
+												min="0.3"
+												max="6"
+												step="0.1"
+												value={drawingWidth * 100}
+												oninput={(e) =>
+													(drawingWidth =
+														Number((e.currentTarget as HTMLInputElement).value) / 100)}
+												class="h-1 flex-1 accent-warm-500"
+											/></label
+										>
+										<label
+											class="mt-1.5 flex items-center gap-2 text-[10.5px] font-bold text-[var(--ui-text-muted)]"
+											>Opacity <input
+												type="range"
+												min="10"
+												max="100"
+												step="5"
+												value={drawingOpacity * 100}
+												oninput={(event) =>
+													(drawingOpacity =
+														Number((event.currentTarget as HTMLInputElement).value) / 100)}
+												class="h-1 flex-1 accent-warm-500"
+											/></label
+										>
+										<div class="mt-1.5 flex flex-wrap items-center gap-1">
+											<button
+												type="button"
+												onclick={() => (drawingPressureEnabled = !drawingPressureEnabled)}
+												aria-pressed={drawingPressureEnabled}
+												class="rounded-full px-2 py-1 text-[10px] font-bold {drawingPressureEnabled
+													? 'bg-warm-500/15 text-warm-600'
+													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+												>Pressure</button
 											>
-											{#each ['static', 'replay', 'hold'] as playback}
+											<button
+												type="button"
+												onclick={() => (drawWithFinger = !drawWithFinger)}
+												aria-pressed={drawWithFinger}
+												class="rounded-full px-2 py-1 text-[10px] font-bold {drawWithFinger
+													? 'bg-warm-500/15 text-warm-600'
+													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+												>Finger</button
+											>
+										</div>
+										<div class="mt-1.5 flex flex-wrap items-center gap-1">
+											<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+												>Smooth</span
+											>
+											{#each ['off', 'smooth', 'strong'] as smoothing (smoothing)}
 												<button
 													type="button"
-													onclick={() => setDrawingPlayback(playback as DrawingGroup['playback'])}
-													aria-pressed={selectedDrawingGroup?.playback === playback}
-													class="rounded-full px-2 py-1 text-[10px] font-bold {selectedDrawingGroup?.playback ===
-													playback
+													onclick={() => (drawingSmoothing = smoothing as DrawingSmoothing)}
+													aria-pressed={drawingSmoothing === smoothing}
+													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingSmoothing ===
+													smoothing
 														? 'bg-warm-500/15 text-warm-600'
 														: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
-													>{playback}</button
+													>{smoothing}</button
 												>
 											{/each}
 										</div>
-										<div class="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-1.5">
-											<label class="min-w-0 text-[10px] font-bold text-[var(--ui-text-muted)]"
-												>Appear
-												<input
-													type="number"
-													min="0"
-													max={timelineDurationSec || undefined}
-													step="0.1"
-													value={((selectedDrawingGroup?.visibleFromMs ?? 0) / 1000).toFixed(1)}
-													onchange={(event) =>
-														setDrawingVisibleFrom(
-															Number((event.currentTarget as HTMLInputElement).value)
-														)}
-													class="mt-0.5 w-full rounded bg-[var(--ui-bg)] px-1.5 py-1 text-[10px] text-[var(--ui-text)] outline-none"
-												/>
-											</label>
-											<label class="min-w-0 text-[10px] font-bold text-[var(--ui-text-muted)]"
-												>End
-												<input
-													type="number"
-													min={selectedDrawingGroup ? selectedDrawingGroup.visibleFromMs / 1000 : 0}
-													max={timelineDurationSec || undefined}
-													step="0.1"
-													placeholder="Always"
-													value={selectedDrawingGroup?.visibleUntilMs === undefined
-														? ''
-														: (selectedDrawingGroup.visibleUntilMs / 1000).toFixed(1)}
+										<div class="mt-2 border-t border-[var(--ui-border-muted)] pt-2">
+											<div class="mb-1 flex items-center justify-between">
+												<span class="text-[10px] font-bold text-[var(--ui-text-muted)]"
+													>Live sound pad</span
+												>
+												<span class="font-mono text-[9px] text-[var(--ui-text-dimmed)]"
+													>@ {formatDuration(performanceClockMs() / 1000)}</span
+												>
+											</div>
+											<div class="grid grid-cols-3 gap-1">
+												{#each ['pop', 'boom', 'ding', 'whoosh', 'laugh', 'bruh'] as sfx (sfx)}
+													<button
+														type="button"
+														disabled={busy || sfxCues.length >= 16}
+														onclick={() => addLiveSfxCue(sfx as MemeSfxId)}
+														class="rounded-md bg-[var(--ui-bg)] px-1.5 py-1.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-30"
+														>{sfxLabels[sfx as MemeSfxId]}</button
+													>
+												{/each}
+											</div>
+										</div>
+										{#if drawingGroups.length}
+											<div class="mt-2 space-y-1">
+												{#each drawingGroups as group, index (group.id)}
+													<div
+														class="flex items-center gap-1 rounded-lg px-1.5 py-1 {selectedDrawingGroup?.id ===
+														group.id
+															? 'bg-warm-500/10'
+															: 'bg-[var(--ui-bg)]/50'}"
+													>
+														<button
+															type="button"
+															onclick={() => {
+																selectedDrawingGroupId = group.id;
+																selectedCueId = null;
+																selectedId = null;
+																selectedLayerId = null;
+																selectedBaseTrack = false;
+															}}
+															class="min-w-0 flex-1 truncate text-left text-[10px] font-bold text-[var(--ui-text)]"
+															>{group.label}</button
+														>
+														<button
+															type="button"
+															onclick={() =>
+																commitDrawingGroupPatch(group.id, { hidden: !group.hidden })}
+															aria-label={group.hidden
+																? `Show ${group.label}`
+																: `Hide ${group.label}`}
+															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+															><Icon
+																name={group.hidden ? 'i-lucide-eye-off' : 'i-lucide-eye'}
+																class="size-3"
+															/></button
+														>
+														<button
+															type="button"
+															onclick={() =>
+																commitDrawingGroupPatch(group.id, { locked: !group.locked })}
+															aria-label={group.locked
+																? `Unlock ${group.label}`
+																: `Lock ${group.label}`}
+															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+															><Icon
+																name={group.locked ? 'i-lucide-lock' : 'i-lucide-lock-open'}
+																class="size-3"
+															/></button
+														>
+														<button
+															type="button"
+															disabled={index === drawingGroups.length - 1}
+															onclick={() => moveDrawingGroup(group.id, 1)}
+															aria-label={`Bring ${group.label} forward`}
+															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+															><Icon name="i-lucide-arrow-up" class="size-3" /></button
+														>
+														<button
+															type="button"
+															disabled={index === 0}
+															onclick={() => moveDrawingGroup(group.id, -1)}
+															aria-label={`Send ${group.label} backward`}
+															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+															><Icon name="i-lucide-arrow-down" class="size-3" /></button
+														>
+														<button
+															type="button"
+															onclick={() => removeDrawingGroup(group.id)}
+															aria-label={`Delete ${group.label}`}
+															class="rounded p-0.5 text-red-500 hover:bg-red-500/10"
+															><Icon name="i-lucide-trash-2" class="size-3" /></button
+														>
+													</div>
+												{/each}
+											</div>
+											<label
+												class="mt-2 flex items-center gap-2 text-[10px] font-bold text-[var(--ui-text-muted)]"
+												>Name <input
+													value={selectedDrawingGroup?.label ?? ''}
+													disabled={!selectedDrawingGroup}
 													onchange={(event) => {
-														const value = (event.currentTarget as HTMLInputElement).value;
-														setDrawingVisibleUntil(value === '' ? null : Number(value));
+														const group = selectedDrawingGroup;
+														if (group)
+															commitDrawingGroupPatch(group.id, {
+																label: (event.currentTarget as HTMLInputElement).value.slice(0, 40)
+															});
 													}}
-													class="mt-0.5 w-full rounded bg-[var(--ui-bg)] px-1.5 py-1 text-[10px] text-[var(--ui-text)] outline-none"
-												/>
-											</label>
+													class="min-w-0 flex-1 rounded bg-[var(--ui-bg)] px-1.5 py-1 text-[10px] text-[var(--ui-text)] outline-none"
+												/></label
+											>
+											{#if selectedDrawingStroke}
+												<div class="mt-2 border-t border-[var(--ui-border-muted)] pt-2">
+													<div class="flex items-center justify-between gap-2">
+														<span class="text-[10px] font-bold text-[var(--ui-text-muted)]"
+															>Selected style</span
+														>
+														<input
+															type="color"
+															value={selectedDrawingStroke.color}
+															onchange={(event) =>
+																setSelectedDrawingColor(
+																	(event.currentTarget as HTMLInputElement).value
+																)}
+															aria-label="Selected drawing color"
+															class="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
+														/>
+													</div>
+													<label
+														class="mt-1 flex items-center gap-2 text-[10px] font-bold text-[var(--ui-text-muted)]"
+														>Width <input
+															type="range"
+															min="0.3"
+															max="6"
+															step="0.1"
+															value={selectedDrawingStroke.width * 100}
+															onchange={(event) =>
+																patchSelectedDrawingStyle({
+																	color: selectedDrawingStroke.color,
+																	width:
+																		Number((event.currentTarget as HTMLInputElement).value) / 100,
+																	opacity: selectedDrawingStroke.opacity
+																})}
+															class="h-1 flex-1 accent-warm-500"
+														/></label
+													>
+													<label
+														class="mt-1 flex items-center gap-2 text-[10px] font-bold text-[var(--ui-text-muted)]"
+														>Opacity <input
+															type="range"
+															min="10"
+															max="100"
+															step="5"
+															value={selectedDrawingStroke.opacity * 100}
+															onchange={(event) =>
+																patchSelectedDrawingStyle({
+																	color: selectedDrawingStroke.color,
+																	width: selectedDrawingStroke.width,
+																	opacity:
+																		Number((event.currentTarget as HTMLInputElement).value) / 100
+																})}
+															class="h-1 flex-1 accent-warm-500"
+														/></label
+													>
+												</div>
+											{/if}
+											<div class="mt-2 flex flex-wrap items-center gap-1">
+												<span class="mr-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+													>Playback</span
+												>
+												{#each ['static', 'replay', 'hold'] as playback (playback)}
+													<button
+														type="button"
+														onclick={() => setDrawingPlayback(playback as DrawingGroup['playback'])}
+														aria-pressed={selectedDrawingGroup?.playback === playback}
+														class="rounded-full px-2 py-1 text-[10px] font-bold {selectedDrawingGroup?.playback ===
+														playback
+															? 'bg-warm-500/15 text-warm-600'
+															: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+														>{playback}</button
+													>
+												{/each}
+											</div>
+											<div class="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-1.5">
+												<label class="min-w-0 text-[10px] font-bold text-[var(--ui-text-muted)]"
+													>Appear
+													<input
+														type="number"
+														min="0"
+														max={timelineDurationSec || undefined}
+														step="0.1"
+														value={((selectedDrawingGroup?.visibleFromMs ?? 0) / 1000).toFixed(1)}
+														onchange={(event) =>
+															setDrawingVisibleFrom(
+																Number((event.currentTarget as HTMLInputElement).value)
+															)}
+														class="mt-0.5 w-full rounded bg-[var(--ui-bg)] px-1.5 py-1 text-[10px] text-[var(--ui-text)] outline-none"
+													/>
+												</label>
+												<label class="min-w-0 text-[10px] font-bold text-[var(--ui-text-muted)]"
+													>End
+													<input
+														type="number"
+														min={selectedDrawingGroup
+															? selectedDrawingGroup.visibleFromMs / 1000
+															: 0}
+														max={timelineDurationSec || undefined}
+														step="0.1"
+														placeholder="Always"
+														value={selectedDrawingGroup?.visibleUntilMs === undefined
+															? ''
+															: (selectedDrawingGroup.visibleUntilMs / 1000).toFixed(1)}
+														onchange={(event) => {
+															const value = (event.currentTarget as HTMLInputElement).value;
+															setDrawingVisibleUntil(value === '' ? null : Number(value));
+														}}
+														class="mt-0.5 w-full rounded bg-[var(--ui-bg)] px-1.5 py-1 text-[10px] text-[var(--ui-text)] outline-none"
+													/>
+												</label>
+												<button
+													type="button"
+													onclick={placeDrawingAtPlayhead}
+													title="Set drawing start to the current playhead"
+													class="rounded-full px-2 py-1 text-[10px] font-bold text-warm-600 hover:bg-warm-500/10"
+													>Use playhead</button
+												>
+											</div>
 											<button
 												type="button"
-												onclick={placeDrawingAtPlayhead}
-												title="Set drawing start to the current playhead"
-												class="rounded-full px-2 py-1 text-[10px] font-bold text-warm-600 hover:bg-warm-500/10"
-												>Use playhead</button
+												disabled={!selectedDrawingGroup || !timelineActive}
+												onclick={splitDrawingAtPlayhead}
+												class="mt-1.5 rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] disabled:opacity-30"
+												>Split at playhead</button
+											>
+										{/if}
+										<div class="mt-2 flex items-center gap-1">
+											<button
+												type="button"
+												disabled={!drawingUndo.length}
+												onclick={undoDrawing}
+												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+												>Undo</button
+											><button
+												type="button"
+												disabled={!drawingRedo.length}
+												onclick={redoDrawing}
+												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+												>Redo</button
+											><button
+												type="button"
+												disabled={!drawingGroups.length}
+												onclick={clearDrawings}
+												class="rounded-full px-2 py-1 text-[10px] font-bold text-red-500 hover:bg-red-500/10 disabled:opacity-30"
+												>Clear</button
 											>
 										</div>
-										<button
-											type="button"
-											disabled={!selectedDrawingGroup || !timelineActive}
-											onclick={splitDrawingAtPlayhead}
-											class="mt-1.5 rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] disabled:opacity-30"
-											>Split at playhead</button
-										>
 									{/if}
-									<div class="mt-2 flex items-center gap-1">
-										<button
-											type="button"
-											disabled={!drawingUndo.length}
-											onclick={undoDrawing}
-											class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
-											>Undo</button
-										><button
-											type="button"
-											disabled={!drawingRedo.length}
-											onclick={redoDrawing}
-											class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
-											>Redo</button
-										><button
-											type="button"
-											disabled={!drawingGroups.length}
-											onclick={clearDrawings}
-											class="rounded-full px-2 py-1 text-[10px] font-bold text-red-500 hover:bg-red-500/10 disabled:opacity-30"
-											>Clear</button
-										>
-									</div>
-								{/if}
-							</div>
-							<!-- Sticker picker (#3): stickers are stroke-free emoji overlays —
-							     they ride the same schema/wire format as captions. Nostr picks
-							     (kind-30030 custom emojis) are PICTURES → image layers. -->
-							<MemeStickerPicker
-								onAdd={addSticker}
-								onPickCustom={(emoji) => {
-									void addImageLayer({ url: emoji.url }, undefined, {
-										atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
-									});
-								}}
-								onPickSvg={(icon) => {
-									void addImageLayer({ url: icon.url, name: icon.name }, undefined, {
-										atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
-									});
-								}}
-								onPickGif={(gif) =>
-									void addLayerFromGifLib(
-										gif,
-										timelineActive ? Math.round(stageSeconds * 1000) : undefined
-									)}
-								onAddGifs={(gifs) => {
-									// Mass production: each pick lands as a layer with a 2s window at
-									// the playhead, staggered 250ms apart (same as Image-layer tools).
-									const base = Math.round(stageSeconds * 1000);
-									for (let i = 0; i < gifs.length; i++) {
-										void addLayerFromGifLib(gifs[i]!, timelineActive ? base + i * 250 : undefined);
-									}
-								}}
-								onBrowse={() => {
-									pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
-									layerInput?.click();
-								}}
-								layerSlots={Math.max(0, MAX_IMAGE_OVERLAYS - imageLayers.length)}
-							/>
-
-							<!-- Buddy picker (tp-bitcoin §16): the Bitz Buddy mascot pack as
-							     bundled sticker layers — rides the image-layer pipeline. -->
-							<MemeBuddyPicker
-								id={buddyMenuId}
-								{busy}
-								layerCount={imageLayers.length}
-								onAdd={(figure, _atMs) => {
-									// Buddy figures drop in with their feel-good default motion
-									// (breathe/pop/bounce…) — clearable in the inspector.
-									void addImageLayer(
-										{
-											url: figure.src,
-											motionId: figure.motion === 'none' ? undefined : figure.motion
-										},
-										1,
-										{ atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined }
-									);
-								}}
-							/>
-
-							<!-- Add image layers (PNG/GIF/WebP/SVG): local file, https URL or
-							     GIF library (sticker-sized layer — NOT the base-media swap).
-							     Managing layers (select/z-order/timing/replace/remove/edit)
-							     lives in the right-panel Image-layers card — one surface. -->
-							<MemeImageLayerTools
-								id={imageMenuId}
-								layers={imageLayers}
-								bind:showUrlForm={showLayerUrlForm}
-								bind:url={layerUrl}
-								{mediaKind}
-								{timelineActive}
-								{stageSeconds}
-								loading={layerBusy}
-								urlBusy={layerUrlBusy}
-								onBrowse={() => {
-									pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
-									layerInput?.click();
-								}}
-								onInsertFrame={() => void insertFrameLayer()}
-								onAddUrl={() => void addLayerFromUrl()}
-								onAddGif={(gif, atMs) => void addLayerFromGifLib(gif, atMs)}
-							/>
-
-							<!-- Frame-FX picker (Meme Pack V1 Layer 2): timed windows of
-							     glitch/flash/shake/… burned into every export + remix wire. -->
-							<MemeFxPicker
-								id={fxMenuId}
-								windows={fxWindows}
-								stageSeconds={timelineActive ? stageSeconds : 0}
-								{timelineActive}
-								durationSec={timelineDurationSec}
-								{busy}
-								onAdd={addFxWindow}
-								onRemove={removeFxWindow}
-								onIntensity={patchFxIntensity}
-							/>
-
-							<!-- Speed-ramp picker (Meme Pack V1 Layer 2): timed
-							     slow-mo/speed-up windows riding the preview clock. -->
-							<MemeSpeedPicker
-								id={speedMenuId}
-								windows={speedWindows}
-								stageSeconds={timelineActive ? stageSeconds : 0}
-								{timelineActive}
-								durationSec={timelineDurationSec}
-								{busy}
-								onAdd={addSpeedWindow}
-								onRate={patchSpeedRate}
-								onRemove={removeSpeedWindow}
-							/>
+								</div>
+							{:else if activeTool === 'stickers'}
+								<!-- Stickers & emoji hub, inline: glyph emoji become text
+								     stickers, custom emojis / SVG icons / GIFs become image
+								     layers — one panel, five sources. -->
+								<MemeMediaHubDialog
+									inline
+									onAdd={addSticker}
+									onPickCustom={(emoji) => {
+										void addImageLayer({ url: emoji.url }, undefined, {
+											atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+										});
+									}}
+									onPickSvg={(icon) => {
+										void addImageLayer({ url: icon.url, name: icon.name }, undefined, {
+											atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+										});
+									}}
+									onPickGif={(gif) =>
+										void addLayerFromGifLib(
+											gif,
+											timelineActive ? Math.round(stageSeconds * 1000) : undefined
+										)}
+									onAddGifs={(gifs) => {
+										// Mass production: each pick lands as a layer with a 2s window at
+										// the playhead, staggered 250ms apart (same as Image-layer tools).
+										const base = Math.round(stageSeconds * 1000);
+										for (let i = 0; i < gifs.length; i++) {
+											void addLayerFromGifLib(
+												gifs[i]!,
+												timelineActive ? base + i * 250 : undefined
+											);
+										}
+									}}
+									onBrowse={() => {
+										pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
+										layerInput?.click();
+									}}
+									layerSlots={Math.max(0, MAX_IMAGE_OVERLAYS - imageLayers.length)}
+								/>
+							{:else if activeTool === 'buddy'}
+								<!-- Buddy picker (tp-bitcoin §16): the Bitz Buddy mascot pack as
+								     bundled sticker layers — rides the image-layer pipeline. -->
+								<MemeBuddyPicker
+									inline
+									id={buddyMenuId}
+									{busy}
+									layerCount={imageLayers.length}
+									onAdd={(figure) => {
+										// Buddy figures drop in with their feel-good default motion
+										// (breathe/pop/bounce…) — clearable in the inspector.
+										void addImageLayer(
+											{
+												url: figure.src,
+												motionId: figure.motion === 'none' ? undefined : figure.motion
+											},
+											1,
+											{ atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined }
+										);
+									}}
+								/>
+							{:else if activeTool === 'image'}
+								<!-- Add image layers (PNG/GIF/WebP/SVG): local file, https URL or
+								     GIF library (sticker-sized layer — NOT the base-media swap).
+								     Managing layers (select/z-order/timing/replace/remove/edit)
+								     lives in the right-panel Image-layers card — one surface. -->
+								<MemeImageLayerTools
+									inline
+									id={imageMenuId}
+									layers={imageLayers}
+									bind:showUrlForm={showLayerUrlForm}
+									bind:url={layerUrl}
+									{mediaKind}
+									{timelineActive}
+									{stageSeconds}
+									loading={layerBusy}
+									urlBusy={layerUrlBusy}
+									onBrowse={() => {
+										pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
+										layerInput?.click();
+									}}
+									onInsertFrame={() => void insertFrameLayer()}
+									onAddUrl={() => void addLayerFromUrl()}
+									onAddGif={(gif, atMs) => void addLayerFromGifLib(gif, atMs)}
+								/>
+							{:else if activeTool === 'look'}
+								<!-- Looks: color grades for the base media (preview = CSS filter,
+								     export = ctx.filter — WYSIWYG). -->
+								<MemeLookPicker inline id={lookMenuId} {lookId} onPick={(id) => (lookId = id)} />
+							{:else if activeTool === 'fx'}
+								<!-- Frame-FX picker (Meme Pack V1 Layer 2): timed windows of
+								     glitch/flash/shake/… burned into every export + remix wire. -->
+								<MemeFxPicker
+									inline
+									id={fxMenuId}
+									windows={fxWindows}
+									stageSeconds={timelineActive ? stageSeconds : 0}
+									{timelineActive}
+									durationSec={timelineDurationSec}
+									{busy}
+									onAdd={addFxWindow}
+									onRemove={removeFxWindow}
+									onIntensity={patchFxIntensity}
+									onEnableTimeline={activateTimeline}
+								/>
+							{:else if activeTool === 'speed'}
+								<!-- Speed-ramp picker (Meme Pack V1 Layer 2): timed
+								     slow-mo/speed-up windows riding the preview clock. -->
+								<MemeSpeedPicker
+									inline
+									id={speedMenuId}
+									windows={speedWindows}
+									stageSeconds={timelineActive ? stageSeconds : 0}
+									{timelineActive}
+									durationSec={timelineDurationSec}
+									{busy}
+									onAdd={addSpeedWindow}
+									onRate={patchSpeedRate}
+									onRemove={removeSpeedWindow}
+									onEnableTimeline={activateTimeline}
+								/>
+							{/if}
 						</div>
 					{/snippet}
 
@@ -5991,14 +6254,9 @@
 					<div class="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
 						<!-- Tool rail (left): add things to the meme -->
 						<aside
-							class="order-2 shrink-0 scrollbar-thin px-3 pt-3 pb-1 sm:px-4 lg:order-1 lg:w-[248px] lg:overflow-y-auto lg:border-r lg:border-[var(--ui-border-muted)] lg:py-4 lg:pr-3.5 lg:pl-4"
+							class="order-2 shrink-0 scrollbar-thin px-3 pt-3 pb-1 sm:px-4 lg:order-1 lg:w-[280px] lg:overflow-y-auto lg:border-r lg:border-[var(--ui-border-muted)] lg:py-4 lg:pr-3.5 lg:pl-4"
 							aria-label="Meme tools"
 						>
-							<p
-								class="mb-3 hidden text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase lg:block"
-							>
-								Tools
-							</p>
 							{@render toolsPane()}
 						</aside>
 						<!-- Stage (center): the WYSIWYG mirror, as tall as the viewport allows.
