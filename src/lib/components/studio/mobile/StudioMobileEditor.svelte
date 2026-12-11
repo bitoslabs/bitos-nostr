@@ -113,6 +113,7 @@
 		StudioSnapshot
 	} from '$lib/ai/tools/host';
 	import { exportErrorMessage } from '$lib/meme/export-support';
+	import type { VideoClip } from '$lib/meme/video-clips';
 	import {
 		DEFAULT_FX_INTENSITY,
 		FRAME_FX_IDS,
@@ -508,6 +509,11 @@
 	let selectedCueId = $state<string | null>(null);
 	let resumedLabel = $state('');
 	let resumedMedia = $state<MemeSlotMedia | null>(null);
+	/** Clip sequence carried by the resumed slot (desktop-only edit) + the trim
+	 *  window it was shown with — re-saving keeps the list only while the window
+	 *  is untouched, so mobile never silently flattens an expert cut. */
+	let resumedSlotClips = $state<VideoClip[] | null>(null);
+	let resumedSlotTrim = $state<{ start: number; end: number | null } | null>(null);
 
 	let stageEl = $state<HTMLDivElement | null>(null);
 	/** Natural media size (for the `source` artboard's aspect + export size). */
@@ -1042,6 +1048,17 @@
 		resumedSlotId = slot.id;
 		resumedLabel = slot.label;
 		resumedMedia = slot.media;
+		// The expert cut sequence is a desktop-only edit. Play its envelope here,
+		// say so, and keep the list so a plain re-save doesn't silently flatten
+		// the project (changing the trim window clears it — see saveWip).
+		resumedSlotClips = slot.clips?.length ? slot.clips.map((clip) => ({ ...clip })) : null;
+		resumedSlotTrim = { start: trimStart, end: trimEnd };
+		if (resumedSlotClips && resumedSlotClips.length > 1) {
+			toasts.info(
+				'This layout has an expert cut — mobile previews its window only. Trim it here and the cut sequence is replaced.',
+				6000
+			);
+		}
 		selectedId = null;
 		toasts.info(`“${slot.label}” restored`);
 		haptic(15);
@@ -1176,7 +1193,15 @@
 			zoomWindows,
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
-			playbackRate
+			playbackRate,
+			// A desktop expert cut survives a mobile visit as long as its window
+			// is untouched (same rule as the slot resume path).
+			...(resumedSlotClips &&
+			resumedSlotTrim &&
+			resumedSlotTrim.start === trimStart &&
+			resumedSlotTrim.end === trimEnd
+				? { clips: resumedSlotClips.map((clip) => ({ ...clip })), expertTimeline: true }
+				: {})
 		});
 	});
 
@@ -1212,6 +1237,32 @@
 		trimStart = Math.max(0, draft.trimStartSec ?? 0);
 		trimEnd = draft.trimEndSec ?? null;
 		playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
+		// A desktop expert cut can't be edited here; hold on to it so this
+		// shell's autosave doesn't flatten the project behind the creator's back.
+		resumedSlotClips = Array.isArray(draft.clips)
+			? draft.clips
+					.map((raw) => {
+						if (!raw || typeof raw !== 'object') return null;
+						const row = raw as { id?: unknown; startSec?: unknown; endSec?: unknown };
+						const start = Number(row.startSec);
+						const end = Number(row.endSec);
+						if (!Number.isFinite(start) || !Number.isFinite(end) || end - start < 0.1) return null;
+						return {
+							id: typeof row.id === 'string' && row.id ? row.id : crypto.randomUUID(),
+							startSec: start,
+							endSec: end
+						} satisfies VideoClip;
+					})
+					.filter((clip): clip is VideoClip => !!clip)
+					.slice(0, 32)
+			: null;
+		resumedSlotTrim = resumedSlotClips ? { start: trimStart, end: trimEnd } : null;
+		if (resumedSlotClips && resumedSlotClips.length > 1) {
+			toasts.info(
+				'Recovered a desktop expert cut — mobile previews its window only. Trim it here and the cut sequence is replaced.',
+				6000
+			);
+		}
 		caption = draft.caption;
 		sensitive = draft.sensitive;
 		destinations = draft.destinations?.length ? [...draft.destinations] : [draft.destination];
@@ -2775,6 +2826,15 @@
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
 			playbackRate,
+			// Keep a resumed expert cut intact while its window is untouched —
+			// editing the trim here replaces the sequence (the load toast says so).
+			...(resumedSlotClips &&
+			resumedSlotTrim &&
+			resumedSlotTrim.start === trimStart &&
+			resumedSlotTrim.end === trimEnd &&
+			!pickedFile
+				? { clips: resumedSlotClips.map((clip) => ({ ...clip })), expertTimeline: true }
+				: {}),
 			zoomWindows,
 			fxWindows,
 			speedWindows
@@ -2921,6 +2981,8 @@
 		resumedSlotId = null;
 		resumedLabel = '';
 		resumedMedia = null;
+		resumedSlotClips = null;
+		resumedSlotTrim = null;
 		imageLayers = [];
 		selectedLayerId = null;
 		drawingGroups = [];

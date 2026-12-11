@@ -62,6 +62,9 @@ export interface MemeDraftData {
 	trimStartSec?: number;
 	trimEndSec?: number | null;
 	playbackRate?: number;
+	/** Expert timeline: ordered source windows (split/delete/reorder). */
+	clips?: unknown[];
+	expertTimeline?: boolean;
 }
 
 /** Parse + validate localStorage contents; null when absent or foreign. */
@@ -99,6 +102,7 @@ export function readMemeDraft(): MemeDraftData | null {
 			(Array.isArray(parsed.fxWindows) && parsed.fxWindows.length > 0) ||
 			(Array.isArray(parsed.speedWindows) && parsed.speedWindows.length > 0) ||
 			(Array.isArray(parsed.zoomWindows) && parsed.zoomWindows.length > 0) ||
+			(Array.isArray(parsed.clips) && parsed.clips.length > 0) ||
 			(typeof parsed.pinnedLengthSec === 'number' && parsed.pinnedLengthSec > 0) ||
 			parsed.caption.trim().length > 0;
 		if (!hasWork) return null;

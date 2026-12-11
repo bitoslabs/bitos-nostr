@@ -32,10 +32,14 @@ export function normalizeZoomWindow(raw: unknown): ZoomWindow | null {
 	if (end <= start || factor <= 1.001) return null;
 	const cx = Number(o.cx);
 	const cy = Number(o.cy);
+	const startMs = Math.max(0, Math.round(start));
 	return {
-		startMs: Math.max(0, Math.round(start)),
+		startMs,
 		// Same soft cap as cue windows: a long hold still exports, never throws.
-		endMs: Math.min(Math.max(Math.round(end), Math.round(start) + 100), MAX_ZOOM_WINDOW_MS),
+		// The cap is the window LENGTH — using it as an absolute end truncated
+		// every punch that started after 2.5s (and collapsed ones past 4s to a
+		// zero-length window that then painted nothing).
+		endMs: Math.min(startMs + MAX_ZOOM_WINDOW_MS, Math.max(Math.round(end), startMs + 100)),
 		factor: Math.min(4, Math.max(1.001, factor)),
 		cx: Number.isFinite(cx) ? Math.min(1, Math.max(0, cx)) : 0.5,
 		cy: Number.isFinite(cy) ? Math.min(1, Math.max(0, cy)) : 0.5

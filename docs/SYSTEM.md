@@ -158,6 +158,10 @@ account switcher. Protected prefixes (`lib/auth/access.ts`): `/messages`,
   (`remix` tag + compact payload + cycle guard).
 - Studio persistence: drafts, named WIP slots, templates, sound library
   (meta in localStorage, audio bytes in IndexedDB), batch queue, share-inbox.
+  Slots and the auto-draft carry the full project — including the FX/zoom/
+  speed tracks and the expert clip list (the slot stores the clip envelope as
+  its trim window so clip-unaware surfaces open a sane range; mobile keeps a
+  resumed clip list intact until its trim window is edited).
 
 ### Auto Meme (local AI)
 - Pure local DSP analysis (silence spans, energy peaks, speech segments,

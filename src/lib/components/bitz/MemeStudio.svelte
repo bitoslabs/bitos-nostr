@@ -1138,7 +1138,9 @@
 				playbackRate,
 				captions,
 				zoomWindows.length,
-				sfxCues.length
+				sfxCues.length,
+				// A clip edit changes what the export is — stale proposals must die.
+				expertTimeline ? videoClips.map((clip) => [clip.startSec, clip.endSec]) : null
 			])
 		};
 	}
@@ -1471,7 +1473,7 @@
 		commitDrawingGroupPatch(group.id, { visibleUntilMs: ms });
 	}
 	function placeDrawingAtPlayhead() {
-		setDrawingVisibleFrom(stageSeconds);
+		setDrawingVisibleFrom(stageMediaMs() / 1000);
 	}
 	function removeDrawingGroup(id: string) {
 		snapshotDrawings();
@@ -4444,13 +4446,26 @@
 			destination: destinations[0] ?? 'bitz',
 			destinations,
 			lookId,
-			trimStartSec,
-			trimEndSec,
+			// Expert cuts export as the clip list, so the slot must carry it. The
+			// trim window stored alongside is the CLIP ENVELOPE (min start / max
+			// end) so surfaces that don't understand clips (mobile) still open a
+			// sane window instead of the full source.
+			trimStartSec:
+				expertTimeline && videoClips.length
+					? Math.min(...videoClips.map((clip) => clip.startSec))
+					: trimStartSec,
+			trimEndSec:
+				expertTimeline && videoClips.length
+					? Math.max(...videoClips.map((clip) => clip.endSec))
+					: trimEndSec,
 			playbackRate,
 			// Timed tracks are part of the work — a draft that drops them is a lie.
 			...(fxWindows.length ? { fxWindows } : {}),
 			...(speedWindows.length ? { speedWindows } : {}),
-			...(zoomWindows.length ? { zoomWindows } : {})
+			...(zoomWindows.length ? { zoomWindows } : {}),
+			...(expertTimeline && videoClips.length
+				? { clips: videoClips.map((clip) => ({ ...clip })), expertTimeline: true }
+				: {})
 		});
 		slotName = '';
 		currentSlotId = saved.id;
@@ -4498,6 +4513,13 @@
 				trimStartSec = slot.trimStartSec;
 				trimEndSec = slot.trimEndSec;
 				playbackRate = slot.playbackRate;
+				// Expert cuts are the exported sequence — restore the list, not the
+				// envelope window that was stored for clip-unaware surfaces.
+				if (slot.clips?.length) {
+					videoClips = slot.clips.map((clip) => ({ ...clip }));
+					expertTimeline = slot.expertTimeline !== false;
+					selectedClipId = videoClips[0]?.id ?? null;
+				}
 			}
 			currentSlotId = id;
 			toasts.info(`Draft “${slot.label}” restored`);
@@ -5922,6 +5944,26 @@
 				}
 				trimStartSec = Math.max(0, draft.trimStartSec ?? 0);
 				trimEndSec = draft.trimEndSec ?? null;
+				// Expert cut sequence: without this a refresh silently reverted the
+				// project to one contiguous window.
+				const draftClips = Array.isArray(draft.clips)
+					? draft.clips
+							.map((raw) => {
+								if (!raw || typeof raw !== 'object') return null;
+								const row = raw as { id?: unknown; startSec?: unknown; endSec?: unknown };
+								const clip = makeVideoClip(Number(row.startSec), Number(row.endSec));
+								if (clip && typeof row.id === 'string' && row.id.trim())
+									clip.id = row.id.slice(0, 64);
+								return clip;
+							})
+							.filter((clip): clip is VideoClip => !!clip)
+							.slice(0, 32)
+					: [];
+				if (draftClips.length) {
+					videoClips = draftClips;
+					expertTimeline = draft.expertTimeline !== false;
+					selectedClipId = videoClips[0]?.id ?? null;
+				}
 				// A restored trim window can exclude the default 0s playhead.
 				clampPlayheadToTrimWindow();
 				playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
@@ -6006,6 +6048,8 @@
 			speedWindows,
 			zoomWindows,
 			pinnedLengthSec,
+			videoClips: expertTimeline && videoClips.length ? videoClips.map((c) => ({ ...c })) : null,
+			expertTimeline,
 			pendingFile: file
 		};
 		queueMicrotask(() => {
@@ -6029,6 +6073,9 @@
 					speedWindows: snapshot.speedWindows,
 					zoomWindows: snapshot.zoomWindows,
 					pinnedLengthSec: snapshot.pinnedLengthSec,
+					...(snapshot.videoClips
+						? { clips: snapshot.videoClips, expertTimeline: snapshot.expertTimeline }
+						: {}),
 					trimStartSec: snapshot.trimStartSec,
 					trimEndSec: snapshot.trimEndSec,
 					playbackRate: snapshot.playbackRate,
@@ -6795,14 +6842,17 @@
 							onPatchOverlay={(id, patch) => patchOverlay(id, patchFromTimeline(patch))}
 							onPatchLayer={(id, patch) => patchLayer(id, patchFromTimeline(patch))}
 							onPatchDrawing={(id, patch) => {
-								const offset = usesTrimmedTimeline ? Math.round(trimStartSec * 1000) : 0;
+								// Bars on the ruler are in ruler time (trim-projected or
+								// expert export time); drawings are stored in media time.
 								patchDrawingGroup(id, {
-									...(patch.startMs !== undefined ? { startMs: patch.startMs + offset } : {}),
+									...(patch.startMs !== undefined
+										? { startMs: timelineToMediaMs(patch.startMs) }
+										: {}),
 									...(patch.visibleFromMs !== undefined
-										? { visibleFromMs: patch.visibleFromMs + offset }
+										? { visibleFromMs: timelineToMediaMs(patch.visibleFromMs) }
 										: {}),
 									...(patch.visibleUntilMs !== undefined
-										? { visibleUntilMs: patch.visibleUntilMs + offset }
+										? { visibleUntilMs: timelineToMediaMs(patch.visibleUntilMs) }
 										: {})
 								});
 							}}
