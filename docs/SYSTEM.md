@@ -121,6 +121,13 @@ account switcher. Protected prefixes (`lib/auth/access.ts`): `/messages`,
   speed ramps, ambient layer motion, Draw & Record strokes (replayable),
   caption-sync, non-destructive video clips. The timeline scrolls its layer
   rows with a plain wheel once they overflow (⌘/pinch still zooms).
+- Two clocks: with Expert off, `stageSeconds` is source time (the ruler is a
+  zero-based projection of the trim window); with Expert on it is export time
+  over the concatenated clips. Windows are stored in SOURCE time, so every
+  visibility check and playhead stamp goes through `stageMediaMs()` and bars
+  through `projectTimedItem`/`timelineToMediaMs`. Clip order is arbitrary —
+  `timelineTimeAt`/`clipIndexAtTimeline` map both ways without assuming
+  ascending source time, and preview playback advances in list order.
 - Layers: images, animated GIF/WebP (WebCodecs decode), stickers, emoji packs
   (NIP-30), bundled Bitz Buddy mascot/Bitzverse SVG props, Iconify picker.
   One Stickers & GIFs hub dialog (`MemeMediaHubDialog`) consolidates emoji,

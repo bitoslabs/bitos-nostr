@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	clipExportSec,
 	clipExportWindows,
+	clipIndexAtTimeline,
 	clipsDuration,
 	clipsExportDurationSec,
+	projectMediaWindowThroughClips,
 	retimeCuesToClips,
 	sourceTimeAt,
 	timelineTimeAt,
@@ -33,6 +35,16 @@ describe('sourceTimeAt / timelineTimeAt', () => {
 	it('parks source seconds deleted by the cut on the next clip start', () => {
 		// 4s lives in the removed 3–6s range: the next clip starts at timeline 2.
 		expect(timelineTimeAt(clips, 4)).toBe(2);
+	});
+
+	it('maps reordered sequences by list order, not source order', () => {
+		const flipped = [clip(6, 8), clip(1, 3)];
+		expect(timelineTimeAt(flipped, 7)).toBeCloseTo(1);
+		expect(timelineTimeAt(flipped, 2)).toBeCloseTo(3);
+		expect(clipIndexAtTimeline(flipped, 0.5)).toBe(0);
+		expect(clipIndexAtTimeline(flipped, 2.5)).toBe(1);
+		// Past the last clip clamps to the last one (the preview loops there).
+		expect(clipIndexAtTimeline(flipped, 99)).toBe(1);
 	});
 
 	it('clamps past the sequence end to the total duration', () => {
@@ -100,5 +112,29 @@ describe('clip export clock', () => {
 			['a', 1000],
 			['c', 3000]
 		]);
+	});
+});
+
+describe('ruler projection', () => {
+	const clips = [clip(1, 3), clip(6, 8)];
+
+	it('moves a media window to where it plays', () => {
+		expect(projectMediaWindowThroughClips({ startMs: 1000, endMs: 2500 }, clips, 8000)).toEqual({
+			startMs: 0,
+			endMs: 1500
+		});
+		// Second clip starts at export 2s; source 6.5s plays at 2.5s.
+		expect(projectMediaWindowThroughClips({ startMs: 6500, endMs: 7000 }, clips, 8000)).toEqual({
+			startMs: 2500,
+			endMs: 3000
+		});
+	});
+
+	it('drops a window that was cut away', () => {
+		expect(projectMediaWindowThroughClips({ startMs: 3500, endMs: 5500 }, clips, 8000)).toBeNull();
+	});
+
+	it('stretches an untimed window over the whole sequence', () => {
+		expect(projectMediaWindowThroughClips({}, clips, 8000)).toEqual({ startMs: 0, endMs: 4000 });
 	});
 });

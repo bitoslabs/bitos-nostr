@@ -140,11 +140,14 @@
 	import { SFX_LABELS as sfxLabels, SFX_DURATIONS as sfxDurations } from '$lib/meme/sound-catalog';
 	import { cueTrackDurationSec } from '$lib/meme/cue-track';
 	import {
+		clipExportSec,
 		clipExportWindows,
+		clipIndexAtTimeline,
 		clipsDuration,
 		clipsExportDurationSec,
 		makeVideoClip,
 		moveClip,
+		projectMediaWindowThroughClips,
 		removeClip,
 		retimeCuesToClips,
 		sourceTimeAt,
@@ -372,10 +375,21 @@
 	const performanceReview = $derived(
 		performanceTakes.find((take) => take.id === performanceReviewId) ?? null
 	);
+	/** Item windows (captions, layers, drawings, cues, zoom, fx) are stored in
+	 *  SOURCE time. `stageSeconds` is the source clock in trim mode but the
+	 *  concatenated EXPORT clock in expert mode, so every window check and
+	 *  every stamp made at the playhead has to come through here — evaluating
+	 *  `stageSeconds` directly fired captions at the wrong moment once clips
+	 *  were cut or reordered. Pure (no element reads) so deriveds can use it. */
+	function stageMediaMs(): number {
+		if (mediaKind === 'video' && expertTimeline && videoClips.length) {
+			const mapped = sourceTimeAt(videoClips, stageSeconds);
+			return Math.max(0, Math.round((mapped?.sourceSec ?? 0) * 1000));
+		}
+		return Math.max(0, Math.round(stageSeconds * 1_000));
+	}
 	function performanceClockMs(): number {
-		return performanceRecording
-			? performanceElapsedMs
-			: Math.max(0, Math.round(stageSeconds * 1000));
+		return performanceRecording ? performanceElapsedMs : stageMediaMs();
 	}
 	function stopPerformanceRecording() {
 		if (performanceCountdownTimer !== undefined) {
@@ -937,7 +951,7 @@
 			toasts.error(`Zoom punches cap out at ${MAX_ZOOM_WINDOWS}`);
 			return;
 		}
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		const endMs = Math.min(
 			atMs + 1500,
 			Math.max(atMs + 200, Math.round(timelineDurationSec * 1000))
@@ -1476,7 +1490,7 @@
 	}
 	function splitDrawingAtPlayhead() {
 		const group = selectedDrawingGroup;
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		if (!group) return;
 		const endMs =
 			group.visibleUntilMs ?? Math.round((meta?.duration ?? timelineDurationSec) * 1000);
@@ -1601,16 +1615,14 @@
 	/** Live zoom-window transform at the current playhead (undefined = no
 	 *  active window). Composed with the manual framing so a creator's crop
 	 *  survives — the stage shows the exact rect every export path paints. */
-	const activeZoomTransform = $derived(
-		zoomTransformAt(zoomWindows, Math.round(stageSeconds * 1000))
-	);
+	const activeZoomTransform = $derived(zoomTransformAt(zoomWindows, stageMediaMs()));
 	const previewMediaTransform = $derived(
 		composeZoomWithFraming(mediaTransform, activeZoomTransform)
 	);
 	/** Live frame-FX mirror at the playhead — CSS approximation of the exact
 	 *  canvas painters (the GIF canvas stage runs the REAL painters in its
 	 *  paint loop, so that path is exact by construction). */
-	const previewFx = $derived(fxPreviewStyle(fxWindows, Math.round(stageSeconds * 1000)));
+	const previewFx = $derived(fxPreviewStyle(fxWindows, stageMediaMs()));
 
 	/** Combined media-box filter: look preset + any active frame fx. */
 	const previewMediaFilterCss = $derived(
@@ -1714,7 +1726,7 @@
 	 *  playback starts (the export mix includes t=0 too). */
 	$effect(() => {
 		void previewPlaying; // re-check on transport changes
-		const cur = stageSeconds * 1000;
+		const cur = stageMediaMs();
 		if (!previewSoundOn) {
 			lastCueFireMs = cur; // stay current so toggling on never back-fires
 			return;
@@ -1826,7 +1838,7 @@
 		// memes ("the system thinks it's a video"). The export path agrees
 		// (paintAll with no atMs = untransformed).
 		if (!timelineActive) return '';
-		const fx = fxTransformAt(overlay, stageSeconds * 1000);
+		const fx = fxTransformAt(overlay, stageMediaMs());
 		if (fx.scale === 1 && fx.rotate === 0 && fx.dx === 0 && fx.dy === 0 && fx.alpha === 1)
 			return '';
 		const parts: string[] = [];
@@ -1964,14 +1976,23 @@
 				: baseTrack
 	);
 
+	/** Map a media-time window onto the ruler's clock. Trim mode subtracts the
+	 *  trim origin; expert mode maps through the clip sequence (the ruler is
+	 *  export time), so a caption recorded at source 3s sits where that second
+	 *  actually plays — not at 3s on a reordered/trimmed sequence. */
 	function projectTimedItem<T extends { startMs?: number; endMs?: number }>(item: T): T | null {
-		if (!usesTrimmedTimeline) return item;
-		const sourceDurationMs = (meta?.duration ?? 0) * 1000;
-		const offsetMs = trimStartSec * 1000;
-		const windowMs = trimDuration * 1000;
-		const start = Math.max(0, (item.startMs ?? 0) - offsetMs);
-		const end = Math.min(windowMs, (item.endMs ?? sourceDurationMs) - offsetMs);
-		return end > start ? { ...item, startMs: Math.round(start), endMs: Math.round(end) } : null;
+		if (usesTrimmedTimeline) {
+			const sourceDurationMs = (meta?.duration ?? 0) * 1000;
+			const offsetMs = trimStartSec * 1000;
+			const windowMs = trimDuration * 1000;
+			const start = Math.max(0, (item.startMs ?? 0) - offsetMs);
+			const end = Math.min(windowMs, (item.endMs ?? sourceDurationMs) - offsetMs);
+			return end > start ? { ...item, startMs: Math.round(start), endMs: Math.round(end) } : null;
+		}
+		if (expertTimeline && videoClips.length) {
+			return projectMediaWindowThroughClips(item, videoClips, (meta?.duration ?? 0) * 1000);
+		}
+		return item;
 	}
 	const timelineOverlays = $derived.by(() =>
 		overlays.map(projectTimedItem).filter((item): item is MemeTextOverlay => item !== null)
@@ -1980,6 +2001,31 @@
 		imageLayers.map(projectTimedItem).filter((item): item is MemeImageOverlay => item !== null)
 	);
 	const timelineDrawings = $derived.by(() => {
+		if (expertTimeline && videoClips.length) {
+			// The ruler is export time; drawings are media-timed like the rest.
+			return drawingGroups.flatMap((group) => {
+				const window = projectMediaWindowThroughClips(
+					{
+						startMs: group.visibleFromMs,
+						endMs: group.visibleUntilMs ?? (meta?.duration ?? 0) * 1000
+					},
+					videoClips,
+					(meta?.duration ?? 0) * 1000
+				);
+				if (!window || window.startMs === undefined || window.endMs === undefined) return [];
+				// Stroke replay start maps through the clips; a start inside a cut
+				// falls back to where the drawing first becomes visible.
+				const replay = clipExportSec(videoClips, [], 1, Math.max(0, group.startMs) / 1000);
+				return [
+					{
+						...group,
+						startMs: Math.round((replay ?? window.startMs / 1000) * 1000),
+						visibleFromMs: window.startMs,
+						visibleUntilMs: window.endMs
+					}
+				];
+			});
+		}
 		if (!usesTrimmedTimeline) return drawingGroups;
 		const offsetMs = trimStartSec * 1000;
 		const windowMs = trimDuration * 1000;
@@ -1998,23 +2044,34 @@
 			];
 		});
 	});
-	const timelineCues = $derived.by(() =>
-		usesTrimmedTimeline
-			? sfxCues
-					.filter(
-						(cue) =>
-							cue.atMs >= trimStartSec * 1000 &&
-							cue.atMs <= (trimEndSec ?? meta?.duration ?? 0) * 1000
-					)
-					.map((cue) => ({ ...cue, atMs: Math.round(cue.atMs - trimStartSec * 1000) }))
-			: sfxCues.filter((cue) => cue.atMs <= timelineDurationSec * 1000)
-	);
+	const timelineCues = $derived.by(() => {
+		if (usesTrimmedTimeline) {
+			return sfxCues
+				.filter(
+					(cue) =>
+						cue.atMs >= trimStartSec * 1000 &&
+						cue.atMs <= (trimEndSec ?? meta?.duration ?? 0) * 1000
+				)
+				.map((cue) => ({ ...cue, atMs: Math.round(cue.atMs - trimStartSec * 1000) }));
+		}
+		if (expertTimeline && videoClips.length) return retimeCuesToClips(sfxCues, videoClips);
+		return sfxCues.filter((cue) => cue.atMs <= timelineDurationSec * 1000);
+	});
+	/** Inverse of `projectTimedItem`: a bar dragged on the ruler is in ruler
+	 *  time, the stored window is media time. In expert mode the ruler is the
+	 *  concatenated clips, so map back through them (a cut second clamps to the
+	 *  nearest played second, like `timelineTimeAt` does for the playhead). */
+	function timelineToMediaMs(ms: number): number {
+		if (usesTrimmedTimeline) return ms + Math.round(trimStartSec * 1000);
+		if (expertTimeline && videoClips.length) {
+			return Math.round((sourceTimeAt(videoClips, ms / 1000)?.sourceSec ?? ms / 1000) * 1000);
+		}
+		return ms;
+	}
 	function patchFromTimeline(patch: { startMs?: number; endMs?: number }) {
-		if (!usesTrimmedTimeline) return patch;
-		const offsetMs = Math.round(trimStartSec * 1000);
 		return {
-			...(patch.startMs !== undefined ? { startMs: patch.startMs + offsetMs } : {}),
-			...(patch.endMs !== undefined ? { endMs: patch.endMs + offsetMs } : {})
+			...(patch.startMs !== undefined ? { startMs: timelineToMediaMs(patch.startMs) } : {}),
+			...(patch.endMs !== undefined ? { endMs: timelineToMediaMs(patch.endMs) } : {})
 		};
 	}
 	function scrubTimeline(sec: number) {
@@ -2162,7 +2219,7 @@
 	 * moved, resized, or edited separately. */
 	function splitSelectedAtPlayhead(): void {
 		if (!timelineActive) return;
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		const endMs = Math.round(timelineDurationSec * 1000);
 		if (selectedId) {
 			const original = overlays.find((item) => item.id === selectedId);
@@ -2292,7 +2349,7 @@
 		// Entrance fx (pop) starts at the playhead so the sticker visibly lands
 		// on timeline sources; loop fx (spin) stays always-visible.
 		if (sticker.fx === 'pop' && timelineActive) {
-			sticker = { ...sticker, startMs: Math.round(stageSeconds * 1000) };
+			sticker = { ...sticker, startMs: stageMediaMs() };
 		}
 		overlays = [...overlays, sticker];
 		selectedId = sticker.id;
@@ -3292,10 +3349,7 @@
 			// a caption marquee that merely crosses a scribble leaves it alone.
 			...drawingGroups
 				.filter((group) => {
-					if (
-						!drawingVisibleAt(group, timelineActive ? Math.round(stageSeconds * 1000) : undefined)
-					)
-						return false;
+					if (!drawingVisibleAt(group, timelineActive ? stageMediaMs() : undefined)) return false;
 					const box = drawingBounds(group);
 					return !!box && rectContainsBox(rect, box);
 				})
@@ -4218,7 +4272,7 @@
 			toasts.info('Twelve captions is the meme limit');
 			return;
 		}
-		const atMs = Math.round(stageSeconds * 1000);
+		const atMs = stageMediaMs();
 		const overlay = makeOverlay({
 			y: 0.5,
 			caps: false,
@@ -4817,10 +4871,13 @@
 			lookCss,
 			mediaTransform: composeZoomWithFraming(
 				mediaTransform,
-				zoomTransformAt(zoomWindows, Math.round(stageSeconds * 1000))
+				zoomTransformAt(zoomWindows, stageMediaMs())
 			),
 			fxWindows: fxWindows.length ? fxWindows : undefined,
-			stageSeconds
+			// Media clock, not the stage clock: expert mode's playhead is export
+			// time, while fx windows (and the zoom above) are media-timed.
+			fxAtMs: stageMediaMs(),
+			stageSeconds: stageMediaMs() / 1000
 		});
 		paintImageOverlays(
 			ctx,
@@ -5020,7 +5077,7 @@
 				fxWindows: fxWindows.length ? fxWindows : undefined,
 				// The still is the CURRENT frame — fx evaluate at the stage
 				// playhead (media time), not a hardcoded 0.
-				fxAtMs: Math.round(stageSeconds * 1000)
+				fxAtMs: stageMediaMs()
 			});
 			return new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' });
 		}
@@ -6026,7 +6083,7 @@
 						onOpenSource={(source) => void loadSourceFromUrl(source.url, source.label)}
 						onAddSourceLayer={(source) =>
 							void addImageLayer({ url: source.url }, undefined, {
-								atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+								atMs: timelineActive ? stageMediaMs() : undefined
 							})}
 						onOpenSoundStudio={() => (soundDialogOpen = true)}
 					/>
@@ -6300,8 +6357,12 @@
 																stageSeconds = timelineTimeAt(videoClips, now);
 																return;
 															}
-															const next =
-																videoClips.find((c) => c.startSec > now + 0.001) ?? videoClips[0]!;
+															// Advance in LIST order: the expert timeline can be
+															// reordered, so "the next clip by source time" is not
+															// necessarily what plays next (and looping back to
+															// clips[0] stalled on the first clip's end).
+															const at = clipIndexAtTimeline(videoClips, stageSeconds);
+															const next = videoClips[at + 1] ?? videoClips[0]!;
 															video.currentTime = next.startSec;
 															stageSeconds = timelineTimeAt(videoClips, next.startSec);
 															return;
@@ -6416,7 +6477,7 @@
 											color={drawingColor}
 											width={drawingWidth}
 											opacity={drawingOpacity}
-											atMs={timelineActive ? Math.round(stageSeconds * 1000) : undefined}
+											atMs={timelineActive ? stageMediaMs() : undefined}
 											pressureEnabled={drawingPressureEnabled}
 											{drawWithFinger}
 											smoothing={drawingSmoothing}
@@ -6456,7 +6517,7 @@
 											{@const visible =
 												(mediaKind !== 'video' && !gif) ||
 												(overlay.startMs === undefined && overlay.endMs === undefined) ||
-												overlayVisibleAt(overlay, stageSeconds * 1000)}
+												overlayVisibleAt(overlay, stageMediaMs())}
 											{#if visible}
 												<button
 													type="button"
@@ -6494,7 +6555,7 @@
 											{@const layerOn =
 												(mediaKind !== 'video' && !gif) ||
 												(layer.startMs === undefined && layer.endMs === undefined) ||
-												imageOverlayVisibleAt(layer, stageSeconds * 1000)}
+												imageOverlayVisibleAt(layer, stageMediaMs())}
 											{#if layerOn}
 												<!-- Effects mirror paintImageOverlays exactly: center-anchored
 										     rotate + mirror flips, opacity, per-layer look (CSS filter
@@ -6513,9 +6574,7 @@
 													style="left:{layer.x * 100}%; top:{layer.y * 100}%; height:{layer.size *
 														100}%; aspect-ratio:{layer.aspect}; transform:translate(-50%, -50%) {layerMotionCss(
 														layer.motionId ?? 'none',
-														timelineActive && mediaKind === 'video'
-															? Math.round(stageSeconds * 1000)
-															: motionTickMs,
+														timelineActive && mediaKind === 'video' ? stageMediaMs() : motionTickMs,
 														layer.startMs
 													) ?? ''} rotate({layer.rotate ?? 0}deg) scaleX({layer.flipH
 														? -1
@@ -6643,7 +6702,7 @@
 								onOpenSource={(source) => void loadSourceFromUrl(source.url, source.label)}
 								onAddLayer={(source) =>
 									void addImageLayer({ url: source.url }, undefined, {
-										atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+										atMs: timelineActive ? stageMediaMs() : undefined
 									})}
 								onPickGif={swapGifFromLib}
 								onSubmitUrl={() => void importGifFromUrl()}
@@ -6750,11 +6809,7 @@
 							onStartDrawingEdit={beginDrawingTimelineEdit}
 							onRemoveLayer={removeLayer}
 							onReorderLayer={moveLayerRow}
-							onPatchCue={(id, atMs) =>
-								retimeSfxCue(
-									id,
-									atMs + (usesTrimmedTimeline ? Math.round(trimStartSec * 1000) : 0)
-								)}
+							onPatchCue={(id, atMs) => retimeSfxCue(id, timelineToMediaMs(atMs))}
 							onPatchCueLength={trimSfxCue}
 							onPatchCueLane={moveSfxCueLane}
 							cueMetaFor={cueMeta}
@@ -6798,15 +6853,15 @@
 								bind:showUrl={showTlLayerUrlForm}
 								urlBusy={layerUrlBusy}
 								onBrowse={() => {
-									pendingLayerAtMs = Math.round(stageSeconds * 1000);
+									pendingLayerAtMs = stageMediaMs();
 									layerInput?.click();
 									popovers.close();
 								}}
 								onSubmitUrl={() => {
-									void addLayerFromUrl(Math.round(stageSeconds * 1000));
+									void addLayerFromUrl(stageMediaMs());
 									popovers.close();
 								}}
-								onPickGif={(gif) => void addLayerFromGifLib(gif, Math.round(stageSeconds * 1000))}
+								onPickGif={(gif) => void addLayerFromGifLib(gif, stageMediaMs())}
 							/>
 							{#if mediaKind === 'video'}
 								<button
@@ -7619,23 +7674,20 @@
 									onAdd={addSticker}
 									onPickCustom={(emoji) => {
 										void addImageLayer({ url: emoji.url }, undefined, {
-											atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+											atMs: timelineActive ? stageMediaMs() : undefined
 										});
 									}}
 									onPickSvg={(icon) => {
 										void addImageLayer({ url: icon.url, name: icon.name }, undefined, {
-											atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined
+											atMs: timelineActive ? stageMediaMs() : undefined
 										});
 									}}
 									onPickGif={(gif) =>
-										void addLayerFromGifLib(
-											gif,
-											timelineActive ? Math.round(stageSeconds * 1000) : undefined
-										)}
+										void addLayerFromGifLib(gif, timelineActive ? stageMediaMs() : undefined)}
 									onAddGifs={(gifs) => {
 										// Mass production: each pick lands as a layer with a 2s window at
 										// the playhead, staggered 250ms apart (same as Image-layer tools).
-										const base = Math.round(stageSeconds * 1000);
+										const base = stageMediaMs();
 										for (let i = 0; i < gifs.length; i++) {
 											void addLayerFromGifLib(
 												gifs[i]!,
@@ -7644,7 +7696,7 @@
 										}
 									}}
 									onBrowse={() => {
-										pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
+										pendingLayerAtMs = timelineActive ? stageMediaMs() : null;
 										layerInput?.click();
 									}}
 									layerSlots={Math.max(0, MAX_IMAGE_OVERLAYS - imageLayers.length)}
@@ -7666,7 +7718,7 @@
 												motionId: figure.motion === 'none' ? undefined : figure.motion
 											},
 											1,
-											{ atMs: timelineActive ? Math.round(stageSeconds * 1000) : undefined }
+											{ atMs: timelineActive ? stageMediaMs() : undefined }
 										);
 									}}
 								/>
@@ -7687,7 +7739,7 @@
 									loading={layerBusy}
 									urlBusy={layerUrlBusy}
 									onBrowse={() => {
-										pendingLayerAtMs = timelineActive ? Math.round(stageSeconds * 1000) : null;
+										pendingLayerAtMs = timelineActive ? stageMediaMs() : null;
 										layerInput?.click();
 									}}
 									onInsertFrame={() => void insertFrameLayer()}

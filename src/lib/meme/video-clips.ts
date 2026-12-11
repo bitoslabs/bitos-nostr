@@ -54,19 +54,41 @@ export function sourceTimeAt(
 
 /**
  * Inverse of sourceTimeAt: the output-timeline timestamp for a source second.
- * Source ranges the cut deleted (gaps between clips) resolve to the timeline
- * position where the next clip starts, so a playhead passing through a gap
- * parks on the cut instead of running backwards.
+ * Clips may be in ANY order (expert mode reorders them), so this walks the
+ * list accumulating durations instead of assuming ascending source order.
+ * Source ranges the cut deleted resolve to the timeline position where the
+ * next clip (by source time) starts, so a playhead passing through a gap parks
+ * on the cut instead of running backwards.
  */
 export function timelineTimeAt(clips: VideoClip[], sourceSec: number): number {
 	let offset = 0;
-	for (let i = 0; i < clips.length; i++) {
-		const clip = clips[i]!;
-		if (sourceSec < clip.startSec) return offset;
-		if (sourceSec <= clip.endSec) return offset + (sourceSec - clip.startSec);
-		offset += clipDuration(clip);
+	let nextOffset: number | null = null;
+	let nextStart = Infinity;
+	for (const clip of clips) {
+		const duration = clipDuration(clip);
+		if (sourceSec >= clip.startSec && sourceSec <= clip.endSec) {
+			return offset + (sourceSec - clip.startSec);
+		}
+		if (clip.startSec >= sourceSec && clip.startSec < nextStart) {
+			nextStart = clip.startSec;
+			nextOffset = offset;
+		}
+		offset += duration;
 	}
-	return offset;
+	return nextOffset ?? offset;
+}
+
+/** Which clip is playing at an output-timeline second (list index). Used to
+ *  advance playback in LIST order — a reordered sequence doesn't follow the
+ *  source clock, so "the clip after this source second" is the wrong guess. */
+export function clipIndexAtTimeline(clips: VideoClip[], timelineSec: number): number {
+	let offset = 0;
+	for (let i = 0; i < clips.length; i++) {
+		const duration = clipDuration(clips[i]!);
+		if (timelineSec <= offset + duration + 0.001) return i;
+		offset += duration;
+	}
+	return Math.max(0, clips.length - 1);
 }
 
 /** Split a clip at output-timeline time. Returns the original array when the
@@ -198,4 +220,35 @@ export function retimeCuesToClips<T extends { atMs: number }>(
 		out.push({ ...item, atMs: Math.round(at * 1000) });
 	}
 	return out;
+}
+
+/**
+ * Map a media-time window onto the sequence ruler (for timeline bars). Frames
+ * the item's first played second and its last played second as one span — a
+ * window that straddles a cut is drawn across it, since the ruler shows one
+ * bar per item. `null` when every second of the window was cut away.
+ */
+export function projectMediaWindowThroughClips<T extends { startMs?: number; endMs?: number }>(
+	item: T,
+	clips: VideoClip[],
+	sourceDurationMs = 0
+): T | null {
+	const fallbackEndSec =
+		sourceDurationMs > 0 ? sourceDurationMs / 1000 : (clips[clips.length - 1]?.endSec ?? 0);
+	const startSec = Math.max(0, (item.startMs ?? 0) / 1000);
+	const endSec = Math.max(startSec + 0.001, (item.endMs ?? fallbackEndSec * 1000) / 1000);
+	let offset = 0;
+	let firstExport: number | null = null;
+	let lastExport: number | null = null;
+	for (const clip of clips) {
+		const from = Math.max(clip.startSec, startSec);
+		const to = Math.min(clip.endSec, endSec);
+		if (to > from) {
+			if (firstExport === null) firstExport = offset + (from - clip.startSec);
+			lastExport = offset + (to - clip.startSec);
+		}
+		offset += clip.endSec - clip.startSec;
+	}
+	if (firstExport === null || lastExport === null) return null;
+	return { ...item, startMs: Math.round(firstExport * 1000), endMs: Math.round(lastExport * 1000) };
 }
