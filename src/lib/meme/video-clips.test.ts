@@ -6,8 +6,11 @@ import {
 	clipsDuration,
 	clipsExportDurationSec,
 	dipCoverageAt,
+	dissolveCoverageAt,
 	makeVideoClip,
 	MAX_DIP_SEC,
+	MAX_DISSOLVE_SEC,
+	normalizeDissolveSec,
 	MAX_FREEZE_SEC,
 	normalizeDipSec,
 	normalizeFreezeSec,
@@ -276,5 +279,47 @@ describe('dip transition', () => {
 		expect(normalizeDipSec(99)).toBe(MAX_DIP_SEC);
 		expect(makeVideoClip(0, 2, 0, { sec: 0.5 })?.dipSec).toBe(0.5);
 		expect(makeVideoClip(0, 2, 0, { sec: 9 })?.dipSec).toBe(2); // clamped to the clip
+	});
+});
+
+describe('cross-dissolve', () => {
+	const dissolved = (start: number, end: number, dissolveSec?: number): VideoClip => {
+		const c = clip(start, end);
+		if (dissolveSec !== undefined) c.dissolveSec = dissolveSec;
+		return c;
+	};
+
+	it('ramps the incoming picture linearly from 0 to 1', () => {
+		const c = dissolved(2, 4, 0.5);
+		expect(dissolveCoverageAt(c, 2)).toBe(0);
+		expect(dissolveCoverageAt(c, 2.25)).toBeCloseTo(0.5, 6);
+		expect(dissolveCoverageAt(c, 2.5)).toBe(1);
+		expect(dissolveCoverageAt(c, 3.9)).toBe(1);
+		expect(dissolveCoverageAt(dissolved(2, 4), 2.25)).toBe(0);
+	});
+
+	it('does not change the export length (the tail overlaps)', () => {
+		expect(clipsExportDurationSec([dissolved(0, 2, 0.5), dissolved(2, 4, 0.5)], [], 1)).toBe(4);
+	});
+
+	it('hands the dissolve to the recorder', () => {
+		const windows = clipExportWindows([dissolved(0, 2), dissolved(2, 4, 0.5)], 10);
+		expect(windows).toEqual([
+			{ startSec: 0, endSec: 2 },
+			{ startSec: 2, endSec: 4, dissolveSec: 0.5 }
+		]);
+		// Sanitizing keeps it (and clamps it to the window).
+		const sanitized = sequenceWindows([{ startSec: 0, endSec: 0.4, dissolveSec: 1 }], 10)!;
+		expect(sanitized[0]).toMatchObject({ dissolveSec: 0.4 });
+	});
+
+	it('normalizes the length tolerantly', () => {
+		expect(normalizeDissolveSec('0.5')).toBe(0.5);
+		expect(normalizeDissolveSec(0)).toBe(0);
+		expect(normalizeDissolveSec(-3)).toBe(0);
+		expect(normalizeDissolveSec(Number.NaN)).toBe(0);
+		expect(normalizeDissolveSec(99)).toBe(MAX_DISSOLVE_SEC);
+		expect(makeVideoClip(0, 2, 0, { dissolve: 0.5 })?.dissolveSec).toBe(0.5);
+		expect(makeVideoClip(0, 2, 0, { dissolve: 9 })?.dissolveSec).toBe(2); // clamped to the clip
 	});
 });

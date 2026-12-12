@@ -2,6 +2,7 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import {
 		clipDipSec,
+		clipDissolveSec,
 		clipFreezeSec,
 		clipsExportDurationSec,
 		type VideoClip
@@ -17,7 +18,8 @@
 		onSelect,
 		onMove,
 		onFreeze,
-		onDip
+		onDip,
+		onDissolve
 	}: {
 		clips: VideoClip[];
 		selectedId: string | null;
@@ -30,12 +32,20 @@
 		onFreeze?: (clipId: string, freezeSec: number) => void;
 		/** Set (or clear with 0) the selected clip's opening dip. */
 		onDip?: (clipId: string, dipSec: number, dipTo: 'black' | 'white') => void;
+		/** Set (or clear with 0) the selected clip's cross-dissolve. */
+		onDissolve?: (clipId: string, dissolveSec: number) => void;
 	} = $props();
 
 	const selected = $derived(clips.find((clip) => clip.id === selectedId) ?? null);
+	/** The first clip has nothing to transition FROM — a dip/dissolve there is
+	 *  a silent no-op, so the rows explain that instead of accepting a click. */
+	const selectedIsFirst = $derived(
+		selected ? clips.findIndex((clip) => clip.id === selected.id) === 0 : true
+	);
 	const exportSec = $derived(clipsExportDurationSec(clips, speedWindows, rate));
 	const FREEZE_STEPS = [0, 0.5, 1, 2, 3];
 	const DIP_STEPS = [0, 0.3, 0.5, 1];
+	const DISSOLVE_STEPS = [0, 0.3, 0.5, 1];
 </script>
 
 <div class="mt-2 rounded-lg border border-violet-500/20 bg-violet-500/5 p-2">
@@ -63,6 +73,9 @@
 				{/if}
 				{#if clipDipSec(clip) > 0}
 					<span class="ml-1 opacity-80">◐{clipDipSec(clip)}s</span>
+				{/if}
+				{#if clipDissolveSec(clip) > 0}
+					<span class="ml-1 opacity-80">⇄{clipDissolveSec(clip)}s</span>
 				{/if}
 			</button>
 		{/each}
@@ -116,47 +129,82 @@
 		{/if}
 		<!-- Transition: dip to black/white as this clip comes in. Overlaps the
 		     picture, so the export length above never moves. -->
-		{#if onDip}
-			<div class="mt-1.5 flex items-center gap-1">
-				<span
-					class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
-					title="Dip to black or white as this clip comes in"
-				>
-					<Icon name="i-lucide-circle-dot" class="size-3" /> Dip
-				</span>
-				{#each DIP_STEPS as step (step)}
+		{#if selectedIsFirst && (onDip || onDissolve)}
+			<p class="mt-1.5 text-[10px] leading-snug text-[var(--ui-text-muted)]">
+				This is the first clip — dips and dissolves need a clip before it.
+			</p>
+		{:else}
+			{#if onDip}
+				<div class="mt-1.5 flex items-center gap-1">
+					<span
+						class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+						title="Dip to black or white as this clip comes in"
+					>
+						<Icon name="i-lucide-circle-dot" class="size-3" /> Dip
+					</span>
+					{#each DIP_STEPS as step (step)}
+						<button
+							type="button"
+							onclick={() =>
+								onDip?.(selected.id, step, selected.dipTo === 'white' ? 'white' : 'black')}
+							aria-pressed={clipDipSec(selected) === step}
+							aria-label={step === 0 ? 'No dip' : `Dip ${step} seconds`}
+							class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {clipDipSec(
+								selected
+							) === step
+								? 'bg-violet-500 text-white'
+								: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:bg-violet-500/10'}"
+						>
+							{step === 0 ? 'Off' : `${step}s`}
+						</button>
+					{/each}
 					<button
 						type="button"
 						onclick={() =>
-							onDip?.(selected.id, step, selected.dipTo === 'white' ? 'white' : 'black')}
-						aria-pressed={clipDipSec(selected) === step}
-						aria-label={step === 0 ? 'No dip' : `Dip ${step} seconds`}
-						class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {clipDipSec(selected) ===
-						step
-							? 'bg-violet-500 text-white'
+							onDip?.(
+								selected.id,
+								clipDipSec(selected) || 0.5,
+								selected.dipTo === 'white' ? 'black' : 'white'
+							)}
+						aria-pressed={selected.dipTo === 'white'}
+						aria-label="Dip to white"
+						title="Dip to white instead of black"
+						class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {selected.dipTo ===
+						'white'
+							? 'bg-white text-black'
 							: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:bg-violet-500/10'}"
 					>
-						{step === 0 ? 'Off' : `${step}s`}
+						White
 					</button>
-				{/each}
-				<button
-					type="button"
-					onclick={() =>
-						onDip?.(
-							selected.id,
-							clipDipSec(selected) || 0.5,
-							selected.dipTo === 'white' ? 'black' : 'white'
-						)}
-					aria-pressed={selected.dipTo === 'white'}
-					aria-label="Dip to white"
-					title="Dip to white instead of black"
-					class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {selected.dipTo === 'white'
-						? 'bg-white text-black'
-						: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:bg-violet-500/10'}"
-				>
-					White
-				</button>
-			</div>
+				</div>
+			{/if}
+			<!-- Cross-dissolve: the previous clip's tail keeps playing underneath.
+		     Like the dip it overlaps picture, so the export length never moves. -->
+			{#if onDissolve}
+				<div class="mt-1.5 flex items-center gap-1">
+					<span
+						class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+						title="Cross-dissolve from the previous clip"
+					>
+						<Icon name="i-lucide-shuffle" class="size-3" /> Dissolve
+					</span>
+					{#each DISSOLVE_STEPS as step (step)}
+						<button
+							type="button"
+							onclick={() => onDissolve?.(selected.id, step)}
+							aria-pressed={clipDissolveSec(selected) === step}
+							aria-label={step === 0 ? 'No dissolve' : `Dissolve ${step} seconds`}
+							class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {clipDissolveSec(
+								selected
+							) === step
+								? 'bg-violet-500 text-white'
+								: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:bg-violet-500/10'}"
+						>
+							{step === 0 ? 'Off' : `${step}s`}
+						</button>
+					{/each}
+				</div>
+			{/if}
 		{/if}
 	{/if}
 </div>

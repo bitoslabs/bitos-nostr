@@ -138,12 +138,16 @@
 		StudioSnapshot
 	} from '$lib/ai/tools/host';
 	import { exportErrorMessage } from '$lib/meme/export-support';
+	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
+	import MusicBedRow from '$lib/components/bitz/MusicBedRow.svelte';
 	import {
 		clipDipSec,
+		clipDissolveSec,
 		clipExportWindows,
 		clipFreezeSec,
 		clipsExportDurationSec,
 		dipCoverageAt,
+		dissolveCoverageAt,
 		makeVideoClip,
 		moveClip,
 		removeClip,
@@ -672,6 +676,9 @@
 			// A blank canvas IS the layout — keep everything editable on top.
 			lookId = 'none';
 			adjust = { ...DEFAULT_ADJUST };
+			musicSoundId = null;
+			musicGain = DEFAULT_BED_GAIN;
+			musicLoop = true;
 			zoomWindows = [];
 			fxWindows = [];
 			speedWindows = [];
@@ -809,6 +816,9 @@
 		lookId: MemeLookId;
 		lookIntensity: number;
 		adjust: MemeAdjust;
+		musicSoundId: string | null;
+		musicGain: number;
+		musicLoop: boolean;
 		clips: VideoClip[];
 		clipMode: boolean;
 		selectedClipId: string | null;
@@ -1107,6 +1117,9 @@
 		lookId = memeLookOf(slot.lookId);
 		lookIntensity = memeLookIntensityOf(slot.lookIntensity);
 		adjust = normalizeAdjust(slot.adjust);
+		musicSoundId = slot.musicSoundId ?? null;
+		musicGain = normalizeBedGain(slot.musicGain);
+		musicLoop = slot.musicLoop !== false;
 		zoomWindows = normalizeZoomWindows(slot.zoomWindows ?? []);
 		fxWindows = normalizeFxWindows(slot.fxWindows ?? []);
 		speedWindows = normalizeSpeedWindows(slot.speedWindows ?? []);
@@ -1266,6 +1279,9 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId: musicSoundId ?? undefined,
+			musicGain,
+			musicLoop,
 			mediaTransform: { scale: zoom, x: pan.x, y: pan.y },
 			sfxCues,
 			imageLayers,
@@ -1316,6 +1332,9 @@
 		playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
 		lookIntensity = memeLookIntensityOf(draft.lookIntensity);
 		adjust = normalizeAdjust(draft.adjust);
+		musicSoundId = draft.musicSoundId?.trim() ? draft.musicSoundId : null;
+		musicGain = normalizeBedGain(draft.musicGain);
+		musicLoop = draft.musicLoop !== false;
 		clips = parseClips(draft.clips);
 		clipMode = clips.length > 0;
 		selectedClipId = clips[0]?.id ?? null;
@@ -1592,6 +1611,9 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			clips: clips.map((clip) => ({ ...clip })),
 			clipMode,
 			selectedClipId
@@ -1611,6 +1633,9 @@
 		lookId = state.lookId;
 		lookIntensity = state.lookIntensity ?? 1;
 		adjust = normalizeAdjust(state.adjust);
+		musicSoundId = state.musicSoundId ?? null;
+		musicGain = normalizeBedGain(state.musicGain);
+		musicLoop = state.musicLoop !== false;
 		clips = state.clips.map((clip) => ({ ...clip }));
 		clipMode = state.clipMode;
 		selectedClipId = state.selectedClipId;
@@ -2340,6 +2365,9 @@
 			else setMode('image');
 			lookId = 'none';
 			adjust = { ...DEFAULT_ADJUST };
+			musicSoundId = null;
+			musicGain = DEFAULT_BED_GAIN;
+			musicLoop = true;
 			zoomWindows = [];
 			fxWindows = [];
 			speedWindows = [];
@@ -2793,10 +2821,12 @@
 				freezeSec?: unknown;
 				dipSec?: unknown;
 				dipTo?: unknown;
+				dissolveSec?: unknown;
 			};
 			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec), {
 				sec: row.dipSec,
-				to: row.dipTo
+				to: row.dipTo,
+				dissolve: row.dissolveSec
 			});
 			if (!clip) continue;
 			if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
@@ -2825,6 +2855,23 @@
 		});
 		haptic();
 		toasts.info(freezeSec > 0 ? `Holds ${freezeSec}s on the last frame` : 'Freeze removed');
+	}
+
+	/** Cross-dissolve into this clip from the previous tail (0 clears it). */
+	function setClipDissolve(dissolveSec: number): void {
+		const id = selectedClipId;
+		if (!id) return;
+		snapshot();
+		clips = clips.map((clip) => {
+			if (clip.id !== id) return clip;
+			if (dissolveSec <= 0) {
+				const { dissolveSec: _drop, ...rest } = clip;
+				void _drop;
+				return rest;
+			}
+			return { ...clip, dissolveSec };
+		});
+		haptic();
 	}
 
 	/** Dip this clip in from black/white (0 clears it). */
@@ -3013,6 +3060,44 @@
 		return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 	}
 
+	/** First clip in LIST order — nothing to transition from. */
+	const selectedClipIsFirst = $derived(
+		!!selectedClip && clips.findIndex((clip) => clip.id === selectedClip.id) === 0
+	);
+
+	/** Live dissolve preview: while the source clock sits in a clip's dissolve
+	 *  window, a second element replays the PREVIOUS clip's tail underneath. */
+	const stageDissolve = $derived.by(() => {
+		if (!clipMode || clips.length < 2) return null;
+		const index = clips.findIndex(
+			(clip) => currentTime >= clip.startSec && currentTime <= clip.endSec
+		);
+		if (index <= 0) return null;
+		const clip = clips[index]!;
+		const prev = clips[index - 1]!;
+		const dur = clipDissolveSec(clip);
+		if (dur <= 0) return null;
+		const coverage = dissolveCoverageAt(clip, currentTime);
+		if (coverage >= 1) return null;
+		return {
+			coverage,
+			tailSec: Math.max(prev.startSec, prev.endSec - dur) + Math.max(0, currentTime - clip.startSec)
+		};
+	});
+	let tailVideoEl = $state<HTMLVideoElement | null>(null);
+	$effect(() => {
+		const tail = tailVideoEl;
+		const dissolve = stageDissolve;
+		if (!tail) return;
+		if (!dissolve) {
+			if (!tail.paused) tail.pause();
+			return;
+		}
+		if (Math.abs(tail.currentTime - dissolve.tailSec) > 0.25) tail.currentTime = dissolve.tailSec;
+		if (playing && tail.paused) void tail.play().catch(() => undefined);
+		if (!playing && !tail.paused) tail.pause();
+	});
+
 	/** Live dip preview: the source clock lands inside a clip that opens with a
 	 *  dip, so the stage shows the same ramp the export paints. */
 	const stageDip = $derived.by(() => {
@@ -3176,6 +3261,9 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
 			playbackRate,
@@ -3315,6 +3403,9 @@
 		selectedId = null;
 		lookId = 'none';
 		adjust = { ...DEFAULT_ADJUST };
+		musicSoundId = null;
+		musicGain = DEFAULT_BED_GAIN;
+		musicLoop = true;
 		trimStart = 0;
 		trimEnd = null;
 		playbackRate = 1;
@@ -3557,7 +3648,7 @@
 		// Sound-on-static (desktop behavior): an image with cue sounds exports
 		// as a video — the painted frame plus the mixed cue track.
 		const runtimeSec = Math.max(1, (sfxCues[sfxCues.length - 1]!.atMs + 800) / 1000);
-		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound);
+		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound, musicBed);
 		const file = await recordMeme({
 			canvas,
 			fps: exportSettings.fps,
@@ -3657,7 +3748,7 @@
 		canvas.height = size.height;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) throw new Error('Canvas is unavailable in this browser');
-		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound);
+		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound, musicBed);
 		const look = lookCss;
 		const file = await recordMeme({
 			canvas,
@@ -3723,7 +3814,7 @@
 			? retimeCuesToClips(sfxCues, clips, speedWindows, playbackRate)
 			: shiftCuesForExportWithSpeeds(sfxCues, speedWindows, winStart, playbackRate, runtimeSec);
 		const cueTrack = exportCues.length
-			? await cueAudioTrack(runtimeSec, exportCues, cueDecodeSound)
+			? await cueAudioTrack(runtimeSec, exportCues, cueDecodeSound, musicBed)
 			: null;
 		video.pause();
 		const { blob, mimeType } = await renderVideoMeme(video, overlays, {
@@ -4198,6 +4289,14 @@
 		};
 	});
 
+	/** Background music: one saved sound looped under the whole export. */
+	let musicSoundId = $state<string | null>(null);
+	let musicGain = $state(DEFAULT_BED_GAIN);
+	let musicLoop = $state(true);
+	const musicBed = $derived<MusicBedSettings | null>(
+		musicSoundId ? { soundId: musicSoundId, gain: musicGain, loop: musicLoop } : null
+	);
+
 	/** Manual correction dials (labels shared by the Looks sheet). */
 	const ADJUST_DIALS = [
 		{ key: 'brightness', label: 'Brightness' },
@@ -4333,6 +4432,19 @@
 			onpointerup={onStagePointerUp}
 			onpointercancel={onStagePointerUp}
 		>
+			<!-- Dissolve: the outgoing clip's tail fades out under the live frame. -->
+			{#if stageDissolve && mediaUrl}
+				<video
+					src={mediaUrl}
+					bind:this={tailVideoEl}
+					muted
+					playsinline
+					preload="auto"
+					class="pointer-events-none absolute inset-0 size-full object-cover"
+					style="filter: {lookCss}; opacity: {1 - stageDissolve.coverage}"
+					aria-hidden="true"
+				></video>
+			{/if}
 			<!-- Media layer -->
 			{#if mediaUrl && mediaKind === 'video'}
 				<video
@@ -6086,6 +6198,9 @@
 										{#if clipDipSec(clip) > 0}
 											<span class="ml-1 opacity-80">◐{clipDipSec(clip)}s</span>
 										{/if}
+										{#if clipDissolveSec(clip) > 0}
+											<span class="ml-1 opacity-80">⇄{clipDissolveSec(clip)}s</span>
+										{/if}
 									</button>
 								{/each}
 							</div>
@@ -6149,45 +6264,73 @@
 								</div>
 								<!-- Transition into this clip: overlaps the picture, so the
 								     export length above never changes. -->
-								<div class="mt-1.5 flex items-center gap-1">
-									<span
-										class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
-									>
-										<Icon name="i-lucide-circle-dot" class="size-3" /> Dip
-									</span>
-									{#each [0, 0.3, 0.5, 1] as step (step)}
+								{#if selectedClipIsFirst}
+									<p class="mt-1.5 text-[10px] leading-snug text-[var(--ui-text-muted)]">
+										This is the first clip — dips and dissolves need a clip before it.
+									</p>
+								{:else}
+									<div class="mt-1.5 flex items-center gap-1">
+										<span
+											class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+										>
+											<Icon name="i-lucide-circle-dot" class="size-3" /> Dip
+										</span>
+										{#each [0, 0.3, 0.5, 1] as step (step)}
+											<button
+												type="button"
+												onclick={() =>
+													setClipDip(step, selectedClip?.dipTo === 'white' ? 'white' : 'black')}
+												aria-pressed={clipDipSec(selectedClip) === step}
+												aria-label={step === 0 ? 'No dip' : `Dip ${step} seconds`}
+												class="flex-1 rounded-lg py-1.5 text-[10.5px] font-bold transition active:scale-95 {clipDipSec(
+													selectedClip
+												) === step
+													? 'bg-violet-500 text-[var(--ui-text)]'
+													: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+											>
+												{step === 0 ? 'Off' : `${step}s`}
+											</button>
+										{/each}
 										<button
 											type="button"
 											onclick={() =>
-												setClipDip(step, selectedClip?.dipTo === 'white' ? 'white' : 'black')}
-											aria-pressed={clipDipSec(selectedClip) === step}
-											aria-label={step === 0 ? 'No dip' : `Dip ${step} seconds`}
-											class="flex-1 rounded-lg py-1.5 text-[10.5px] font-bold transition active:scale-95 {clipDipSec(
-												selectedClip
-											) === step
-												? 'bg-violet-500 text-[var(--ui-text)]'
+												setClipDip(
+													clipDipSec(selectedClip) || 0.5,
+													selectedClip?.dipTo === 'white' ? 'black' : 'white'
+												)}
+											aria-pressed={selectedClip?.dipTo === 'white'}
+											aria-label="Dip to white"
+											class="rounded-lg px-2 py-1.5 text-[10.5px] font-bold transition active:scale-95 {selectedClip?.dipTo ===
+											'white'
+												? 'bg-white text-black'
 												: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 										>
-											{step === 0 ? 'Off' : `${step}s`}
+											W
 										</button>
-									{/each}
-									<button
-										type="button"
-										onclick={() =>
-											setClipDip(
-												clipDipSec(selectedClip) || 0.5,
-												selectedClip?.dipTo === 'white' ? 'black' : 'white'
-											)}
-										aria-pressed={selectedClip?.dipTo === 'white'}
-										aria-label="Dip to white"
-										class="rounded-lg px-2 py-1.5 text-[10.5px] font-bold transition active:scale-95 {selectedClip?.dipTo ===
-										'white'
-											? 'bg-white text-black'
-											: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
-									>
-										W
-									</button>
-								</div>
+									</div>
+									<div class="mt-1.5 flex items-center gap-1">
+										<span
+											class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+										>
+											<Icon name="i-lucide-shuffle" class="size-3" /> Dissolve
+										</span>
+										{#each [0, 0.3, 0.5, 1] as step (step)}
+											<button
+												type="button"
+												onclick={() => setClipDissolve(step)}
+												aria-pressed={clipDissolveSec(selectedClip) === step}
+												aria-label={step === 0 ? 'No dissolve' : `Dissolve ${step} seconds`}
+												class="flex-1 rounded-lg py-1.5 text-[10.5px] font-bold transition active:scale-95 {clipDissolveSec(
+													selectedClip
+												) === step
+													? 'bg-violet-500 text-[var(--ui-text)]'
+													: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+											>
+												{step === 0 ? 'Off' : `${step}s`}
+											</button>
+										{/each}
+									</div>
+								{/if}
 							{/if}
 							<button
 								type="button"
@@ -6435,6 +6578,9 @@
 						onclick={() => {
 							snapshot();
 							adjust = { ...DEFAULT_ADJUST };
+							musicSoundId = null;
+							musicGain = DEFAULT_BED_GAIN;
+							musicLoop = true;
 						}}
 						class="rounded-full bg-[var(--ui-bg-accented)] px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition active:scale-95"
 					>
@@ -6677,6 +6823,19 @@
 					</p>
 				</div>
 			{/if}
+
+			<!-- Background music: one saved sound looped under everything. -->
+			<MusicBedRow
+				soundId={musicSoundId}
+				gain={musicGain}
+				loop={musicLoop}
+				onChange={(patch) => {
+					snapshot();
+					if (patch.soundId !== undefined) musicSoundId = patch.soundId;
+					if (patch.gain !== undefined) musicGain = patch.gain;
+					if (patch.loop !== undefined) musicLoop = patch.loop;
+				}}
+			/>
 
 			<!-- Import from device (desktop `soundIO.importFile` parity): hidden
 		     input + full-width tile; the store handles size gates, duration

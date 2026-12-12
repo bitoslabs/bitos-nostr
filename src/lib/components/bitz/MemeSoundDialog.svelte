@@ -3,6 +3,8 @@
 	import type { Snippet } from 'svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import MusicBedRow from '$lib/components/bitz/MusicBedRow.svelte';
+	import { DEFAULT_BED_GAIN } from '$lib/meme/music-bed';
 	import { CUSTOM_SOUND_KEY, type MemeSfxCue, type MemeSfxId } from '$lib/meme/schema';
 	import {
 		entryForCue,
@@ -51,7 +53,11 @@
 		recordingElapsedSec = 0,
 		videoSources = [],
 		videoSoundBusy = false,
-		onAddFromVideo
+		onAddFromVideo,
+		musicSoundId = null,
+		musicGain = DEFAULT_BED_GAIN,
+		musicLoop = true,
+		onMusicBed
 	}: {
 		open?: boolean;
 		cues?: MemeSfxCue[];
@@ -96,6 +102,11 @@
 		videoSoundBusy?: boolean;
 		/** Extract + import + cue audio from a video URL/bit. */
 		onAddFromVideo?: (source: { label: string; url: string; fallbacks?: string[] }) => void;
+		/** Background music (one saved sound under the whole export). */
+		musicSoundId?: string | null;
+		musicGain?: number;
+		musicLoop?: boolean;
+		onMusicBed?: (patch: { soundId?: string | null; gain?: number; loop?: boolean }) => void;
 	} = $props();
 
 	let query = $state('');
@@ -345,7 +356,7 @@
 				</p>
 				{#if videoSources?.length}
 					<!-- Recent bitz as thumbnail cards — pick by sight, like a feed. -->
-					<div class="scrollbar-thin mb-1.5 flex gap-1.5 overflow-x-auto pb-0.5">
+					<div class="mb-1.5 flex scrollbar-thin gap-1.5 overflow-x-auto pb-0.5">
 						{#each videoSources as source (source.id)}
 							<button
 								type="button"
@@ -359,10 +370,7 @@
 								title={`Grab the audio from “${source.label}”`}
 								class="group w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] text-left transition hover:border-warm-500/60 disabled:opacity-50"
 							>
-								<span
-									class="relative block h-12 w-full bg-black/20"
-									aria-hidden="true"
-								>
+								<span class="relative block h-12 w-full bg-black/20" aria-hidden="true">
 									<span class="grid size-full place-items-center text-[var(--ui-text-dimmed)]">
 										<Icon name="i-lucide-clapperboard" class="size-4" />
 									</span>
@@ -455,6 +463,11 @@
 					First 15s, saved to My sounds — credit the creator in your caption.
 				</p>
 			</div>
+		{/if}
+
+		<!-- Background music lives here because this is where the library is. -->
+		{#if onMusicBed}
+			<MusicBedRow soundId={musicSoundId} gain={musicGain} loop={musicLoop} onChange={onMusicBed} />
 		{/if}
 
 		<!-- Cue sheet first: what's already staged (editable in place). -->

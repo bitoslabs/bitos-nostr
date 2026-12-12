@@ -23,6 +23,14 @@ export interface VideoClip {
 	 */
 	dipSec?: number;
 	dipTo?: 'black' | 'white';
+	/**
+	 * Cross-dissolve INTO this clip: for `dissolveSec` the previous clip's tail
+	 * keeps playing underneath while this clip fades in over it. Like the dip it
+	 * overlaps picture instead of adding time, so the export length is
+	 * unchanged. (The recorder plays the tail on a second element; the clip's
+	 * own audio still cuts at the boundary.)
+	 */
+	dissolveSec?: number;
 }
 
 const MIN_CLIP_SEC = 0.1;
@@ -31,6 +39,8 @@ export const MAX_FREEZE_SEC = 10;
 /** Longest dip: a transition longer than a second is its own shot. */
 export const MAX_DIP_SEC = 2;
 export type DipColor = 'black' | 'white';
+/** Longest dissolve — past this the two shots read as one mush. */
+export const MAX_DISSOLVE_SEC = 2;
 
 function id(): string {
 	if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -41,7 +51,7 @@ export function makeVideoClip(
 	startSec: number,
 	endSec: number,
 	freezeSec?: number,
-	dip?: { sec?: unknown; to?: unknown }
+	dip?: { sec?: unknown; to?: unknown; dissolve?: unknown }
 ): VideoClip | null {
 	const start = Math.max(0, Number.isFinite(startSec) ? startSec : 0);
 	const end = Number.isFinite(endSec) ? Math.max(start, endSec) : start;
@@ -54,6 +64,8 @@ export function makeVideoClip(
 		clip.dipSec = Math.min(dipSec, end - start);
 		if (dip?.to === 'white') clip.dipTo = 'white';
 	}
+	const dissolveSec = normalizeDissolveSec(dip?.dissolve);
+	if (dissolveSec > 0) clip.dissolveSec = Math.min(dissolveSec, end - start);
 	return clip;
 }
 
@@ -96,6 +108,34 @@ export function dipCoverageAt(
 	const linear = 1 - elapsed / dipSec;
 	// Ease-out: the picture arrives faster than a straight ramp reads on screen.
 	return Math.min(1, Math.max(0, linear * linear));
+}
+
+/** Tolerant dissolve length: junk/negative ⇒ 0 (a hard cut), capped. */
+export function normalizeDissolveSec(raw: unknown): number {
+	const value = typeof raw === 'number' ? raw : Number(raw);
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	return Math.min(MAX_DISSOLVE_SEC, value);
+}
+
+/** The dissolve this clip opens with (0 = hard cut). */
+export function clipDissolveSec(clip: VideoClip): number {
+	return normalizeDissolveSec(clip.dissolveSec);
+}
+
+/**
+ * How much of the INCOMING picture covers the previous clip's tail at
+ * `sourceSec` (0–1). Linear on purpose: a dissolve is a straight mix, and the
+ * recorder paints the previous frame at `1 - coverage` under it.
+ */
+export function dissolveCoverageAt(
+	clip: { startSec: number; dissolveSec?: number },
+	sourceSec: number
+): number {
+	const dur = normalizeDissolveSec(clip.dissolveSec);
+	if (dur <= 0) return 0;
+	const elapsed = Math.max(0, sourceSec - clip.startSec);
+	if (elapsed >= dur) return 1;
+	return Math.min(1, Math.max(0, elapsed / dur));
 }
 
 /** The hold this clip adds to the export clock. */
@@ -248,6 +288,7 @@ export function clipExportWindows(
 		freezeSec?: number;
 		dipSec?: number;
 		dipTo?: DipColor;
+		dissolveSec?: number;
 	}> = [];
 	for (const clip of clips) {
 		const startSec = Math.max(0, Math.min(clip.startSec, limit));
@@ -255,11 +296,13 @@ export function clipExportWindows(
 		if (endSec - startSec < MIN_EXPORT_WINDOW_SEC) continue;
 		const freezeSec = clipFreezeSec(clip);
 		const dipSec = clipDipSec(clip);
+		const dissolveSec = clipDissolveSec(clip);
 		windows.push({
 			startSec,
 			endSec,
 			...(freezeSec > 0 ? { freezeSec } : {}),
-			...(dipSec > 0 ? { dipSec, dipTo: clipDipColor(clip) } : {})
+			...(dipSec > 0 ? { dipSec, dipTo: clipDipColor(clip) } : {}),
+			...(dissolveSec > 0 ? { dissolveSec } : {})
 		});
 	}
 	return windows;

@@ -50,6 +50,10 @@ export interface MemeDraftData {
 	lookIntensity?: number;
 	/** Manual brightness/contrast/saturation fix-up; absent = neutral. */
 	adjust?: unknown;
+	/** Background music (library sound id + level + loop); absent = none. */
+	musicSoundId?: string;
+	musicGain?: number;
+	musicLoop?: boolean;
 	/** Base-media crop/zoom framing (render.ts MediaTransform). */
 	mediaTransform?: { scale: number; x: number; y: number };
 	/** Timeline state — optional for recovery of older drafts. */

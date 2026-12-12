@@ -20,6 +20,7 @@ import { normalizeFxWindows, type FrameFxWindow } from '$lib/meme/fx-track';
 import { normalizeSpeedWindows, type SpeedWindow } from '$lib/meme/speed-track';
 import { memeLookIntensityOf } from '$lib/meme/look';
 import { normalizeAdjust, type MemeAdjust } from '$lib/meme/media-filter';
+import { normalizeBedGain } from '$lib/meme/music-bed';
 import { makeVideoClip, type VideoClip } from '$lib/meme/video-clips';
 
 export const MEME_SLOTS_KEY = 'bitos:meme-slots';
@@ -61,6 +62,10 @@ export interface MemeSlot {
 	lookIntensity?: number;
 	/** Manual colour correction; missing = neutral (no fix-up). */
 	adjust?: MemeAdjust;
+	/** Background music: library sound id, level 0–1, loop flag. */
+	musicSoundId?: string | null;
+	musicGain?: number;
+	musicLoop?: boolean;
 	/** Video window settings (ignored by image media on restore). */
 	trimStartSec: number;
 	trimEndSec: number | null;
@@ -161,6 +166,11 @@ function parseSlot(raw: unknown): MemeSlot | null {
 		lookId: typeof s.lookId === 'string' ? s.lookId.slice(0, 32) : 'none',
 		lookIntensity: memeLookIntensityOf(s.lookIntensity),
 		adjust: normalizeAdjust(s.adjust),
+		...(typeof s.musicSoundId === 'string' && s.musicSoundId.trim()
+			? { musicSoundId: s.musicSoundId.slice(0, 64) }
+			: {}),
+		musicGain: normalizeBedGain(s.musicGain),
+		musicLoop: s.musicLoop !== false,
 		trimStartSec: Number.isFinite(trimStart) && trimStart > 0 ? trimStart : 0,
 		trimEndSec: trimEnd !== null && Number.isFinite(trimEnd) && trimEnd > 0 ? trimEnd : null,
 		playbackRate: clampRate(s.playbackRate),
@@ -190,7 +200,8 @@ function parseSlotClips(raw: unknown): { clips?: VideoClip[]; expertTimeline?: t
 		const row = item as Record<string, unknown>;
 		const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec), {
 			sec: row.dipSec,
-			to: row.dipTo
+			to: row.dipTo,
+			dissolve: row.dissolveSec
 		});
 		if (!clip) continue;
 		if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);

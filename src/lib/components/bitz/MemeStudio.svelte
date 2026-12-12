@@ -158,11 +158,14 @@
 		retimeCuesToClips,
 		sourceTimeAt,
 		splitClipAt,
+		clipDissolveSec,
 		dipCoverageAt,
+		dissolveCoverageAt,
 		timelineTimeAt,
 		type VideoClip
 	} from '$lib/meme/video-clips';
 	import MemeSoundDialog from '$lib/components/bitz/MemeSoundDialog.svelte';
+	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import {
 		DEFAULT_ADJUST,
 		composeMediaFilter,
@@ -918,6 +921,16 @@
 	/** Strength of the selected look (0–1). The chain is scaled toward no-op,
 	 *  so preview and export stay one string apart. */
 	let lookIntensity = $state(1);
+	/** Background music: one library sound under the cue sheet, for the whole
+	 *  export. Null id = no bed. */
+	let musicSoundId = $state<string | null>(null);
+	let musicGain = $state(DEFAULT_BED_GAIN);
+	let musicLoop = $state(true);
+	/** The bed shape the export mix wants (null when unset). */
+	const musicBed = $derived<MusicBedSettings | null>(
+		musicSoundId ? { soundId: musicSoundId, gain: musicGain, loop: musicLoop } : null
+	);
+
 	/** Manual brightness/contrast/saturation fix-up, applied after the grade. */
 	let adjust = $state<MemeAdjust>({ ...DEFAULT_ADJUST });
 	const lookCss = $derived(composeMediaFilter(memeLookCssAt(lookId, lookIntensity), adjust));
@@ -3071,6 +3084,9 @@
 		lookId: MemeLookId;
 		lookIntensity: number;
 		adjust: MemeAdjust;
+		musicSoundId: string | null;
+		musicGain: number;
+		musicLoop: boolean;
 		mediaZoom: number;
 		mediaPanX: number;
 		mediaPanY: number;
@@ -3102,6 +3118,9 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			mediaZoom,
 			mediaPanX,
 			mediaPanY,
@@ -3132,6 +3151,9 @@
 		lookId = plain.lookId;
 		lookIntensity = plain.lookIntensity ?? 1;
 		adjust = normalizeAdjust(plain.adjust);
+		musicSoundId = plain.musicSoundId ?? null;
+		musicGain = normalizeBedGain(plain.musicGain);
+		musicLoop = plain.musicLoop !== false;
 		mediaZoom = plain.mediaZoom;
 		mediaPanX = plain.mediaPanX;
 		mediaPanY = plain.mediaPanY;
@@ -3178,6 +3200,9 @@
 		// past the look pick entirely.
 		void lookIntensity;
 		void adjust;
+		void musicSoundId;
+		void musicGain;
+		void musicLoop;
 		void mediaZoom;
 		void mediaPanX;
 		void mediaPanY;
@@ -3762,6 +3787,44 @@
 		return stacks[font];
 	}
 
+	/** A second stage element that shows the OUTGOING clip during a dissolve —
+	 *  the stage could only ever show one picture, so a cross-dissolve used to
+	 *  look like a hard cut until you exported. */
+	let stageTailVideo = $state<HTMLVideoElement | null>(null);
+	/** The dissolve under the playhead, or null. */
+	const stageDissolve = $derived.by(() => {
+		if (!expertTimeline || !videoClips.length) return null;
+		const mapped = sourceTimeAt(videoClips, stageSeconds);
+		if (!mapped) return null;
+		const clip = videoClips[mapped.clipIndex];
+		const prev = videoClips[mapped.clipIndex - 1];
+		if (!clip || !prev) return null;
+		const dur = clipDissolveSec(clip);
+		if (dur <= 0) return null;
+		const coverage = dissolveCoverageAt(clip, mapped.sourceSec);
+		if (coverage >= 1) return null;
+		const elapsed = Math.max(0, mapped.sourceSec - clip.startSec);
+		return {
+			coverage,
+			tailSec: Math.max(prev.startSec, prev.endSec - dur) + elapsed
+		};
+	});
+
+	/** Keep the tail element parked on its outgoing frame while a dissolve is
+	 *  on screen; pause it otherwise so we never decode two streams for nothing. */
+	$effect(() => {
+		const tail = stageTailVideo;
+		const dissolve = stageDissolve;
+		if (!tail) return;
+		if (!dissolve) {
+			if (!tail.paused) tail.pause();
+			return;
+		}
+		if (Math.abs(tail.currentTime - dissolve.tailSec) > 0.25) tail.currentTime = dissolve.tailSec;
+		if (previewPlaying && tail.paused) void tail.play().catch(() => undefined);
+		if (!previewPlaying && !tail.paused) tail.pause();
+	});
+
 	/** Live dip preview (expert timeline only): export second → clip → ramp.
 	 *  The export paints the same ramp over everything, so this sits above the
 	 *  captions and is pointer-transparent. */
@@ -3830,6 +3893,9 @@
 		resetGif();
 		lookIntensity = 1;
 		adjust = { ...DEFAULT_ADJUST };
+		musicSoundId = null;
+		musicGain = DEFAULT_BED_GAIN;
+		musicLoop = true;
 		sfxCues = [];
 		overlays = [];
 		zoomWindows = [];
@@ -4104,6 +4170,9 @@
 		resetGif();
 		lookIntensity = 1;
 		adjust = { ...DEFAULT_ADJUST };
+		musicSoundId = null;
+		musicGain = DEFAULT_BED_GAIN;
+		musicLoop = true;
 		sfxCues = [];
 		overlays = [];
 		zoomWindows = [];
@@ -4537,6 +4606,9 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			// Expert cuts export as the clip list, so the slot must carry it. The
 			// trim window stored alongside is the CLIP ENVELOPE (min start / max
 			// end) so surfaces that don't understand clips (mobile) still open a
@@ -4599,6 +4671,9 @@
 			lookId = memeLookOf(slot.lookId);
 			lookIntensity = memeLookIntensityOf(slot.lookIntensity);
 			adjust = normalizeAdjust(slot.adjust);
+			musicSoundId = slot.musicSoundId ?? null;
+			musicGain = normalizeBedGain(slot.musicGain);
+			musicLoop = slot.musicLoop !== false;
 			selectedId = overlays[0]?.id ?? null;
 			selectedDrawingGroupId = drawingGroups[0]?.id ?? null;
 			timingId = null;
@@ -5220,7 +5295,12 @@
 				);
 		// Export audio length follows the same curve — ramped spans shrink/grow
 		// the timeline the cues live on.
-		const cueTrack = await cueAudioTrack(mediaSpanExportSec, exportCues, libraryDecodeSound);
+		const cueTrack = await cueAudioTrack(
+			mediaSpanExportSec,
+			exportCues,
+			libraryDecodeSound,
+			musicBed
+		);
 		const extraTracks: MediaStreamTrack[] = [];
 		if (cueTrack) extraTracks.push(cueTrack);
 		const { blob, mimeType } = await renderVideoMeme(stageVideo, overlays, {
@@ -5288,7 +5368,7 @@
 		const exportLengthSec = Math.max(pinnedLengthSec ?? decoded.duration, 0.2);
 		track('rendering', 'Recording meme…', 0);
 		// Synthesized + custom cue mix (if any cues exist) becomes the audio track.
-		const cueTrack = await cueAudioTrack(exportLengthSec, sfxCues, libraryDecodeSound);
+		const cueTrack = await cueAudioTrack(exportLengthSec, sfxCues, libraryDecodeSound, musicBed);
 		// Real-time single pass: paint each frame for its own duration. GIF
 		// timestamps are wall-clock aligned so SFX cues stay in sync; the
 		// base painter loops (mod duration) so a longer Length pick
@@ -5361,7 +5441,7 @@
 			0.5
 		);
 		track('rendering', 'Recording sound meme…', 0);
-		const cueTrack = await cueAudioTrack(durationSec, sfxCues, libraryDecodeSound);
+		const cueTrack = await cueAudioTrack(durationSec, sfxCues, libraryDecodeSound, musicBed);
 		// Real-time pass: paint the static frame (look + image layers + timed
 		// captions), then re-paint as the timeline advances so start/end
 		// windows and cue-synced captions behave exactly like GIF export.
@@ -6089,12 +6169,13 @@
 									freezeSec?: unknown;
 									dipSec?: unknown;
 									dipTo?: unknown;
+									dissolveSec?: unknown;
 								};
 								const clip = makeVideoClip(
 									Number(row.startSec),
 									Number(row.endSec),
 									Number(row.freezeSec),
-									{ sec: row.dipSec, to: row.dipTo }
+									{ sec: row.dipSec, to: row.dipTo, dissolve: row.dissolveSec }
 								);
 								if (clip && typeof row.id === 'string' && row.id.trim())
 									clip.id = row.id.slice(0, 64);
@@ -6121,6 +6202,9 @@
 				lookId = memeLookOf(draft.lookId);
 				lookIntensity = memeLookIntensityOf(draft.lookIntensity);
 				adjust = normalizeAdjust(draft.adjust);
+				musicSoundId = draft.musicSoundId?.trim() ? draft.musicSoundId : null;
+				musicGain = normalizeBedGain(draft.musicGain);
+				musicLoop = draft.musicLoop !== false;
 				if (draft.mediaTransform) {
 					mediaZoom = Math.min(4, Math.max(1, draft.mediaTransform.scale || 1));
 					mediaPanX = Math.min(1, Math.max(-1, draft.mediaTransform.x || 0));
@@ -6191,6 +6275,9 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			framing: { scale: mediaZoom, x: mediaPanX, y: mediaPanY },
 			fxWindows,
 			speedWindows,
@@ -6216,6 +6303,9 @@
 					lookId: snapshot.lookId,
 					lookIntensity: snapshot.lookIntensity,
 					adjust: snapshot.adjust,
+					musicSoundId: snapshot.musicSoundId ?? undefined,
+					musicGain: snapshot.musicGain,
+					musicLoop: snapshot.musicLoop,
 					sfxCues: snapshot.sfxCues,
 					imageLayers: snapshot.imageLayers,
 					drawingGroups: snapshot.drawingGroups,
@@ -6500,6 +6590,24 @@
 											</div>
 										{/if}
 										{#if mediaKind === 'video'}
+											<!-- Dissolve: the outgoing clip's tail sits UNDER the live frame
+											     and fades out as the incoming one ramps in — the same
+											     composite the recorder paints. -->
+											{#if stageDissolve}
+												<video
+													src={previewUrl}
+													bind:this={stageTailVideo}
+													muted
+													playsinline
+													preload="auto"
+													class="pointer-events-none absolute object-cover"
+													style="{mediaFrame
+														? `left:${mediaFrame.left}%; top:${mediaFrame.top}%; width:${mediaFrame.width}%; height:${mediaFrame.height}%;`
+														: ''} filter:{previewMediaFilterCss}; transform:{previewMediaBoxCss}; opacity:{1 -
+														stageDissolve.coverage};"
+													aria-hidden="true"
+												></video>
+											{/if}
 											<!-- The media box is the EXACT coverRect the export draws
 									     (artboard cover-fit + crop/zoom framing) — WYSIWYG. -->
 											<video
@@ -6938,6 +7046,17 @@
 								}}
 								rate={playbackRate}
 								{speedWindows}
+								onDissolve={(clipId, dissolveSec) => {
+									videoClips = videoClips.map((item) => {
+										if (item.id !== clipId) return item;
+										if (dissolveSec <= 0) {
+											const { dissolveSec: _drop, ...rest } = item;
+											void _drop;
+											return rest;
+										}
+										return { ...item, dissolveSec };
+									});
+								}}
 								onDip={(clipId, dipSec, dipTo) => {
 									videoClips = videoClips.map((item) => {
 										if (item.id !== clipId) return item;
@@ -8329,6 +8448,14 @@
 />
 <MemeShareSoundWidget bind:open={shareSoundDialogOpen} showTrigger={false} />
 <MemeSoundDialog
+	{musicSoundId}
+	{musicGain}
+	{musicLoop}
+	onMusicBed={(patch) => {
+		if (patch.soundId !== undefined) musicSoundId = patch.soundId;
+		if (patch.gain !== undefined) musicGain = patch.gain;
+		if (patch.loop !== undefined) musicLoop = patch.loop;
+	}}
 	bind:open={soundDialogOpen}
 	bind:cues={sfxCues}
 	labels={sfxLabels}
