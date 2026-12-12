@@ -25,7 +25,11 @@
 	} from '$lib/stores/meme-drafts';
 	import { MemeBatchQueue } from '$lib/stores/meme-batch-queue.svelte';
 	import { powEstimateLabel, powPrefs } from '$lib/stores/pow-prefs.svelte';
-	import { exportSettings } from '$lib/stores/export-settings.svelte';
+	import {
+		EXPORT_FPS_OPTIONS,
+		EXPORT_QUALITY_OPTIONS,
+		exportSettings
+	} from '$lib/stores/export-settings.svelte';
 	import { formatTimecode, snapToFrame, stepFrames } from '$lib/meme/timecode';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
 	import {
@@ -89,6 +93,7 @@
 	import CueTrimWaveform from '$lib/components/bitz/CueTrimWaveform.svelte';
 	import { soundLibrary, type LibrarySound } from '$lib/stores/meme-sounds.svelte';
 	import { overlayVisibleAt } from '$lib/meme/schema';
+	import { MEME_FX_OPTIONS, fxTransformAt } from '$lib/meme/fx';
 	import { memeTemplates, type SavedMemeTemplate } from '$lib/stores/meme-templates.svelte';
 	import { sharedTemplatesStore } from '$lib/stores/meme-shared-templates.svelte';
 	import { templateMarketplace } from '$lib/stores/template-marketplace.svelte';
@@ -4239,7 +4244,23 @@
 		const bar = o.bar
 			? `background:${o.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`}; border-radius:0.25em; padding:0.08em 0.3em;`
 			: '';
-		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow}`;
+		// Motion: the same transform/alpha the export paints (fxTransformAt). A
+		// still image has no clock, so entrances render settled — a pop caption
+		// at t=0 would otherwise be scale-0 and look missing.
+		let motion = '';
+		if (timelineActive) {
+			const fx = fxTransformAt(o, Math.round(currentTime * 1000));
+			const parts: string[] = [];
+			const w = stageEl?.clientWidth ?? 0;
+			const h = stageEl?.clientHeight ?? 0;
+			if (fx.dx || fx.dy)
+				parts.push(`translate(${(fx.dx * w).toFixed(2)}px, ${(fx.dy * h).toFixed(2)}px)`);
+			if (fx.rotate) parts.push(`rotate(${((fx.rotate * 180) / Math.PI).toFixed(1)}deg)`);
+			if (fx.scale !== 1) parts.push(`scale(${fx.scale.toFixed(3)})`);
+			if (parts.length) motion += `transform:${parts.join(' ')};`;
+			if (fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
+		}
+		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
 </script>
 
@@ -5529,6 +5550,35 @@
 					</button>
 				</div>
 
+				<!-- Motion: the same entrance/loop effects the desktop caption row
+				     offers (pop / fade / shake / spin). The renderer and the stage
+				     already animate `overlay.fx`; mobile simply had no way to pick
+				     one, so every caption it made was static. -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Motion
+					</p>
+					<div class="flex flex-wrap gap-1.5" role="group" aria-label="Caption motion">
+						{#each MEME_FX_OPTIONS as option (option.id)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, { fx: option.id })}
+								aria-pressed={(editing.fx ?? 'none') === option.id}
+								title={option.hint}
+								class="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-bold transition active:scale-95 {(editing.fx ??
+									'none') === option.id
+									? 'bg-warm-500 text-white'
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+							>
+								<Icon name={option.icon} class="size-3.5" />
+								{option.label}
+							</button>
+						{/each}
+					</div>
+				</div>
+
 				<!-- Strength knobs (export parity): the outline width and bar
 				     opacity used to be hard-coded, so the preview could never
 				     match a heavier or lighter lockup. -->
@@ -6572,6 +6622,59 @@
 							</button>
 						{/each}
 					</div>
+				</div>
+			{/if}
+
+			<!-- Voiceover: the desktop sound dialog has had a mic since V1, mobile
+			     had no recording path at all. Records through the shared store, so
+			     the take lands in "Your sounds" and one tap stages it as a cue. -->
+			{#if soundIO.micSupported}
+				<div
+					class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-2.5"
+				>
+					<div class="flex items-center gap-2">
+						<button
+							type="button"
+							onclick={() => void soundIO.toggleMic('Voiceover')}
+							aria-pressed={soundIO.recording}
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {soundIO.recording
+								? 'bg-red-500/90 text-white'
+								: 'bg-warm-500 text-white'}"
+						>
+							<Icon
+								name={soundIO.recording ? 'i-lucide-square' : 'i-lucide-mic'}
+								class="size-3.5"
+							/>
+							{soundIO.recording ? 'Stop recording' : 'Record voiceover'}
+						</button>
+						{#if soundIO.recording}
+							<span
+								class="shrink-0 font-mono text-[11px] font-bold text-[var(--ui-text)] tabular-nums"
+								aria-live="polite"
+							>
+								{soundIO.recordingElapsedSec.toFixed(1)}s
+							</span>
+							<button
+								type="button"
+								onclick={() => soundIO.pauseResumeMic()}
+								aria-label={soundIO.recordingPaused ? 'Resume recording' : 'Pause recording'}
+								class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)]"
+							>
+								<Icon
+									name={soundIO.recordingPaused ? 'i-lucide-play' : 'i-lucide-pause'}
+									class="size-3.5"
+								/>
+							</button>
+						{/if}
+					</div>
+					<p class="mt-1.5 text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
+						{#if soundIO.micDenied}
+							Microphone access was blocked — allow it in the browser, or import an audio file
+							below.
+						{:else}
+							The take lands in “Your sounds” — tap it to drop the voiceover at the playhead.
+						{/if}
+					</p>
 				</div>
 			{/if}
 
@@ -7957,6 +8060,55 @@
 								</button>
 							{/each}
 						</div>
+						{#if outputFormatLabel === 'Video'}
+							<!-- Recording settings: the frame rate also defines the playhead's
+							     frame grid, so it belongs next to Export. -->
+							<div class="mt-2.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Frame rate</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Video frame rate">
+									{#each EXPORT_FPS_OPTIONS as fps (fps)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setFps(fps)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.fps === fps}
+											class="flex-1 rounded-full py-1.5 font-mono text-[11px] font-bold transition {exportSettings.fps ===
+											fps
+												? 'bg-warm-500 text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{fps}
+										</button>
+									{/each}
+								</div>
+							</div>
+							<div class="mt-1.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Quality</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Video quality">
+									{#each EXPORT_QUALITY_OPTIONS as option (option.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setQuality(option.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.quality === option.id}
+											title="{option.label} · {option.mbps} Mbps"
+											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.quality ===
+											option.id
+												? 'bg-warm-500 text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{option.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
 						<button
 							type="button"
 							onclick={() => void exportToDevice()}
