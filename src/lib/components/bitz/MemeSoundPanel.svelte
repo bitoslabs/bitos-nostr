@@ -119,7 +119,7 @@
 >
 	<div class="flex flex-wrap items-center gap-1.5">
 		<p
-			class="mr-auto flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+			class="mr-auto flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 		>
 			<Icon name="i-lucide-audio-lines" class="size-3.5 shrink-0" />
 			Sound
@@ -132,7 +132,7 @@
 			{/if}
 			{#if mediaKind === 'image' && !animated && cues.length === 0}
 				<span
-					class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--ui-text-muted)] normal-case"
+					class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--ui-text)] normal-case"
 					title="Adding a sound cue makes this ship as a video with audio"
 				>
 					<Icon name="i-lucide-clapperboard" class="size-3" />
@@ -153,7 +153,7 @@
 		<button
 			type="button"
 			onclick={onOpenShareSound}
-			class="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-500/20"
+			class="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-[var(--tone-info-text)] transition hover:bg-primary-500/20"
 			><Icon name="i-lucide-share-2" class="size-3.5" />Share sound</button
 		>
 		<MemeSharedSoundsPicker
@@ -175,7 +175,7 @@
 					: 'The clip’s own audio is dropped — only sound cues export'}
 				class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-40 {includeSourceAudio
 					? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-dimmed)] hover:bg-[var(--ui-bg-muted)]'}"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)]'}"
 			>
 				<Icon
 					name={includeSourceAudio ? 'i-lucide-volume-2' : 'i-lucide-volume-x'}
@@ -186,7 +186,7 @@
 			<!-- The clip's own level lives with the audio controls (it used to sit in
 			     the timeline toolbar, where it read as a clip action). -->
 			<label
-				class="flex items-center gap-1.5 rounded-full bg-[var(--ui-bg-accented)] px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+				class="flex items-center gap-1.5 rounded-full bg-[var(--ui-bg-accented)] px-2 py-1 text-[10px] font-bold text-[var(--ui-text)]"
 				title="Source-video volume in preview and export — tap to mute/unmute"
 			>
 				<input
@@ -215,7 +215,7 @@
 				onclick={onSyncCaptions}
 				disabled={busy}
 				title="Each caption appears with its own sound cue"
-				class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
 			>
 				<Icon name="i-lucide-captions" class="size-3.5" />
 				Sync captions

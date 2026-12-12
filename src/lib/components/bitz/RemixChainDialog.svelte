@@ -201,7 +201,7 @@
 								/>
 							{/if}
 						</div>
-						<p class="text-[11px] text-[var(--ui-text-dimmed)]">
+						<p class="text-[11px] text-[var(--ui-text-muted)]">
 							{ancestor.depth === 0
 								? 'Direct source'
 								: `${ancestor.depth} step${ancestor.depth === 1 ? '' : 's'} back`}
@@ -260,7 +260,7 @@
 			</div>
 		{/if}
 		{#if truncated}
-			<p class="mt-3 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+			<p class="mt-3 text-center text-[11px] text-[var(--ui-text-muted)]">
 				Chain longer than 32 — oldest steps hidden.
 			</p>
 		{/if}

@@ -229,7 +229,7 @@
 						lockAspect === null) ||
 					lockAspect === preset.ratio
 						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 				>
 					{preset.label}
 				</button>
@@ -260,8 +260,9 @@
 			{/each}
 		</div>
 
-		<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
-			Cropping hides the rest of the image while keeping the selected size and ratio (no stretching).
+		<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
+			Cropping hides the rest of the image while keeping the selected size and ratio (no
+			stretching).
 		</p>
 
 		<div class="mt-3 flex items-center gap-2">

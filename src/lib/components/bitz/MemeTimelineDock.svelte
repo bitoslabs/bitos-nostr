@@ -69,7 +69,7 @@
 		</button>
 	</div>
 	{#if collapsed}
-		<p class="py-1 text-center text-[10.5px] font-semibold text-[var(--ui-text-dimmed)]">
+		<p class="py-1 text-center text-[10.5px] font-semibold text-[var(--ui-text-muted)]">
 			Timeline hidden — Space still plays · {active
 				? 'chevron to reopen'
 				: 'add a sound cue to unlock it'}
@@ -92,13 +92,13 @@
 		{#if active}
 			{@render timeline()}
 		{:else}
-			<p class="py-1.5 text-center text-[10.5px] font-semibold text-[var(--ui-text-dimmed)]">
+			<p class="py-1.5 text-center text-[10.5px] font-semibold text-[var(--ui-text-muted)]">
 				Static meme — add a sound cue to unlock the timeline
 			</p>
 		{/if}
 		{#if showShortcuts}
 			<p
-				class="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-[var(--ui-border-muted)] pt-1.5 text-[9.5px] font-semibold text-[var(--ui-text-dimmed)]"
+				class="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-[var(--ui-border-muted)] pt-1.5 text-[9.5px] font-semibold text-[var(--ui-text-muted)]"
 			>
 				<span class="flex items-center gap-1"><kbd>Space</kbd> play / pause</span>
 				<span class="flex items-center gap-1"><kbd>←</kbd><kbd>→</kbd> playhead / selection</span>

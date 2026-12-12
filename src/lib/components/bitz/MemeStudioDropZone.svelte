@@ -74,7 +74,7 @@
 		<Icon name="i-lucide-upload" class="size-4" />
 		Choose media
 	</span>
-	<p class="flex items-center gap-1 text-[11px] text-[var(--ui-text-dimmed)]">
+	<p class="flex items-center gap-1 text-[11px] text-[var(--ui-text-muted)]">
 		<Icon name="i-lucide-globe" class="size-3.5" />
 		Captions are burned in — renders in every Nostr app
 	</p>
@@ -95,7 +95,7 @@
 					<Icon name={format.icon} class="size-4.5" />
 				</span>
 				<span class="text-[11.5px] font-bold text-[var(--ui-text)]">{format.label}</span>
-				<span class="text-[9.5px] leading-tight text-[var(--ui-text-dimmed)]">{format.hint}</span>
+				<span class="text-[9.5px] leading-tight text-[var(--ui-text-muted)]">{format.hint}</span>
 			</button>
 		{/each}
 	</div>

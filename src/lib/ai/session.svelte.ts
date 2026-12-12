@@ -409,6 +409,8 @@ class AiSessionStore {
 		if (name === 'get_studio_state') return 'Reading the project';
 		if (name === 'list_captions') return 'Reading captions';
 		if (name === 'list_templates') return 'Reading templates';
+		if (name === 'get_post_draft') return 'Reading the post draft';
+		if (name === 'propose_post_caption') return 'Proposed a post caption';
 		if (name === 'propose_captions') return 'Proposed captions';
 		if (name === 'propose_caption_style') return 'Proposed a restyle';
 		if (name === 'propose_remove_captions') return 'Proposed removing captions';

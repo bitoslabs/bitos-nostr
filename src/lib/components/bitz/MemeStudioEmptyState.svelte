@@ -195,7 +195,7 @@
 				type="url"
 				bind:value={url}
 				placeholder="Paste an image / GIF / video URL"
-				class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3.5 text-[12.5px] outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500"
+				class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3.5 text-[12.5px] outline-none placeholder:text-[var(--ui-text-muted)] focus:border-warm-500"
 				disabled={urlBusy}
 			/>
 			<button

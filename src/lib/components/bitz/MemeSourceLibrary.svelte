@@ -42,7 +42,7 @@
 	placement="top-start"
 	width="auto"
 	label="Recent sources"
-	triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+	triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 	triggerActiveClass="bg-warm-500/15 text-warm-600"
 >
 	{#snippet trigger()}
@@ -56,7 +56,7 @@
 	{/snippet}
 	<div class="w-80 max-w-[85vw] p-2">
 		{#if mediaLibrary.list.length}
-			<p class="px-1 pb-1.5 text-[10.5px] text-[var(--ui-text-dimmed)]">
+			<p class="px-1 pb-1.5 text-[10.5px] text-[var(--ui-text-muted)]">
 				Tap to open as the media · the layer button drops image/GIF sources at the playhead
 			</p>
 			<div class="flex max-h-72 flex-col gap-1 overflow-y-auto">
@@ -87,7 +87,7 @@
 								<span class="block truncate text-[11.5px] font-bold text-[var(--ui-text)]">
 									{source.label || 'Source'}
 								</span>
-								<span class="flex items-center gap-1 text-[10px] text-[var(--ui-text-dimmed)]">
+								<span class="flex items-center gap-1 text-[10px] text-[var(--ui-text-muted)]">
 									<Icon name={KIND_META[source.kind].icon} class="size-3" />
 									{KIND_META[source.kind].label}
 								</span>
@@ -127,13 +127,13 @@
 					mediaLibrary.clear();
 					toasts.info('Source history cleared');
 				}}
-				class="mx-auto mt-1.5 flex h-7 items-center gap-1 rounded-full px-3 text-[10.5px] font-bold text-[var(--ui-text-dimmed)] transition hover:text-[var(--tone-error-text)]"
+				class="mx-auto mt-1.5 flex h-7 items-center gap-1 rounded-full px-3 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text)]"
 			>
 				<Icon name="i-lucide-eraser" class="size-3" />
 				Clear history
 			</button>
 		{:else}
-			<p class="py-6 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+			<p class="py-6 text-center text-[11px] text-[var(--ui-text-muted)]">
 				Every GIF, image and video you use lands here for one-tap reuse.
 			</p>
 		{/if}

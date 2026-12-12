@@ -44,7 +44,7 @@
 					class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {templateMarketplace.activeCategory ===
 					cat.id
 						? 'bg-primary-500/20 text-primary-600'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-primary-500/10 hover:text-primary-600'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-primary-500/10 hover:text-primary-600'}"
 				>
 					<Icon name={cat.icon} class="size-3.5" />
 					{cat.label}
@@ -53,13 +53,13 @@
 		</div>
 
 		{#if sharedTemplatesStore.loading}
-			<div class="flex h-40 items-center justify-center text-[var(--ui-text-dimmed)]">
+			<div class="flex h-40 items-center justify-center text-[var(--ui-text-muted)]">
 				<Icon name="i-lucide-loader-circle" class="size-6 animate-spin" />
 			</div>
 		{:else if !templateMarketplace.rows.length}
 			<div class="flex h-40 flex-col items-center justify-center gap-2 text-center">
-				<Icon name="i-lucide-store" class="size-8 text-[var(--ui-text-dimmed)]" />
-				<p class="text-[12.5px] text-[var(--ui-text-dimmed)]">
+				<Icon name="i-lucide-store" class="size-8 text-[var(--ui-text-muted)]" />
+				<p class="text-[12.5px] text-[var(--ui-text-muted)]">
 					No templates in this category yet — share yours and be the first
 				</p>
 			</div>
@@ -76,10 +76,10 @@
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-[13px] font-bold">
 								{t.label}
-								{#if row.own}<span class="text-[10px] text-[var(--ui-text-dimmed)]">· yours</span
+								{#if row.own}<span class="text-[10px] text-[var(--ui-text-muted)]">· yours</span
 									>{/if}
 							</p>
-							<p class="flex items-center gap-1.5 text-[10.5px] text-[var(--ui-text-dimmed)]">
+							<p class="flex items-center gap-1.5 text-[10.5px] text-[var(--ui-text-muted)]">
 								<Avatar pubkey={t.creatorPubkey} size={14} />
 								{profiles.displayName(t.creatorPubkey) || shortKey(t.creatorPubkey)}
 								· {t.overlays.length} caption{t.overlays.length === 1 ? '' : 's'}

@@ -33,7 +33,7 @@
 	placement="top-start"
 	width="auto"
 	label="Add an image layer at the playhead"
-	triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+	triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 	triggerActiveClass="bg-[var(--ui-bg-muted)] text-[var(--ui-text)]"
 >
 	{#snippet trigger()}
@@ -41,7 +41,7 @@
 		Image @ {formatDuration(seconds)}
 	{/snippet}
 	<div class="w-64 max-w-[80vw] p-1.5">
-		<p class="px-1.5 pb-1.5 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="px-1.5 pb-1.5 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 			Lands with a 2s window at {formatDuration(seconds)} — tweak it in the Image layers list.
 		</p>
 		<div class="flex items-center gap-1">
@@ -49,7 +49,7 @@
 				type="button"
 				onclick={onBrowse}
 				disabled={busy}
-				class="flex flex-1 items-center gap-1.5 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-2 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-50"
+				class="flex flex-1 items-center gap-1.5 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-2 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-50"
 				><Icon name="i-lucide-upload" class="size-3.5" /> Upload file</button
 			>
 			<button
@@ -59,7 +59,7 @@
 					showUrl = !showUrl;
 				}}
 				disabled={busy}
-				class="flex flex-1 items-center gap-1.5 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-2 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-50"
+				class="flex flex-1 items-center gap-1.5 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 py-2 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-50"
 				><Icon name="i-lucide-link" class="size-3.5" /> URL</button
 			>
 		</div>
@@ -70,7 +70,7 @@
 					inputmode="url"
 					bind:value={url}
 					placeholder="https://…/sticker.png"
-					class="h-8 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3 text-[11.5px] outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500"
+					class="h-8 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3 text-[11.5px] outline-none placeholder:text-[var(--ui-text-muted)] focus:border-warm-500"
 					disabled={urlBusy}
 					onkeydown={(event) => {
 						if (event.key === 'Enter') {
@@ -92,7 +92,7 @@
 				>
 			</div>
 		{/if}
-		<p class="mt-1.5 flex items-center gap-1 px-1 text-[10.5px] text-[var(--ui-text-dimmed)]">
+		<p class="mt-1.5 flex items-center gap-1 px-1 text-[10.5px] text-[var(--ui-text-muted)]">
 			<Icon name="iconoven:gif" class="size-3" /> or pick a GIF sticker
 		</p>
 		<GifPicker onpick={onPickGif} onbrowse={onBrowse} />

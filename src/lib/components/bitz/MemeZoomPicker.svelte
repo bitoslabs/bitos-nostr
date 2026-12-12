@@ -52,7 +52,7 @@
 		<p
 			class="text-[11px] leading-snug font-semibold text-[var(--ui-text-muted)] {inline
 				? ''
-				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase'}"
+				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase'}"
 		>
 			Punch in on the hit — windows play live and bake into the export.
 		</p>
@@ -134,7 +134,7 @@
 		placement="top-start"
 		width="auto"
 		label="Zoom punches"
-		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 		triggerActiveClass="bg-warm-500/15 text-warm-600"
 	>
 		{#snippet trigger()}

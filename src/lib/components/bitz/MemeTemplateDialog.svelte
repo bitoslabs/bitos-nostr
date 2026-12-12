@@ -67,7 +67,7 @@
 			<label class="relative min-w-0 flex-1">
 				<Icon
 					name="i-lucide-search"
-					class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-[var(--ui-text-dimmed)]"
+					class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
 				/>
 				<input
 					type="search"
@@ -75,7 +75,7 @@
 					maxlength="40"
 					placeholder="Search templates…"
 					aria-label="Search templates"
-					class="h-9 w-full rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] pr-3 pl-8 text-[12.5px] font-medium outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500/60"
+					class="h-9 w-full rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] pr-3 pl-8 text-[12.5px] font-medium outline-none placeholder:text-[var(--ui-text-muted)] focus:border-warm-500/60"
 				/>
 			</label>
 		</div>
@@ -89,7 +89,7 @@
 					class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {categoryId ===
 					category.id
 						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-warm-500/15 hover:text-warm-600'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/15 hover:text-warm-600'}"
 				>
 					{#if category.icon}<Icon name={category.icon} class="size-3.5" />{/if}
 					{category.label}
@@ -108,7 +108,7 @@
 					<Icon name={template.icon} class="mt-0.5 size-4 shrink-0 text-warm-500" />
 					<span class="min-w-0 flex-1">
 						<span class="block truncate text-[12.5px] font-bold">{template.label}</span>
-						<span class="block truncate text-[10.5px] text-[var(--ui-text-dimmed)]">
+						<span class="block truncate text-[10.5px] text-[var(--ui-text-muted)]">
 							{template.hint}
 						</span>
 					</span>
@@ -119,7 +119,7 @@
 				</p>
 			{/each}
 		</div>
-		<p class="flex items-center gap-1.5 text-[10.5px] text-[var(--ui-text-dimmed)]">
+		<p class="flex items-center gap-1.5 text-[10.5px] text-[var(--ui-text-muted)]">
 			<Icon name="i-lucide-info" class="size-3.5 shrink-0" />
 			Picking a template adds its captions to your current work — your media and edits stay.
 		</p>

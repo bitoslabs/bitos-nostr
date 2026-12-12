@@ -144,7 +144,7 @@
 					{/each}
 				</div>
 			{/if}
-			<p class="text-[11px] leading-snug text-[var(--ui-text-dimmed)]">
+			<p class="text-[11px] leading-snug text-[var(--ui-text-muted)]">
 				{hasLook
 					? `${current?.label ?? 'Look'} is applied to the base media at ${percent}% — export bakes it in.`
 					: 'Looks grade the base media — captions and stickers stay untouched.'}
@@ -158,7 +158,7 @@
 					class="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold transition {lookId ===
 					look.id
 						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					{look.label}
 				</button>
@@ -176,7 +176,7 @@
 		placement="top-start"
 		width="auto"
 		label="Pick a look"
-		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 		triggerActiveClass="bg-warm-500/15 text-warm-600"
 	>
 		{#snippet trigger()}

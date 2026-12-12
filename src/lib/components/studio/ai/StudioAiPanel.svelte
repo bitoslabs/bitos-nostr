@@ -219,7 +219,8 @@
 					<li class="flex gap-1.5">
 						<Icon name="i-lucide-upload" class="mt-0.5 size-3 shrink-0 text-warm-500" />
 						<span
-							>Sends your prompt and a short summary of this project (captions, timing, styles).</span
+							>Sends your prompt, a short project summary, and the draft post caption + hashtags
+							(that text becomes public when you post).</span
 						>
 					</li>
 					<li class="flex gap-1.5">
@@ -741,6 +742,31 @@
 														{/each}
 													</ul>
 												{/if}
+											{:else if block.kind === 'table'}
+												<div class="ai-table">
+													<table>
+														<thead>
+															<tr>
+																{#each block.header as cell, cellIndex (cellIndex)}
+																	<th style:text-align={block.align[cellIndex] ?? 'left'}>
+																		{@render aiInline(cell)}
+																	</th>
+																{/each}
+															</tr>
+														</thead>
+														<tbody>
+															{#each block.rows as row, rowIndex (rowIndex)}
+																<tr>
+																	{#each row as cell, cellIndex (cellIndex)}
+																		<td style:text-align={block.align[cellIndex] ?? 'left'}>
+																			{@render aiInline(cell)}
+																		</td>
+																	{/each}
+																</tr>
+															{/each}
+														</tbody>
+													</table>
+												</div>
 											{:else if block.kind === 'code'}
 												<pre><code>{block.text}</code></pre>
 											{/if}
@@ -1037,5 +1063,28 @@
 	.ai-md pre code {
 		background: transparent;
 		padding: 0;
+	}
+	.ai-md .ai-table {
+		margin: 0 0 0.55em;
+		overflow-x: auto;
+	}
+	.ai-md table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.96em;
+	}
+	.ai-md th,
+	.ai-md td {
+		border-bottom: 1px solid var(--ui-border-muted);
+		padding: 0.3em 0.45em;
+		vertical-align: top;
+	}
+	.ai-md th {
+		background: var(--ui-bg-muted);
+		font-weight: 700;
+		color: var(--ui-text);
+	}
+	.ai-md tbody tr:last-child td {
+		border-bottom: none;
 	}
 </style>

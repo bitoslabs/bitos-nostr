@@ -184,7 +184,7 @@
 				<Icon name="i-lucide-layout-grid" class="size-3.5 text-[var(--ui-text-muted)]" />
 				<span class="flex-1 text-[12px] font-bold text-[var(--ui-text)]">Image layouts</span>
 				<span
-					class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
+					class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text)]"
 				>
 					{IMAGE_LAYOUTS.length}
 				</span>
@@ -229,7 +229,7 @@
 			<Icon name="i-lucide-bookmark" class="size-3.5 text-[var(--ui-text-muted)]" />
 			<span class="flex-1 text-[12px] font-bold text-[var(--ui-text)]">Saved layouts</span>
 			<span
-				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
+				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text)]"
 			>
 				{memeTemplates.list.length}
 			</span>
@@ -328,7 +328,7 @@
 			<Icon name="i-lucide-globe-2" class="size-3.5 text-[var(--ui-text-muted)]" />
 			<span class="flex-1 text-[12px] font-bold text-[var(--ui-text)]">Shared with everyone</span>
 			<span
-				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
+				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text)]"
 			>
 				{sharedTemplatesStore.list.length}
 			</span>
@@ -401,7 +401,7 @@
 					class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {listingPrice ===
 					tier
 						? 'bg-primary-500/20 text-primary-600'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-primary-500/10'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-primary-500/10'}"
 				>
 					{tier === 0 ? 'Free' : `⚡${tier}`}
 				</button>
@@ -415,7 +415,7 @@
 					class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {listingCategory ===
 					cat.id
 						? 'bg-warm-500/20 text-warm-600'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-warm-500/10'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/10'}"
 				>
 					{cat.label}
 				</button>

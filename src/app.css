@@ -114,7 +114,10 @@
 
 		/* Text tiers (ink / ink-soft / ink-faint). */
 		--ui-text-dimmed: var(--color-neutral-400);
-		--ui-text-muted: var(--color-neutral-500);
+		/* Literal, not `neutral-500`: the measured worst case is 11px bold muted
+		   text on the sheet's #f7fafd, where neutral-500 lands at 4.42. This is
+		   4.55 there (and 4.79 on pure white), same hue. */
+		--ui-text-muted: #677484;
 		--ui-text-toned: var(--color-neutral-500);
 		--ui-text: var(--color-neutral-800);
 		--ui-text-highlighted: var(--color-neutral-900);
@@ -134,13 +137,13 @@
 		--active-badge-bg: color-mix(in oklab, var(--ui-color-primary-500) 14%, var(--surface-bg));
 		--active-badge-text: var(--ui-color-primary-700);
 		--tone-success-bg: #e3f7ef;
-		--tone-success-text: #1a8a5e;
+		--tone-success-text: #0f7f53;
 		--tone-info-bg: #e0f1ff;
-		--tone-info-text: #1677d2;
+		--tone-info-text: #0c6dc8;
 		--tone-warning-bg: #ffeee9;
-		--tone-warning-text: #d8492f;
+		--tone-warning-text: #c93a20;
 		--tone-error-bg: #ffecec;
-		--tone-error-text: #e23b3b;
+		--tone-error-text: #d12a2a;
 		--tone-neutral-bg: var(--color-neutral-100);
 		--tone-neutral-text: var(--color-neutral-600);
 		--interactive-hover-bg: color-mix(in oklab, var(--color-neutral-800) 5%, transparent);
@@ -187,7 +190,9 @@
 		--ui-color-primary-700: var(--color-primary-300);
 
 		--ui-text-dimmed: var(--color-neutral-600);
-		--ui-text-muted: var(--color-neutral-400);
+		/* Two steps lighter than neutral-400: on the elevated sheet (#12121a)
+		   neutral-400 measures 4.39 for 11px bold labels. This is 4.52. */
+		--ui-text-muted: #7c7c87;
 		--ui-text-toned: var(--color-neutral-400);
 		--ui-text: color-mix(in oklab, var(--color-neutral-50) 92%, #ffffff);
 		--ui-text-highlighted: #ffffff;
@@ -2112,7 +2117,7 @@ html[data-reduced-motion='true'] *::after {
 		--surface-bg-soft: #181822;
 		--ui-text: #f5f5f7;
 		--ui-text-highlighted: #ffffff;
-		--ui-text-muted: #7a7a85;
+		--ui-text-muted: #7c7c87;
 		--ui-text-toned: #c8c8d0;
 		--ui-text-dimmed: #4a4a55;
 		--ui-text-inverted: #050507;
@@ -2160,7 +2165,7 @@ html[data-reduced-motion='true'] *::after {
 		--surface-bg-soft: #181822;
 		--ui-text: #f5f5f7;
 		--ui-text-highlighted: #ffffff;
-		--ui-text-muted: #7a7a85;
+		--ui-text-muted: #7c7c87;
 		--ui-text-toned: #c8c8d0;
 		--ui-text-dimmed: #4a4a55;
 		--ui-text-inverted: #050507;

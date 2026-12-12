@@ -85,6 +85,7 @@ function snapshot(): StudioSnapshot {
 		counts: { sfx: 0, zoom: 0, fx: 0, speed: 0, layers: 0, drawings: 0 },
 		templates: [],
 		captionLimit: 12,
+		post: { caption: '', hashtags: [], limit: 1000 },
 		hash: 'h1'
 	};
 }

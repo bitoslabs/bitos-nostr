@@ -615,8 +615,9 @@
 <!-- What can be shared -->
 <SectionCard title="What can be shared" icon="i-lucide-shield" class="mb-5">
 	<p class="mb-3 text-[12px] text-[var(--ui-text-muted)]">
-		Project structure (captions, timings, styles) is always part of a request. Pixel and audio data
-		stay off until you allow them here.
+		Project structure (captions, timings, styles) and your draft post caption + hashtags are always
+		part of a request — that draft text becomes public when you post it. Pixel and audio data stay
+		off until you allow them here.
 	</p>
 	<div class="flex flex-col gap-2">
 		<label

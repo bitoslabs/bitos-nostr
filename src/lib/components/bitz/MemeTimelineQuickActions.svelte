@@ -67,7 +67,7 @@
 	/** Quiet toolbar control — monochrome on purpose: only Auto Meme and the
 	 *  destructive delete are allowed an accent here. */
 	const QUIET =
-		'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]';
+		'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]';
 
 	const hasSelection = $derived(timelineActive && (!!selectedOverlayId || !!selectedLayerId));
 </script>

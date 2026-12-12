@@ -10,6 +10,8 @@
  * compact JSON (schema `com.bitos.bitz.meme`, versioned, tolerant parse).
  */
 import {
+	DEFAULT_BAR_OPACITY,
+	DEFAULT_STROKE_WIDTH,
 	MEME_SCHEMA_VERSION,
 	normalizeOverlay,
 	normalizeSfxCues,
@@ -97,6 +99,9 @@ interface WireOverlay {
 	w?: [number, number]; // [startMs, endMs]
 	q?: boolean; // karaoke word highlight (only with `w`)
 	h?: string; // karaoke highlight colour, omitted at the default
+	so?: number; // outline width ×100, omitted at the default 8
+	bo?: number; // bar opacity ×100, omitted at the default 55
+	al?: 'l' | 'r'; // alignment, omitted at centre
 }
 
 interface WireCue {
@@ -131,6 +136,19 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.caps === false) w.k = false;
 			if (ol.stroke === false) w.o = false;
 			if (ol.bar) w.b = true;
+			// Typography added after the wire shipped: without these a remix came
+			// back with the default lockup — worst of all, LEFT/RIGHT aligned
+			// captions were re-centred. Omitted at their defaults.
+			if (ol.strokeWidth !== undefined && Math.abs(ol.strokeWidth - DEFAULT_STROKE_WIDTH) > 1e-6)
+				w.so = Math.round(ol.strokeWidth * 100);
+			if (
+				ol.bar &&
+				ol.barOpacity !== undefined &&
+				Math.abs(ol.barOpacity - DEFAULT_BAR_OPACITY) > 1e-6
+			)
+				w.bo = Math.round(ol.barOpacity * 100);
+			if (ol.align === 'left') w.al = 'l';
+			else if (ol.align === 'right') w.al = 'r';
 			if (ol.startMs !== undefined && ol.endMs !== undefined) w.w = [ol.startMs, ol.endMs];
 			// Karaoke rides only when it can actually pace (it needs `w`) and the
 			// highlight is off the default, so old payloads stay byte-identical.
@@ -242,6 +260,9 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 					caps: w.k === undefined ? true : w.k,
 					stroke: w.o === undefined ? true : w.o,
 					bar: !!w.b,
+					strokeWidth: typeof w.so === 'number' ? w.so / 100 : undefined,
+					barOpacity: typeof w.bo === 'number' ? w.bo / 100 : undefined,
+					align: w.al === 'l' ? 'left' : w.al === 'r' ? 'right' : undefined,
 					startMs: w.w?.[0],
 					endMs: w.w?.[1],
 					karaoke: w.q === true,

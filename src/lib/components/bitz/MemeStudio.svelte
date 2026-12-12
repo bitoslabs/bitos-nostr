@@ -173,6 +173,7 @@
 		type CaptionStyle
 	} from '$lib/meme/caption-preset';
 	import { groupNudgeDelta, nudgeDeltaFor, nudgeLayer, nudgeOverlay } from '$lib/meme/stage-nudge';
+	import { CROP_GUIDES, cropRectFor } from '$lib/meme/crop-guide';
 	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import {
 		DEFAULT_ADJUST,
@@ -264,6 +265,7 @@
 	import { syncOverlaysToCues } from '$lib/meme/caption-sync';
 	import { popovers } from '$lib/stores/popovers.svelte';
 	import { recentHashtags } from '$lib/stores/recent-hashtags.svelte';
+	import { hashtagsOf, POST_CAPTION_LIMIT } from '$lib/meme/post-draft';
 	import {
 		canvasFiltersSupported,
 		MEME_LOOKS,
@@ -1124,7 +1126,13 @@
 		lines.push(
 			`tracks: ${sfxCues.length} sfx, ${zoomWindows.length} zoom, ${fxWindows.length} fx, ${speedWindows.length} speed, ${imageLayers.length} image layers`
 		);
-		if (caption.trim()) lines.push(`post caption: "${caption.slice(0, 160)}"`);
+		if (caption.trim()) {
+			lines.push(
+				`post caption (${caption.length}/${POST_CAPTION_LIMIT}): "${caption.slice(0, 300)}"`
+			);
+			const tags = hashtagsOf(caption);
+			if (tags.length) lines.push(`post hashtags: ${tags.map((tag) => `#${tag}`).join(' ')}`);
+		}
 		return lines.join('\n');
 	}
 
@@ -1177,6 +1185,11 @@
 				slots: template.overlays().length
 			})),
 			captionLimit: MAX_OVERLAYS,
+			post: {
+				caption,
+				hashtags: hashtagsOf(caption),
+				limit: POST_CAPTION_LIMIT
+			},
 			hash: aiHash([
 				mediaKind,
 				Math.round(timelineDurationSec * 10),
@@ -1197,6 +1210,7 @@
 	function applyAiBatch(batch: StudioProposalBatch): { ok: true } | { ok: false; reason: string } {
 		let changed = false;
 		let firstNewId: string | null = null;
+		let staleCaption = false;
 
 		for (const change of batch.changes) {
 			if (change.op === 'add-captions') {
@@ -1233,6 +1247,16 @@
 					overlays = next;
 					changed = true;
 				}
+			} else if (change.op === 'post-caption') {
+				// The creator may have kept typing while the card was open — do not
+				// overwrite newer text with the proposal's pre-caption.
+				if (caption.trim() !== change.base.trim()) {
+					staleCaption = true;
+					continue;
+				}
+				if (caption === change.text) continue;
+				caption = change.text;
+				changed = true;
 			} else if (change.op === 'trim') {
 				const duration = timelineDurationSec;
 				const start = Math.max(0, Math.min(change.startSec, Math.max(0, duration - 0.5)));
@@ -1267,7 +1291,14 @@
 		}
 
 		aiPreviewOverlays = [];
-		if (!changed) return { ok: false, reason: 'There was nothing to change.' };
+		if (!changed) {
+			return {
+				ok: false,
+				reason: staleCaption
+					? 'The post caption changed since this suggestion was made.'
+					: 'There was nothing to change.'
+			};
+		}
 
 		if (firstNewId) {
 			selectedId = firstNewId;
@@ -1275,7 +1306,10 @@
 		}
 		// Provenance (AI-004): the creator accepted a machine-assisted edit.
 		aiAssisted = true;
-		toasts.success(`${batch.title} — undo with ⌘Z`, 3500);
+		// Dismissing/retyping the caption is the undo for a draft-only batch —
+		// project history deliberately excludes the publish draft.
+		const projectEdit = batch.changes.some((change) => change.op !== 'post-caption');
+		toasts.success(`${batch.title}${projectEdit ? ' — undo with ⌘Z' : ''}`, 3500);
 		return { ok: true };
 	}
 
@@ -1653,6 +1687,22 @@
 		const ab = ARTBOARDS.find((a) => a.id === artboardId) ?? ARTBOARDS[0]!;
 		return ab.w > 0 ? `${ab.w} / ${ab.h}` : '9 / 16';
 	});
+
+	// ---- crop guides (what a feed / square re-frame keeps) ---------------------
+	/** Toggle for the stage overlay; preview-only, never exported. */
+	let showCropGuides = $state(false);
+	/** The artboard's aspect as a number (the CSS string is for `aspect-ratio`). */
+	const stageAspectRatio = $derived.by(() => {
+		const [w, h] = stageAspect.split('/').map((part) => Number(part.trim()));
+		return w && h && w > 0 && h > 0 ? w / h : 9 / 16;
+	});
+	const cropGuides = $derived(
+		CROP_GUIDES.map((guide) => ({
+			...cropRectFor(stageAspectRatio, 1, guide.aspect),
+			id: guide.id,
+			label: guide.label
+		}))
+	);
 
 	// ---- crop & zoom (base-media framing) --------------------------------------
 	/** Zoom ≥1 multiplies the cover fit; pan −1…1 travels the overflow per
@@ -6503,11 +6553,25 @@
 						<div class="mx-auto flex h-full min-h-0 w-full max-w-[720px] flex-col">
 							<div class="flex shrink-0 items-center justify-between gap-2 pb-1.5">
 								<p
-									class="text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+									class="text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 								>
 									Preview — drag captions
 								</p>
 								<div class="flex items-center gap-1">
+									<!-- Crop guides: shows which edges a 4:5 feed or square
+									     preview re-frames away. Preview-only. -->
+									<button
+										type="button"
+										onclick={() => (showCropGuides = !showCropGuides)}
+										aria-pressed={showCropGuides}
+										aria-label="Show crop guides"
+										title="Show what a feed (4:5) and square (1:1) crop keep"
+										class="grid size-6 place-items-center rounded-full transition {showCropGuides
+											? 'bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+											: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
+									>
+										<Icon name="i-lucide-crop" class="size-3.5" />
+									</button>
 									<div class="flex items-center gap-0.5" role="group" aria-label="Undo and redo">
 										<button
 											type="button"
@@ -6548,7 +6612,7 @@
 											onclick={() => setStageZoom(1)}
 											disabled={Math.abs(stageZoom - 1) < 0.001}
 											title="Reset zoom to fit"
-											class="min-w-11 rounded-full px-1 font-mono text-[10px] font-bold text-[var(--ui-text-dimmed)] tabular-nums transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-60"
+											class="min-w-11 rounded-full px-1 font-mono text-[10px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-60"
 										>
 											{Math.round(stageZoom * 100)}%
 										</button>
@@ -6931,6 +6995,27 @@
 													selectedDrawingOutline.minY) *
 													100}%;"
 											></div>
+										{/if}
+
+										<!-- Crop guides: the centred 4:5 and 1:1 windows a
+										     feed re-frames to. Pointer-transparent and
+										     DOM-only, so they never reach the export. -->
+										{#if showCropGuides && file}
+											<div class="pointer-events-none absolute inset-0 z-[5]" aria-hidden="true">
+												{#each cropGuides as guide (guide.id)}
+													<div
+														class="absolute border border-dashed border-white/75"
+														style="left:{guide.left * 100}%; top:{guide.top *
+															100}%; width:{guide.width * 100}%; height:{guide.height *
+															100}%; box-shadow: 0 0 0 9999px rgba(0,0,0,0.28);"
+													>
+														<span
+															class="absolute -top-4 left-1 rounded-sm bg-black/70 px-1 py-px text-[9px] font-bold text-white"
+															>{guide.label}</span
+														>
+													</div>
+												{/each}
+											</div>
 										{/if}
 
 										<!-- Live draggable overlay previews (video overlays honor
@@ -7346,7 +7431,7 @@
 										onclick={() => void pickPosterAt(currentSourceSec())}
 										disabled={busy || !stageVideo}
 										title="Use the frame at the playhead as the poster/thumbnail"
-										class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+										class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 									>
 										<Icon name="i-lucide-image-up" class="size-3.5" />
 										Poster @ {formatDuration(currentSourceSec())}
@@ -7674,7 +7759,7 @@
 													type="button"
 													onclick={() => (recordingPreflightOpen = false)}
 													aria-label="Close performance check"
-													class="text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
+													class="text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
 													><Icon name="i-lucide-x" class="size-3" /></button
 												>
 											</div>
@@ -7756,7 +7841,7 @@
 												<button
 													type="button"
 													onclick={() => retryPerformanceTake(performanceReview!.id)}
-													class="rounded-full px-2 py-1 text-[9px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+													class="rounded-full px-2 py-1 text-[9px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]"
 													>Retry</button
 												>
 												<button
@@ -7777,7 +7862,7 @@
 													aria-pressed={drawingTool === tool}
 													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingTool === tool
 														? 'bg-warm-500/15 text-warm-600'
-														: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+														: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 													>{tool}</button
 												>
 											{/each}
@@ -7863,7 +7948,7 @@
 												aria-pressed={drawingPressureEnabled}
 												class="rounded-full px-2 py-1 text-[10px] font-bold {drawingPressureEnabled
 													? 'bg-warm-500/15 text-warm-600'
-													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+													: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 												>Pressure</button
 											>
 											<button
@@ -7872,7 +7957,7 @@
 												aria-pressed={drawWithFinger}
 												class="rounded-full px-2 py-1 text-[10px] font-bold {drawWithFinger
 													? 'bg-warm-500/15 text-warm-600'
-													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+													: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 												>Finger</button
 											>
 										</div>
@@ -7888,7 +7973,7 @@
 													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingSmoothing ===
 													smoothing
 														? 'bg-warm-500/15 text-warm-600'
-														: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+														: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 													>{smoothing}</button
 												>
 											{/each}
@@ -7898,7 +7983,7 @@
 												<span class="text-[10px] font-bold text-[var(--ui-text-muted)]"
 													>Live sound pad</span
 												>
-												<span class="font-mono text-[9px] text-[var(--ui-text-dimmed)]"
+												<span class="font-mono text-[9px] text-[var(--ui-text-muted)]"
 													>@ {formatDuration(performanceClockMs() / 1000)}</span
 												>
 											</div>
@@ -7942,7 +8027,7 @@
 															aria-label={group.hidden
 																? `Show ${group.label}`
 																: `Hide ${group.label}`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]"
 															><Icon
 																name={group.hidden ? 'i-lucide-eye-off' : 'i-lucide-eye'}
 																class="size-3"
@@ -7955,7 +8040,7 @@
 															aria-label={group.locked
 																? `Unlock ${group.label}`
 																: `Lock ${group.label}`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]"
 															><Icon
 																name={group.locked ? 'i-lucide-lock' : 'i-lucide-lock-open'}
 																class="size-3"
@@ -7966,7 +8051,7 @@
 															disabled={index === drawingGroups.length - 1}
 															onclick={() => moveDrawingGroup(group.id, 1)}
 															aria-label={`Bring ${group.label} forward`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 															><Icon name="i-lucide-arrow-up" class="size-3" /></button
 														>
 														<button
@@ -7974,7 +8059,7 @@
 															disabled={index === 0}
 															onclick={() => moveDrawingGroup(group.id, -1)}
 															aria-label={`Send ${group.label} backward`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 															><Icon name="i-lucide-arrow-down" class="size-3" /></button
 														>
 														<button
@@ -8069,7 +8154,7 @@
 														class="rounded-full px-2 py-1 text-[10px] font-bold {selectedDrawingGroup?.playback ===
 														playback
 															? 'bg-warm-500/15 text-warm-600'
-															: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+															: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 														>{playback}</button
 													>
 												{/each}
@@ -8122,7 +8207,7 @@
 												type="button"
 												disabled={!selectedDrawingGroup || !timelineActive}
 												onclick={splitDrawingAtPlayhead}
-												class="mt-1.5 rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] disabled:opacity-30"
+												class="mt-1.5 rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] disabled:opacity-30"
 												>Split at playhead</button
 											>
 										{/if}
@@ -8131,13 +8216,13 @@
 												type="button"
 												disabled={!drawingUndo.length}
 												onclick={undoDrawing}
-												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 												>Undo</button
 											><button
 												type="button"
 												disabled={!drawingRedo.length}
 												onclick={redoDrawing}
-												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 												>Redo</button
 											><button
 												type="button"

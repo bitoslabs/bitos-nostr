@@ -222,7 +222,7 @@
 		aria-activedescendant={mention && filteredMentions.length
 			? `${listboxId}-option-${mentionIndex}`
 			: undefined}
-		class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+		class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
 	></textarea>
 	<RecentHashtagChips activeText={value} onpick={insertHashtag} class="mt-1.5" />
 	{#if mention && filteredMentions.length}
@@ -264,12 +264,12 @@
 						<span class="block truncate text-[12.5px] font-bold text-[var(--ui-text)]"
 							>{candidate.name}</span
 						>
-						<span class="block truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]"
+						<span class="block truncate font-mono text-[10px] text-[var(--ui-text-muted)]"
 							>{shortKey(candidate.npub, 10, 6)}</span
 						>
 					</span>
 					{#if i === mentionIndex}
-						<Icon name="i-lucide-corner-down-left" class="size-3.5 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-corner-down-left" class="size-3.5 text-[var(--ui-text-muted)]" />
 					{/if}
 				</button>
 			{/each}
@@ -281,7 +281,7 @@
 				? 'text-[var(--tone-error-text)]'
 				: overSoftLimit
 					? 'text-warm-500'
-					: 'text-[var(--ui-text-dimmed)]'}"
+					: 'text-[var(--ui-text-muted)]'}"
 		>
 			{value.length} / {overSoftLimit ? hardLimit : softLimit}
 		</p>

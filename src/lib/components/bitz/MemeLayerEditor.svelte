@@ -97,7 +97,7 @@
 >
 	<div class="flex items-center justify-between gap-2">
 		<p
-			class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+			class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 		>
 			<Icon name="i-lucide-layers" class="size-3.5 shrink-0" />
 			Layer {index}
@@ -169,7 +169,7 @@
 					aria-pressed={!!layer.bg}
 					class="flex h-6 items-center rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {layer.bg
 						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					{layer.bg ? 'Background removed' : 'Remove background'}
 				</button>
@@ -219,7 +219,7 @@
 					title="Paint on the image to rub parts of it away"
 					class="flex h-6 items-center gap-1 rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {erasing
 						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					<Icon name="i-lucide-eraser" class="size-3" />
 					{erasing ? 'Erasing…' : 'Erase brush'}
@@ -244,7 +244,7 @@
 				disabled={busy}
 				onclick={() => onArrange(layer.id, 'front')}
 				title="Bring to front — paints above every other layer"
-				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
 			>
 				<Icon name="i-lucide-arrow-up-to-line" class="size-3" />
 				Front
@@ -272,7 +272,7 @@
 				disabled={busy}
 				onclick={() => onArrange(layer.id, 'back')}
 				title="Send to back — paints behind every other layer"
-				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
 			>
 				<Icon name="i-lucide-arrow-down-to-line" class="size-3" />
 				Back
@@ -413,7 +413,7 @@
 				class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {(layer.lookId ??
 					'none') === look.id
 					? 'bg-warm-500 text-white'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				{look.label}
 			</button>
@@ -434,7 +434,7 @@
 				layer.motionId
 			) === 'none'
 				? 'bg-warm-500 text-white'
-				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 		>
 			None
 		</button>
@@ -449,7 +449,7 @@
 					layer.motionId
 				) === motion.id
 					? 'bg-warm-500 text-white'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name={motion.icon} class="size-3" />
 				{motion.label}

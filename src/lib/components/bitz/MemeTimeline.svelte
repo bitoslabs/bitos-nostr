@@ -542,7 +542,7 @@
 				disabled={busy || seconds <= 0}
 				aria-label="Step back one frame"
 				title="Step back 1 frame (,) — ⇧ for 10"
-				class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] active:scale-95 disabled:opacity-30"
+				class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] active:scale-95 disabled:opacity-30"
 			>
 				<Icon name="i-lucide-step-back" class="size-3.5" />
 			</button>
@@ -566,7 +566,7 @@
 				disabled={busy || seconds >= duration}
 				aria-label="Step forward one frame"
 				title="Step forward 1 frame (.) — ⇧ for 10"
-				class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] active:scale-95 disabled:opacity-30"
+				class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] active:scale-95 disabled:opacity-30"
 			>
 				<Icon name="i-lucide-step-forward" class="size-3.5" />
 			</button>
@@ -579,7 +579,7 @@
 			title="Playhead timecode · mm:ss.frames at {fps}fps"
 		>
 			{formatTimecode(seconds, fps)}
-			<span class="text-[var(--ui-text-dimmed)]">/ {formatTimecode(duration, fps)}</span>
+			<span class="text-[var(--ui-text-muted)]">/ {formatTimecode(duration, fps)}</span>
 		</span>
 		<!-- Preview sound: unmutes source audio AND fires cue sounds live
 		     (the parent owns the audio — this is just the toggle). -->
@@ -595,13 +595,13 @@
 					: 'Preview sound off — tap to hear source audio + cue sounds'}
 				class="grid size-6 shrink-0 place-items-center rounded-full transition {soundOn
 					? 'bg-warm-500/15 text-warm-600'
-					: 'text-[var(--ui-text-dimmed)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+					: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name={soundOn ? 'i-lucide-volume-2' : 'i-lucide-volume-x'} class="size-3.5" />
 			</button>
 		{/if}
 		<span
-			class="ml-auto hidden text-[9.5px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase sm:inline"
+			class="ml-auto hidden text-[9.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase sm:inline"
 		>
 			Timeline · drag to scrub
 		</span>
@@ -666,7 +666,7 @@
 						aria-hidden="true"
 					></span>
 					<span
-						class="absolute top-0 -translate-x-1/2 font-mono text-[8.5px] leading-4 font-bold text-[var(--ui-text-dimmed)] tabular-nums"
+						class="absolute top-0 -translate-x-1/2 font-mono text-[8.5px] leading-4 font-bold text-[var(--ui-text-muted)] tabular-nums"
 						style="left:{t * pxPerSec}px"
 						aria-hidden="true"
 					>
@@ -964,7 +964,7 @@
 							class="relative h-3.5 border-t border-[var(--ui-border-muted)]/40 first:border-t-0"
 						>
 							<span
-								class="pointer-events-none absolute top-0 left-0 text-[7px] font-bold text-[var(--ui-text-dimmed)]"
+								class="pointer-events-none absolute top-0 left-0 text-[7px] font-bold text-[var(--ui-text-muted)]"
 								>S{lane + 1}</span
 							>
 							{#each cues.filter((cue) => (cue.lane ?? 0) === lane) as cue (cue.id)}
@@ -1084,7 +1084,7 @@
 				{/if}
 
 				{#if !overlays.length && !layers.length && !cues.length}
-					<p class="py-1.5 text-center text-[10.5px] font-semibold text-[var(--ui-text-dimmed)]">
+					<p class="py-1.5 text-center text-[10.5px] font-semibold text-[var(--ui-text-muted)]">
 						Add captions, layers or sound cues and their windows appear here
 					</p>
 				{/if}

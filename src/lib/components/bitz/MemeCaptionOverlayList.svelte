@@ -88,7 +88,7 @@
 							if (e.key === 'Escape') e.currentTarget.blur();
 						}}
 						onfocus={() => (selectedId = overlay.id)}
-						class="min-w-0 flex-1 resize-none bg-transparent text-[13.5px] leading-snug font-semibold text-[var(--ui-text)] outline-none placeholder:font-normal placeholder:text-[var(--ui-text-dimmed)]"
+						class="min-w-0 flex-1 resize-none bg-transparent text-[13.5px] leading-snug font-semibold text-[var(--ui-text)] outline-none placeholder:font-normal placeholder:text-[var(--ui-text-muted)]"
 					></textarea>
 					<!-- Case quick-toggle, always visible: free-write (Aa) vs
 					     classic ALL CAPS (AA) — one click, no selection needed. -->
@@ -101,8 +101,8 @@
 							? 'ALL CAPS on — click to keep your own casing'
 							: 'Keeping your casing — click for ALL CAPS'}
 						class="grid size-6 shrink-0 place-items-center rounded-full text-[10.5px] font-extrabold transition {overlay.caps
-							? 'bg-warm-500/15 text-warm-500'
-							: 'text-[var(--ui-text-dimmed)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+							? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
+							: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 					>
 						{overlay.caps ? 'AA' : 'Aa'}
 					</button>
@@ -170,7 +170,7 @@
 								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.font ===
 								font
 									? 'bg-warm-500 text-white'
-									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 							>
 								{font}
 							</button>
@@ -199,7 +199,7 @@
 								disabled={busy}
 								title="Give every caption this look"
 								aria-label={`Apply caption ${i + 1} look to all captions`}
-								class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-warm-500 transition hover:bg-warm-500/25"
+								class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-[var(--tone-warning-text)] transition hover:bg-warm-500/25"
 							>
 								All
 							</button>
@@ -252,7 +252,7 @@
 							disabled={busy}
 							aria-pressed={overlay.caps}
 							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase transition {overlay.caps
-								? 'bg-warm-500/15 text-warm-500'
+								? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
 								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							Aa
@@ -264,7 +264,7 @@
 							aria-pressed={overlay.stroke}
 							title="Classic outline around the letters"
 							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.stroke
-								? 'bg-warm-500/15 text-warm-500'
+								? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
 								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							Ⓞ
@@ -276,7 +276,7 @@
 							aria-pressed={overlay.bar}
 							title="Contrast bar behind the text"
 							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.bar
-								? 'bg-warm-500/15 text-warm-500'
+								? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
 								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							▬
@@ -302,7 +302,7 @@
 								aria-label={`Caption ${i + 1} karaoke`}
 								title="Light up words one at a time as the video plays"
 								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.karaoke
-									? 'bg-warm-500/15 text-warm-500'
+									? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
 									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 							>
 								K
@@ -452,7 +452,7 @@
 										overlay.y - preset.y
 									) < 0.04
 										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
-										: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+										: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
 								>
 									{preset.label}
 								</button>
@@ -553,7 +553,7 @@
 									overlay.id ||
 								overlay.startMs !== undefined ||
 								overlay.endMs !== undefined
-									? 'bg-warm-500/15 text-warm-500'
+									? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
 									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 							>
 								<Icon name="i-lucide-timer" class="size-3" />

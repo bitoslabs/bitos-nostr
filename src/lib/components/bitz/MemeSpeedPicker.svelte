@@ -55,7 +55,7 @@
 		<p
 			class="text-[11px] leading-snug font-semibold text-[var(--ui-text-muted)] {inline
 				? ''
-				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase'}"
+				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase'}"
 		>
 			{timelineActive
 				? 'Tap a rate — it starts at the playhead'
@@ -77,7 +77,7 @@
 					type="button"
 					disabled={busy || !timelineActive || windows.length >= MAX_SPEED_WINDOWS}
 					onclick={() => onAdd(r, Math.round(stageSeconds * 1000))}
-					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 font-mono text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-50"
+					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 font-mono text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-50"
 					title={r < 1 ? `Slow-mo ${r}×` : `Speed-up ${r}×`}
 				>
 					{r}×
@@ -101,7 +101,7 @@
 							>
 								{win.rate}×
 							</span>
-							<span class="ml-1 font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+							<span class="ml-1 font-mono text-[10px] text-[var(--ui-text-muted)]">
 								{fmt(win.startMs)}–{fmt(win.endMs)}
 							</span>
 						</span>
@@ -113,7 +113,7 @@
 								class="grid size-5 place-items-center rounded-full font-mono text-[9.5px] font-bold transition {win.rate ===
 								r
 									? 'bg-warm-500 text-white'
-									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)] hover:text-warm-600'}"
+									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-warm-600'}"
 							>
 								{r}
 							</button>
@@ -130,7 +130,7 @@
 				{/each}
 			</div>
 		{/if}
-		<p class="text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="text-[10px] leading-snug text-[var(--ui-text-muted)]">
 			Ramps ride on top of the base speed — rates clamp to {MIN_RATE}×–{MAX_RATE}×{durationSec > 0
 				? `; the clip runs ${durationSec.toFixed(1)}s`
 				: ''}.
@@ -147,7 +147,7 @@
 		placement="top-start"
 		width="auto"
 		label="Speed ramps"
-		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 		triggerActiveClass="bg-warm-500/15 text-warm-600"
 	>
 		{#snippet trigger()}

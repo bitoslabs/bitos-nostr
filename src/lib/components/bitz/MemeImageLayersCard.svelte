@@ -82,7 +82,7 @@
 >
 	<div class="flex items-center justify-between gap-2">
 		<p
-			class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+			class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 		>
 			<Icon name="i-lucide-layers" class="size-3.5 shrink-0" />
 			Image layers
@@ -98,7 +98,7 @@
 			onclick={onAdd}
 			disabled={busy || layers.length >= MAX_IMAGE_OVERLAYS}
 			title="Add an image layer"
-			class="flex h-6.5 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-2.5 text-[10.5px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-40"
+			class="flex h-6.5 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-2.5 text-[10.5px] font-bold text-[var(--tone-warning-text)] transition hover:bg-warm-500/20 disabled:opacity-40"
 		>
 			<Icon name="i-lucide-plus" class="size-3" />
 			Add
@@ -110,7 +110,7 @@
 			type="button"
 			onclick={onAdd}
 			disabled={busy}
-			class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ui-border-accented)] px-2 py-3 text-[11px] font-semibold text-[var(--ui-text-dimmed)] transition hover:border-warm-500/50 hover:bg-warm-500/5 hover:text-warm-600 disabled:opacity-40"
+			class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ui-border-accented)] px-2 py-3 text-[11px] font-semibold text-[var(--ui-text-muted)] transition hover:border-warm-500/50 hover:bg-warm-500/5 hover:text-warm-600 disabled:opacity-40"
 		>
 			<Icon name="i-lucide-image-plus" class="size-4" />
 			Drop a PNG, GIF, WebP or SVG sticker onto the meme
@@ -186,7 +186,7 @@
 							layer.startMs !== undefined ||
 							layer.endMs !== undefined
 								? 'bg-emerald-500/15 text-emerald-600'
-								: 'text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]'}"
+								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{layer.startMs !== undefined || layer.endMs !== undefined
 								? `${((layer.startMs ?? 0) / 1000).toFixed(1)}–${layer.endMs !== undefined ? (layer.endMs / 1000).toFixed(1) : '∞'}s`

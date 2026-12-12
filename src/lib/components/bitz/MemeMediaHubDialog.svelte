@@ -392,7 +392,7 @@
 						class="flex flex-1 items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] font-bold whitespace-nowrap transition {tab ===
 						t.key
 							? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
-							: 'text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text-muted)]'}"
+							: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text-muted)]'}"
 					>
 						<Icon name={t.icon} class="size-3.5" />
 						{t.label}
@@ -448,7 +448,7 @@
 					type="button"
 					onclick={() => stickerRecents.clear()}
 					title="Clear recent stickers"
-					class="shrink-0 text-[9.5px] font-bold text-[var(--ui-text-dimmed)] uppercase transition hover:text-[var(--ui-text)]"
+					class="shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)] uppercase transition hover:text-[var(--ui-text)]"
 				>
 					Clear
 				</button>
@@ -464,7 +464,7 @@
 				title="Tap stickers to collect them into your own exportable pack"
 				class="flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold transition {collectMode
 					? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/40'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 			>
 				<Icon
 					name={collectMode ? 'i-lucide-package-check' : 'i-lucide-package-plus'}
@@ -493,7 +493,7 @@
 								addCustom();
 							}
 						}}
-						class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3 text-center text-[16px] outline-none placeholder:text-[11px] placeholder:font-normal placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500"
+						class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3 text-center text-[16px] outline-none placeholder:text-[11px] placeholder:font-normal placeholder:text-[var(--ui-text-muted)] focus:border-warm-500"
 					/>
 					<button
 						type="button"
@@ -507,13 +507,13 @@
 				<div
 					class="mb-2 flex items-center gap-1.5 rounded-full border border-[var(--ui-border-muted)] px-2.5 py-1.5"
 				>
-					<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]" />
+					<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-muted)]" />
 					<input
 						type="search"
 						bind:value={emojiQuery}
 						placeholder="Search stickers — rocket, fire, moon…"
 						aria-label="Search stickers"
-						class="w-full bg-transparent text-[12px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+						class="w-full bg-transparent text-[12px] outline-none placeholder:text-[var(--ui-text-muted)]"
 					/>
 					{#if emojiQuery}
 						<button
@@ -597,7 +597,7 @@
 								openPackView = 'packs';
 							}}
 							title="Remove this pack from the device"
-							class="shrink-0 rounded-full p-1 text-[var(--ui-text-dimmed)] transition hover:text-[var(--tone-error-text)]"
+							class="shrink-0 rounded-full p-1 text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text)]"
 						>
 							<Icon name="i-lucide-trash-2" class="size-4" />
 						</button>
@@ -605,15 +605,15 @@
 					<div
 						class="mb-2 flex items-center gap-1.5 rounded-full border border-[var(--ui-border-muted)] px-2.5 py-1.5"
 					>
-						<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-muted)]" />
 						<input
 							type="search"
 							bind:value={packFilter}
 							placeholder="Filter :emojis…"
-							class="w-full bg-transparent text-[12px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+							class="w-full bg-transparent text-[12px] outline-none placeholder:text-[var(--ui-text-muted)]"
 						/>
 						{#if packFilter}
-							<span class="shrink-0 font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+							<span class="shrink-0 font-mono text-[10px] text-[var(--ui-text-muted)]">
 								{visiblePackEmojis.length}/{openPack.emojis.length}
 							</span>
 						{/if}
@@ -643,7 +643,7 @@
 							</button>
 						{/each}
 						{#if !visiblePackEmojis.length}
-							<p class="col-span-full py-6 text-center text-[11.5px] text-[var(--ui-text-dimmed)]">
+							<p class="col-span-full py-6 text-center text-[11.5px] text-[var(--ui-text-muted)]">
 								Nothing matches “{packFilter}”
 							</p>
 						{/if}
@@ -653,12 +653,12 @@
 					<div
 						class="mb-2 flex items-center gap-2 rounded-full border border-[var(--ui-border-muted)] px-3 py-1.5"
 					>
-						<Icon name="i-lucide-search" class="size-4 shrink-0 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-search" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 						<input
 							type="search"
 							bind:value={query}
 							placeholder="Search packs or :shortcodes…"
-							class="w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+							class="w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ui-text-muted)]"
 						/>
 						<button
 							type="button"
@@ -703,7 +703,7 @@
 											<span class="block truncate text-[13px] font-bold text-[var(--ui-text)]">
 												{pack.title}
 											</span>
-											<span class="block text-[10.5px] text-[var(--ui-text-dimmed)]">
+											<span class="block text-[10.5px] text-[var(--ui-text-muted)]">
 												{pack.emojis.length} emojis · {pack.pubkey.slice(0, 10)}…
 											</span>
 										</span>
@@ -718,14 +718,14 @@
 												/>
 											{/each}
 											{#if pack.emojis.length > 4}
-												<span class="text-[10px] font-bold text-[var(--ui-text-dimmed)]">
+												<span class="text-[10px] font-bold text-[var(--ui-text-muted)]">
 													+{pack.emojis.length - 4}
 												</span>
 											{/if}
 										</span>
 										<Icon
 											name={isOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'}
-											class="size-4 shrink-0 text-[var(--ui-text-dimmed)]"
+											class="size-4 shrink-0 text-[var(--ui-text-muted)]"
 										/>
 									</button>
 									{#if isInstalled}
@@ -787,7 +787,7 @@
 										{/each}
 										{#if pack.emojis.length > 48}
 											<span
-												class="grid aspect-square place-items-center rounded-lg text-[10px] font-bold text-[var(--ui-text-dimmed)]"
+												class="grid aspect-square place-items-center rounded-lg text-[10px] font-bold text-[var(--ui-text-muted)]"
 											>
 												+{pack.emojis.length - 48}
 											</span>
@@ -799,14 +799,14 @@
 
 						{#if discovering && !results.length}
 							<div
-								class="grid place-items-center gap-2 py-10 text-[12px] text-[var(--ui-text-dimmed)]"
+								class="grid place-items-center gap-2 py-10 text-[12px] text-[var(--ui-text-muted)]"
 							>
 								<Icon name="i-lucide-loader-circle" class="size-6 animate-spin text-primary-500" />
 								Searching your relays for kind-30030 packs…
 							</div>
 						{:else if !results.length}
 							<div
-								class="grid place-items-center gap-1 py-10 text-center text-[12px] text-[var(--ui-text-dimmed)]"
+								class="grid place-items-center gap-1 py-10 text-center text-[12px] text-[var(--ui-text-muted)]"
 							>
 								<Icon name="i-lucide-package-open" class="size-6" />
 								{query.trim()
@@ -831,7 +831,7 @@
 								</button>
 							{:else}
 								<p
-									class="flex items-center justify-center gap-1 py-1 text-[10.5px] font-semibold text-[var(--ui-text-dimmed)]"
+									class="flex items-center justify-center gap-1 py-1 text-[10.5px] font-semibold text-[var(--ui-text-muted)]"
 								>
 									<Icon name="i-lucide-check" class="size-3" />
 									That's every pack your relays serve — {discovered.length} found
@@ -840,7 +840,7 @@
 						{/if}
 					</div>
 					<p
-						class="mt-2 flex items-center justify-center gap-1 text-[10.5px] text-[var(--ui-text-dimmed)]"
+						class="mt-2 flex items-center justify-center gap-1 text-[10.5px] text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-info" class="size-3" />
 						Install caches the pack to this device — picks then work offline. Kind 30030.
@@ -894,13 +894,13 @@
 							bind:value={packName}
 							placeholder="Name your pack…"
 							maxlength="80"
-							class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3.5 text-[13px] font-semibold outline-none placeholder:font-normal placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500"
+							class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3.5 text-[13px] font-semibold outline-none placeholder:font-normal placeholder:text-[var(--ui-text-muted)] focus:border-warm-500"
 						/>
 						<button
 							type="button"
 							onclick={() => importInput?.click()}
 							title="Import a pack JSON exported from here"
-							class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+							class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 						>
 							<Icon name="i-lucide-file-up" class="size-4" />
 						</button>
@@ -919,14 +919,14 @@
 					{#if cleanBasket.length}
 						<div class="flex items-center justify-between px-0.5">
 							<p
-								class="text-[10.5px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+								class="text-[10.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 							>
 								{cleanBasket.length}/{MAX_PACK_EMOJIS} emojis
 							</p>
 							<button
 								type="button"
 								onclick={() => (basket = [])}
-								class="text-[10.5px] font-bold text-[var(--ui-text-dimmed)] transition hover:text-[var(--tone-error-text)]"
+								class="text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--tone-error-text)]"
 							>
 								Clear all
 							</button>
@@ -959,7 +959,7 @@
 											onblur={normalizeBasketNames}
 											class="w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 font-mono text-[11.5px] outline-none focus:border-warm-500/60 focus:bg-[var(--ui-bg)]"
 										/>
-										<span class="block truncate px-1 text-[9px] text-[var(--ui-text-dimmed)]">
+										<span class="block truncate px-1 text-[9px] text-[var(--ui-text-muted)]">
 											:{normalizeShortcode(entry.name) || '?'}:
 										</span>
 									</span>
@@ -978,9 +978,9 @@
 						<div
 							class="grid place-items-center gap-2 rounded-2xl border-2 border-dashed border-[var(--ui-border-accented)] px-4 py-8 text-center"
 						>
-							<Icon name="i-lucide-package-plus" class="size-7 text-[var(--ui-text-dimmed)]" />
+							<Icon name="i-lucide-package-plus" class="size-7 text-[var(--ui-text-muted)]" />
 							<p class="text-[12px] font-bold text-[var(--ui-text-muted)]">Your pack is empty</p>
-							<p class="max-w-72 text-[11px] leading-snug text-[var(--ui-text-dimmed)]">
+							<p class="max-w-72 text-[11px] leading-snug text-[var(--ui-text-muted)]">
 								Turn on <strong>Build my own pack</strong> in Packs, GIFs or Icons, then tap emojis and
 								stickers to collect them here. Publish once — everyone can install it.
 							</p>
@@ -1025,7 +1025,7 @@
 						</button>
 					</div>
 					<p
-						class="flex items-center justify-center gap-1 text-center text-[10.5px] text-[var(--ui-text-dimmed)]"
+						class="flex items-center justify-center gap-1 text-center text-[10.5px] text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-info" class="size-3" />
 						{identity.current

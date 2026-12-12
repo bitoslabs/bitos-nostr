@@ -136,7 +136,7 @@
 		ctx.clearRect(0, 0, width, height);
 		const css = getComputedStyle(canvas);
 		const warm = css.getPropertyValue('--color-warm-500') || '#f97316';
-		const dim = css.getPropertyValue('--ui-text-dimmed') || '#9ca3af';
+		const dim = css.getPropertyValue('--ui-text-muted') || '#9ca3af';
 		const mid = height / 2;
 		const inX = width * inFraction;
 		const outX = width * outFraction;
@@ -312,7 +312,7 @@
 	);
 	const labelClass = $derived(dark ? 'text-white/50' : 'text-[var(--ui-text-muted)]');
 	const readoutClass = $derived(dark ? 'text-white/60' : 'text-[var(--ui-text-muted)]');
-	const hintClass = $derived(dark ? 'text-white/40' : 'text-[var(--ui-text-dimmed)]');
+	const hintClass = $derived(dark ? 'text-white/40' : 'text-[var(--ui-text-muted)]');
 	const canvasClass = $derived(dark ? 'bg-black/40' : 'bg-[var(--ui-bg-muted)]');
 	const cursorClass = $derived(
 		panning ? 'cursor-grabbing' : zoomed ? 'cursor-grab' : 'cursor-ew-resize'
@@ -391,7 +391,7 @@
 			<span class="absolute inset-0 grid place-items-center">
 				<Icon
 					name="i-lucide-loader-circle"
-					class="size-3.5 animate-spin {dark ? 'text-white/40' : 'text-[var(--ui-text-dimmed)]'}"
+					class="size-3.5 animate-spin {dark ? 'text-white/40' : 'text-[var(--ui-text-muted)]'}"
 				/>
 			</span>
 		{/if}

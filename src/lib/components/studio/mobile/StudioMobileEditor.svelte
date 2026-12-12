@@ -145,6 +145,7 @@
 		StudioProposalBatch,
 		StudioSnapshot
 	} from '$lib/ai/tools/host';
+	import { hashtagsOf, POST_CAPTION_LIMIT } from '$lib/meme/post-draft';
 	import { exportErrorMessage } from '$lib/meme/export-support';
 	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import MusicBedRow from '$lib/components/bitz/MusicBedRow.svelte';
@@ -832,6 +833,8 @@
 		clips: VideoClip[];
 		clipMode: boolean;
 		selectedClipId: string | null;
+		/** Publish caption draft — an approved AI caption is one undo step. */
+		caption: string;
 	}
 	const undoStack: UndoState[] = [];
 	const redoStack: UndoState[] = [];
@@ -1628,7 +1631,8 @@
 			musicLoop,
 			clips: clips.map((clip) => ({ ...clip })),
 			clipMode,
-			selectedClipId
+			selectedClipId,
+			caption
 		};
 	}
 
@@ -1651,6 +1655,7 @@
 		clips = state.clips.map((clip) => ({ ...clip }));
 		clipMode = state.clipMode;
 		selectedClipId = state.selectedClipId;
+		caption = state.caption ?? '';
 		activeClipIndex = Math.min(activeClipIndex, Math.max(0, clips.length - 1));
 		// A restored window can land behind the playhead; the timeupdate loop
 		// would snap it back mid-playback, so do it here instead.
@@ -1744,6 +1749,11 @@
 			// Mobile has no template catalog UI; desktop-only tool stays empty.
 			templates: [],
 			captionLimit: MAX_OVERLAYS,
+			post: {
+				caption,
+				hashtags: hashtagsOf(caption),
+				limit: POST_CAPTION_LIMIT
+			},
 			hash: aiHash([
 				mediaKind,
 				Math.round(duration * 10),
@@ -1783,6 +1793,13 @@
 		lines.push(
 			`tracks: ${sfxCues.length} sfx, ${zoomWindows.length} zoom, ${fxWindows.length} fx, ${speedWindows.length} speed, ${imageLayers.length} image layers`
 		);
+		if (caption.trim()) {
+			lines.push(
+				`post caption (${caption.length}/${POST_CAPTION_LIMIT}): "${caption.slice(0, 300)}"`
+			);
+			const tags = hashtagsOf(caption);
+			if (tags.length) lines.push(`post hashtags: ${tags.map((tag) => `#${tag}`).join(' ')}`);
+		}
 		return lines.join('\n');
 	}
 
@@ -1790,6 +1807,7 @@
 	function applyAiBatch(batch: StudioProposalBatch): ApplyResult {
 		let changed = false;
 		let firstNewId: string | null = null;
+		let staleCaption = false;
 		// Mobile history is snapshot-before-edit (not debounced like desktop).
 		snapshot();
 
@@ -1827,6 +1845,15 @@
 					overlays = next;
 					changed = true;
 				}
+			} else if (change.op === 'post-caption') {
+				// Keep newer typing: the proposal carries the draft it was built from.
+				if (caption.trim() !== change.base.trim()) {
+					staleCaption = true;
+					continue;
+				}
+				if (caption === change.text) continue;
+				caption = change.text;
+				changed = true;
 			} else if (change.op === 'trim') {
 				const start = Math.max(0, Math.min(change.startSec, Math.max(0, duration - 0.5)));
 				const end = Math.max(start + 0.5, Math.min(change.endSec, duration));
@@ -1863,7 +1890,12 @@
 			// Nothing landed: drop the snapshot we just pushed.
 			undoStack.pop();
 			undoDepth = undoStack.length;
-			return { ok: false, reason: 'There was nothing to change.' };
+			return {
+				ok: false,
+				reason: staleCaption
+					? 'The post caption changed since this suggestion was made.'
+					: 'There was nothing to change.'
+			};
 		}
 		if (firstNewId) selectedId = firstNewId;
 		aiAssisted = true;

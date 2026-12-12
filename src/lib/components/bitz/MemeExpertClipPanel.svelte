@@ -55,7 +55,7 @@
 	<div class="mb-1 flex items-center justify-between gap-2">
 		<p class="text-[10px] font-bold tracking-wider text-violet-700 uppercase">Expert clips</p>
 		<div class="flex items-center gap-2">
-			<span class="text-[10px] text-[var(--ui-text-dimmed)]">
+			<span class="text-[10px] text-[var(--ui-text-muted)]">
 				{clips.length} clips · {formatDuration(exportSec)} export · in this order
 			</span>
 			{#if onExit}

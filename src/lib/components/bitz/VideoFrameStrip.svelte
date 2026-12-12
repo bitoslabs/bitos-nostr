@@ -144,7 +144,7 @@
 	</div>
 
 	<div class="flex items-center justify-between gap-2 px-0.5">
-		<p class="text-[10.5px] text-[var(--ui-text-dimmed)] tabular-nums">
+		<p class="text-[10.5px] text-[var(--ui-text-muted)] tabular-nums">
 			{fmt(playheadSec)} / {fmt(safeDuration)}
 		</p>
 		<button

@@ -87,7 +87,7 @@
 					<button
 						type="button"
 						onclick={() => resumeSlot(newestSlot.id)}
-						class="relative block h-[86px] w-[52px] shrink-0 overflow-hidden rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)] text-[var(--ui-text-dimmed)] transition group-hover:border-warm-500/50"
+						class="relative block h-[86px] w-[52px] shrink-0 overflow-hidden rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] transition group-hover:border-warm-500/50"
 						title="Resume “{newestSlot.label}” in the Meme Studio"
 					>
 						{#if heroThumb}
@@ -136,7 +136,7 @@
 							type="button"
 							onclick={() => removeSlot(newestSlot.id)}
 							aria-label="Delete {newestSlot.label}"
-							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
+							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
 						>
 							Discard
 						</button>
@@ -206,13 +206,12 @@
 		<section class="mt-7" aria-label="Resume work in progress">
 			<div class="mb-2.5 flex items-center justify-between">
 				<h2
-					class="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+					class="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 				>
 					<Icon name="i-lucide-history" class="size-4" />
 					Work in progress
 				</h2>
-				<span class="text-[11px] text-[var(--ui-text-dimmed)]">{memeSlots.list.length}/6 slots</span
-				>
+				<span class="text-[11px] text-[var(--ui-text-muted)]">{memeSlots.list.length}/6 slots</span>
 			</div>
 			<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
 				{#each memeSlots.list as slot (slot.id)}
@@ -245,7 +244,7 @@
 							<p class="mt-0.5 truncate text-[11px] text-[var(--ui-text-muted)]">
 								{slotSummary(slot)}
 							</p>
-							<p class="mt-0.5 text-[10.5px] text-[var(--ui-text-dimmed)]">
+							<p class="mt-0.5 text-[10.5px] text-[var(--ui-text-muted)]">
 								{agoLabel(slot.savedAt)}
 							</p>
 						</div>
@@ -268,13 +267,12 @@
 		<section class="mt-7" aria-label="Saved meme templates">
 			<div class="mb-2.5 flex items-center justify-between">
 				<h2
-					class="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+					class="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 				>
 					<Icon name="i-lucide-bookmark" class="size-4" />
 					Your layouts
 				</h2>
-				<span class="text-[11px] text-[var(--ui-text-dimmed)]">tap to start a new meme with it</span
-				>
+				<span class="text-[11px] text-[var(--ui-text-muted)]">tap to start a new meme with it</span>
 			</div>
 			<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
 				{#each memeTemplates.list as tpl (tpl.id)}
@@ -295,7 +293,7 @@
 							<span class="line-clamp-2 min-h-[2em] text-[12px] leading-tight font-bold"
 								>{tpl.label}</span
 							>
-							<span class="text-[10px] text-[var(--ui-text-dimmed)]"
+							<span class="text-[10px] text-[var(--ui-text-muted)]"
 								>{tpl.overlays.length} captions</span
 							>
 						</button>
@@ -333,7 +331,7 @@
 				<Icon name="i-lucide-lightbulb" class="size-4 text-warm-500" />
 				Nothing saved yet
 			</p>
-			<p class="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-[var(--ui-text-dimmed)]">
+			<p class="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-[var(--ui-text-muted)]">
 				While editing a meme, save a <strong>draft slot</strong> to resume it later or a
 				<strong>layout template</strong> to reuse your captions on any media — both land here.
 			</p>

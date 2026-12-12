@@ -34,7 +34,7 @@
 	width="auto"
 	class="w-72 max-w-[80vw] p-0"
 	label="Auto Meme — 3 editable timelines from your audio"
-	triggerClass="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-500/20 disabled:opacity-40"
+	triggerClass="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-[var(--tone-info-text)] transition hover:bg-primary-500/20 disabled:opacity-40"
 	triggerActiveClass="bg-primary-500/20 text-primary-600"
 >
 	{#snippet trigger()}
@@ -45,7 +45,7 @@
 		Suggest
 	{/snippet}
 	<div class="p-1.5">
-		<p class="px-2 pb-1.5 text-[11px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="px-2 pb-1.5 text-[11px] leading-snug text-[var(--ui-text-muted)]">
 			Local audio analysis → 3 editable timelines. Nothing leaves your device.
 		</p>
 		{#if !groups.length}
@@ -84,7 +84,7 @@
 					</span>
 					<span class="min-w-0 flex-1">
 						<span class="block text-[12.5px] font-bold capitalize">{group.intensity}</span>
-						<span class="block text-[10.5px] text-[var(--ui-text-dimmed)]">
+						<span class="block text-[10.5px] text-[var(--ui-text-muted)]">
 							{group.overlays.length} captions · {group.sfxCues.length} cues
 							{group.zooms.length ? ` · ${group.zooms.length} zooms` : ''}
 						</span>
@@ -95,7 +95,7 @@
 			{#if smartMatches.length}
 				<MenuDivider />
 				<p
-					class="px-2 pb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+					class="px-2 pb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				>
 					Smart templates — trigger rules
 				</p>
@@ -114,7 +114,7 @@
 						</span>
 						<span class="min-w-0 flex-1">
 							<span class="block text-[12.5px] font-bold">{tpl?.label ?? match.templateId}</span>
-							<span class="block text-[10.5px] text-[var(--ui-text-dimmed)]">
+							<span class="block text-[10.5px] text-[var(--ui-text-muted)]">
 								{match.overlays.length +
 									match.sfxCues.length +
 									match.zoomWindows.length +

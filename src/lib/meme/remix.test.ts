@@ -483,3 +483,79 @@ describe('karaoke on the wire', () => {
 		expect(decodeRemixPayload(encoded)!.overlays[0]!.karaoke).toBe(false);
 	});
 });
+
+describe('typography on the wire', () => {
+	it('carries outline width, bar opacity and alignment', () => {
+		const overlay = makeOverlay({
+			text: 'left aligned',
+			strokeWidth: 0.15,
+			bar: true,
+			barOpacity: 0.8,
+			align: 'left'
+		});
+		const back = decodeRemixPayload(encodeRemixPayload({ overlays: [overlay], sfxCues: [] }))!;
+		// Before this, a remix came back with the default lockup and centred text.
+		expect(back.overlays[0]!.strokeWidth).toBeCloseTo(0.15, 2);
+		expect(back.overlays[0]!.barOpacity).toBeCloseTo(0.8, 2);
+		expect(back.overlays[0]!.align).toBe('left');
+	});
+
+	it('right alignment rides too', () => {
+		const overlay = makeOverlay({ text: 'right', align: 'right' });
+		const back = decodeRemixPayload(encodeRemixPayload({ overlays: [overlay], sfxCues: [] }))!;
+		expect(back.overlays[0]!.align).toBe('right');
+	});
+
+	it('omits everything at the defaults, so old payloads stay byte-identical', () => {
+		const plain = makeOverlay({ text: 'plain', bar: true });
+		const encoded = encodeRemixPayload({ overlays: [plain], sfxCues: [] });
+		for (const key of ['"so"', '"bo"', '"al"']) expect(encoded).not.toContain(key);
+		const back = decodeRemixPayload(encoded)!;
+		expect(back.overlays[0]!.align).toBe('center');
+		expect(back.overlays[0]!.strokeWidth).toBeCloseTo(0.08, 2);
+		expect(back.overlays[0]!.barOpacity).toBeCloseTo(0.55, 2);
+	});
+
+	it('clamps junk from a hostile payload and ignores an unknown alignment', () => {
+		const encoded = JSON.stringify({
+			v: 1,
+			o: [{ t: 'x', x: 0.5, y: 0.5, s: 0.1, so: 999, bo: 400, al: 'z' }],
+			c: []
+		});
+		const back = decodeRemixPayload(encoded)!;
+		expect(back.overlays[0]!.strokeWidth).toBeCloseTo(0.2, 2);
+		expect(back.overlays[0]!.barOpacity).toBe(1);
+		expect(back.overlays[0]!.align).toBe('center');
+	});
+});
+
+describe('wire budget with every field set', () => {
+	it('a fully-loaded pair still fits the 700-char tag', () => {
+		// Every optional key rides at once (colour, font, caps off, thick outline,
+		// bar at 85%, right align, karaoke with a custom highlight, window) — the
+		// worst case the tag has to survive, so growing the wire can't silently
+		// push a real meme past the limit.
+		const heavy = (text: string, y: number) =>
+			makeOverlay({
+				text,
+				y,
+				size: 0.12,
+				color: '#fde047',
+				font: 'mono',
+				caps: false,
+				strokeWidth: 0.18,
+				bar: true,
+				barOpacity: 0.85,
+				align: 'right',
+				karaoke: true,
+				karaokeColor: '#22d3ee',
+				startMs: 0,
+				endMs: 1800
+			});
+		const encoded = encodeRemixPayload({
+			overlays: [heavy('when the mempool finally clears', 0.12), heavy('and the fees drop', 0.86)],
+			sfxCues: []
+		});
+		expect(encoded.length).toBeLessThan(700);
+	});
+});

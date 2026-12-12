@@ -85,7 +85,7 @@
 	>
 		<div class="flex items-center justify-between gap-2">
 			<p
-				class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 			>
 				<Icon name="i-lucide-timer" class="size-3.5" />
 				Length
@@ -106,7 +106,7 @@
 					: 'Export runs the sound track\u2019s length'}
 				class="h-7 rounded-full px-2.5 text-[11px] font-bold transition {lengthSec === null
 					? 'bg-warm-500 text-white'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				Full
 			</button>
@@ -120,12 +120,12 @@
 					class="h-7 rounded-full px-2.5 text-[11px] font-bold tabular-nums transition {lengthSec ===
 					n
 						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 				>
 					{n}s
 				</button>
 			{/each}
-			<label class="flex items-center gap-1 text-[10.5px] font-bold text-[var(--ui-text-dimmed)]">
+			<label class="flex items-center gap-1 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
 				custom
 				<input
 					type="number"
@@ -154,7 +154,7 @@
 				Reset
 			</button>
 		</div>
-		<p class="mt-1.5 text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="mt-1.5 text-[10px] leading-snug text-[var(--ui-text-muted)]">
 			{#if variant === 'gif'}
 				The video runs this long — the {formatDuration(durationSec)} GIF
 				{loops ? 'loops to fill it' : 'trims to fit'}. Sound cues fire on the export clock.
@@ -170,7 +170,7 @@
 	>
 		<div class="flex items-center justify-between gap-2">
 			<p
-				class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 			>
 				<Icon name="i-lucide-scissors" class="size-3.5" />
 				Trim &amp; speed
@@ -183,7 +183,7 @@
 			<!-- "In · out" markers: two bare numbers side by side read as an
 			     unlabeled mystery pair until you try them. -->
 			<label class="flex items-center gap-1">
-				<span class="text-[10px] font-bold text-[var(--ui-text-dimmed)]">In</span>
+				<span class="text-[10px] font-bold text-[var(--ui-text-muted)]">In</span>
 				<input
 					type="number"
 					min="0"
@@ -202,7 +202,7 @@
 				/>
 			</label>
 			<label class="flex items-center gap-1">
-				<span class="text-[10px] font-bold text-[var(--ui-text-dimmed)]">Out</span>
+				<span class="text-[10px] font-bold text-[var(--ui-text-muted)]">Out</span>
 				<input
 					type="number"
 					min="0"
@@ -227,7 +227,7 @@
 				onclick={() =>
 					patchTrim({ start: Math.max(0, Math.min(playheadSec, (trimEnd ?? durationSec) - 0.1)) })}
 				title="Set the start mark at the playhead"
-				class="h-8 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 text-[11px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+				class="h-8 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 text-[11px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 			>
 				Start = playhead
 			</button>
@@ -236,7 +236,7 @@
 				disabled={busy}
 				onclick={() => patchTrim({ end: Math.max(playheadSec, trimStart + 0.1) })}
 				title="Set the end mark at the playhead"
-				class="h-8 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 text-[11px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+				class="h-8 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 text-[11px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 			>
 				End = playhead
 			</button>
@@ -275,7 +275,7 @@
 		<!-- Length presets: set the window's length from the current start mark;
 	     the parent caps at the source's remaining time and the video limit. -->
 		<div class="mt-2 flex flex-wrap items-center gap-1.5">
-			<span class="text-[10.5px] font-bold text-[var(--ui-text-dimmed)]">Length</span>
+			<span class="text-[10.5px] font-bold text-[var(--ui-text-muted)]">Length</span>
 			{#each LENGTH_PRESETS as n (n)}
 				<button
 					type="button"
@@ -287,12 +287,12 @@
 						trimDurationSec - n
 					) < 0.05
 						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 				>
 					{n}s
 				</button>
 			{/each}
-			<label class="flex items-center gap-1 text-[10.5px] font-bold text-[var(--ui-text-dimmed)]">
+			<label class="flex items-center gap-1 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
 				custom
 				<input
 					type="number"
@@ -312,7 +312,7 @@
 				/>
 				s
 			</label>
-			<span class="ml-auto text-[10px] font-semibold text-[var(--ui-text-dimmed)] tabular-nums">
+			<span class="ml-auto text-[10px] font-semibold text-[var(--ui-text-muted)] tabular-nums">
 				source {formatDuration(durationSec)}
 			</span>
 		</div>

@@ -197,8 +197,8 @@
 						class="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition {tab ===
 						t.key
 							? t.key === 'meme'
-								? 'bg-warm-500/15 text-warm-600'
-								: 'bg-primary-500/15 text-primary-600'
+								? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
+								: 'bg-primary-500/15 text-[var(--tone-info-text)]'
 							: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 					>
 						<Icon name={t.icon} class="size-4" />

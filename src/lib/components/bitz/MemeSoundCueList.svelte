@@ -104,7 +104,7 @@
 						</button>
 						<button
 							type="button"
-							class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+							class="rounded-md p-1 text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 							aria-label={`Preview ${labelFor(cue)}`}
 							onclick={() => preview(cue)}
 						>
@@ -115,7 +115,7 @@
 						</button>
 						<button
 							type="button"
-							class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
+							class="rounded-md p-1 text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
 							aria-label={`Remove ${labelFor(cue)}`}
 							onclick={() => onRemove(cue.id)}
 						>
@@ -138,7 +138,7 @@
 	</ul>
 {:else}
 	<p
-		class="mt-1.5 text-[11px] text-[var(--ui-text-dimmed)]"
+		class="mt-1.5 text-[11px] text-[var(--ui-text-muted)]"
 		title="Cue a sound at the playhead — it gets mixed into the export. All synthesized, no licensing headaches."
 	>
 		No cues yet — tap “Cue @” or press 1–9.

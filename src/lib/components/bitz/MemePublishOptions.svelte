@@ -244,7 +244,7 @@
 										: 'i-lucide-circle'}
 									class="size-4 {destinations.includes(option.id)
 										? 'text-primary-500'
-										: 'text-[var(--ui-text-dimmed)]'}"
+										: 'text-[var(--ui-text-muted)]'}"
 								/></button
 							>{/each}
 					</div>
@@ -402,7 +402,7 @@
 			<footer
 				class="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--ui-border-muted)] p-4 sm:px-5"
 			>
-				<p class="flex min-w-0 items-center gap-1.5 text-[10.5px] text-[var(--ui-text-dimmed)]">
+				<p class="flex min-w-0 items-center gap-1.5 text-[10.5px] text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-globe" class="size-3.5 shrink-0 text-primary-500" />Public to {writeRelayCount}
 					{writeRelayCount === 1 ? 'relay' : 'relays'} · {noteOnly
 						? 'kind 1 note'

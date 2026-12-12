@@ -75,7 +75,7 @@
 <footer
 	class="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--ui-border-muted)] px-4 py-3"
 >
-	<div class="flex min-w-0 items-center gap-2 text-[11px] text-[var(--ui-text-dimmed)]">
+	<div class="flex min-w-0 items-center gap-2 text-[11px] text-[var(--ui-text-muted)]">
 		<Icon name="i-lucide-info" class="size-3.5 shrink-0" />
 		<span class="truncate">
 			{captionCount} caption{captionCount === 1 ? '' : 's'} · {kindLabel}
@@ -103,7 +103,7 @@
 				class="rounded-full px-2.5 py-1 text-[11px] font-bold transition {exportFormat === format.id
 					? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
 					: disabled
-						? 'cursor-not-allowed text-[var(--ui-text-dimmed)] opacity-50'
+						? 'cursor-not-allowed text-[var(--ui-text-muted)] opacity-50'
 						: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 			>
 				{format.label}
@@ -124,7 +124,7 @@
 				<Icon name="i-lucide-sliders-horizontal" class="size-4" />
 			{/snippet}
 			<div class="w-64 max-w-[80vw] p-3">
-				<p class="mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase">
+				<p class="mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase">
 					Frame rate
 				</p>
 				<div class="grid grid-cols-3 gap-1">
@@ -143,7 +143,7 @@
 					{/each}
 				</div>
 				<p
-					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				>
 					Video quality
 				</p>
@@ -164,7 +164,7 @@
 					{/each}
 				</div>
 				<p
-					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				>
 					Image quality (JPEG)
 				</p>
@@ -183,7 +183,7 @@
 						</button>
 					{/each}
 				</div>
-				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
+				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-muted)]">
 					Applies to exports and publishing. GIF timing follows the source frames.
 				</p>
 			</div>

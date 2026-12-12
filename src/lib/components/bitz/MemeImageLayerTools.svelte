@@ -70,7 +70,7 @@
 				aria-pressed={showUrlForm}
 				class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[12px] font-bold transition disabled:opacity-50 {showUrlForm
 					? 'bg-warm-500/20 text-warm-600'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 			>
 				<Icon name="i-lucide-link" class="size-3.5" />
 				URL
@@ -102,7 +102,7 @@
 					inputmode="url"
 					bind:value={url}
 					placeholder="https://…/sticker.png"
-					class="h-9 min-w-0 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 text-[12px] outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500"
+					class="h-9 min-w-0 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 text-[12px] outline-none placeholder:text-[var(--ui-text-muted)] focus:border-warm-500"
 					disabled={urlBusy}
 					onclick={(event) => event.stopPropagation()}
 					onkeydown={(e) => {
@@ -179,7 +179,7 @@
 		placement="top-start"
 		width="auto"
 		label="Add an image layer"
-		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 		triggerActiveClass="bg-warm-500/15 text-warm-600"
 	>
 		{#snippet trigger()}

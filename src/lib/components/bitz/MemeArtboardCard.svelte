@@ -72,12 +72,12 @@
 >
 	<div class="flex items-center justify-between gap-2">
 		<p
-			class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+			class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 		>
 			<Icon name="i-lucide-frame" class="size-3.5" />
 			Artboard
 		</p>
-		<p class="font-mono text-[11px] font-bold text-warm-600 tabular-nums">
+		<p class="font-mono text-[11px] font-bold text-[var(--tone-warning-text)] tabular-nums">
 			{width}×{height}
 		</p>
 	</div>
@@ -92,7 +92,7 @@
 				class="h-7 rounded-full px-2.5 font-mono text-[11px] font-bold tabular-nums transition {artboardId ===
 				ab.id
 					? 'bg-warm-500 text-white'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				{ab.label}
 			</button>
@@ -106,7 +106,7 @@
 			class="h-7 rounded-full px-2.5 font-mono text-[11px] font-bold transition {artboardId ===
 			'custom'
 				? 'bg-warm-500 text-white'
-				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 		>
 			Custom
 		</button>
@@ -125,7 +125,7 @@
 					setCustomSize(Number((e.currentTarget as HTMLInputElement).value), customHeight)}
 				class="h-7 w-18 rounded-md border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-1.5 text-center font-mono text-[11px] outline-none focus:border-warm-500"
 			/>
-			<span class="text-[var(--ui-text-dimmed)]">×</span>
+			<span class="text-[var(--ui-text-muted)]">×</span>
 			<input
 				type="number"
 				min={CUSTOM_MIN}
@@ -137,23 +137,23 @@
 					setCustomSize(customWidth, Number((e.currentTarget as HTMLInputElement).value))}
 				class="h-7 w-18 rounded-md border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-1.5 text-center font-mono text-[11px] outline-none focus:border-warm-500"
 			/>
-			<span class="text-[10px] text-[var(--ui-text-dimmed)]">px · {CUSTOM_MIN}–{CUSTOM_MAX}</span>
+			<span class="text-[10px] text-[var(--ui-text-muted)]">px · {CUSTOM_MIN}–{CUSTOM_MAX}</span>
 		</div>
 	{/if}
 	<div class="mt-2 flex items-center justify-between gap-2">
 		{#if artboardId !== 'source'}
-			<p class="min-w-0 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+			<p class="min-w-0 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 				Media cover-fits the {artboardId} canvas.
 			</p>
 		{:else}
-			<p class="text-[10.5px] text-[var(--ui-text-dimmed)]">Keeps the source dimensions.</p>
+			<p class="text-[10.5px] text-[var(--ui-text-muted)]">Keeps the source dimensions.</p>
 		{/if}
 		<button
 			type="button"
 			disabled={busy}
 			onclick={() => (customizeOpen = !customizeOpen)}
 			aria-expanded={customizeOpen}
-			class="flex shrink-0 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-40"
+			class="flex shrink-0 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-40"
 		>
 			<Icon
 				name={customizeOpen ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'}
@@ -206,7 +206,7 @@
 				/>
 			</label>
 		</div>
-		<p class="mt-1.5 text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="mt-1.5 text-[10px] leading-snug text-[var(--ui-text-muted)]">
 			A color replaces the media with a blank canvas — captions, layers and sounds stay.
 		</p>
 
@@ -224,7 +224,7 @@
 					disabled={busy || !framingActive}
 					onclick={() => onFraming({ zoom: 1, panX: 0, panY: 0 })}
 					title="Reset the framing"
-					class="rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-text)] disabled:opacity-30"
+					class="rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)] disabled:opacity-30"
 				>
 					<Icon name="i-lucide-undo-2" class="mr-0.5 inline size-3" />
 					Reset

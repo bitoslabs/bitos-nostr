@@ -30,6 +30,22 @@ export interface StudioTemplateSummary {
 	slots: number;
 }
 
+/**
+ * The publish draft the meme will ship with (the caption under the post, not
+ * the captions burned into the frame). The assistant may read it and propose a
+ * new one, but publishing stays a creator action.
+ *
+ * Only content that is about to be public belongs here: the device-local
+ * recent-hashtag history stays out of the AI payload.
+ */
+export interface StudioPostDraft {
+	caption: string;
+	/** Hashtags parsed from the caption, lowercase, no leading `#`. */
+	hashtags: string[];
+	/** Character cap the caption composer enforces. */
+	limit: number;
+}
+
 export interface StudioSnapshot {
 	mediaKind: 'image' | 'video' | null;
 	durationSec: number;
@@ -48,6 +64,7 @@ export interface StudioSnapshot {
 	};
 	templates: StudioTemplateSummary[];
 	captionLimit: number;
+	post: StudioPostDraft;
 	/** Cheap fingerprint of the editable state — proposals expire if it moves. */
 	hash: string;
 }
@@ -77,6 +94,11 @@ export type StudioChange =
 			>;
 	  }
 	| { op: 'remove-captions'; ids: string[] }
+	/**
+	 * Replace the publish caption draft. `base` is the caption the proposal was
+	 * built from — the host rejects the change if the creator typed since.
+	 */
+	| { op: 'post-caption'; text: string; base: string }
 	| { op: 'trim'; startSec: number; endSec: number; playbackRate?: number }
 	| { op: 'look'; lookId: MemeLookId }
 	| { op: 'zoom'; windows: ZoomWindow[] };
@@ -85,7 +107,7 @@ export interface StudioProposalBatch {
 	/** Short human title for the approval card ("Add 3 captions"). */
 	title: string;
 	/** Grouping used by the auto-apply policy. */
-	kind: 'captions' | 'caption-edit' | 'remove' | 'trim' | 'look' | 'zoom';
+	kind: 'captions' | 'caption-edit' | 'remove' | 'post' | 'trim' | 'look' | 'zoom';
 	/** Destructive edits are never auto-applied and show a warning tone. */
 	destructive: boolean;
 	changes: StudioChange[];

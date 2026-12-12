@@ -135,7 +135,7 @@
 	<button
 		type="button"
 		onclick={() => (open = true)}
-		class="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-500/20"
+		class="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-[var(--tone-info-text)] transition hover:bg-primary-500/20"
 	>
 		<Icon name="i-lucide-share-2" class="size-3.5" />
 		Share sound
@@ -195,7 +195,7 @@
 					<p class="mt-1 text-[11.5px] leading-relaxed text-[var(--ui-text)]">
 						{#if description.trim()}
 							<RichText content={description.trim()} />
-						{:else}<span class="text-[var(--ui-text-dimmed)]">No public description.</span>{/if}
+						{:else}<span class="text-[var(--ui-text-muted)]">No public description.</span>{/if}
 					</p>
 					<div class="mt-2 flex flex-wrap items-center gap-1.5">
 						{#if selectedSound}
@@ -352,7 +352,7 @@
 			{/if}
 			{#if suggestedTags.length}
 				<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-					<span class="text-[10px] font-semibold text-[var(--ui-text-dimmed)]">Quick add:</span>
+					<span class="text-[10px] font-semibold text-[var(--ui-text-muted)]">Quick add:</span>
 					{#each suggestedTags as tag (tag)}
 						<button
 							type="button"
@@ -427,13 +427,13 @@
 			></button
 		>
 
-		<p class="text-center text-[10.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+		<p class="text-center text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 			Only publish audio you have permission to share under the selected license.
 		</p>
 	</div>
 	{#snippet footer()}
 		<div class="flex w-full items-center justify-between gap-3">
-			<p class="min-w-0 flex-1 truncate text-[10.5px] text-[var(--ui-text-dimmed)]">
+			<p class="min-w-0 flex-1 truncate text-[10.5px] text-[var(--ui-text-muted)]">
 				{publishHint || 'Public to your write relays · ⌘↵ to publish'}
 			</p>
 			<button
