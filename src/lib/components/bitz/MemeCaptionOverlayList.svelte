@@ -11,6 +11,8 @@
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
 	import { MEME_FX_OPTIONS } from '$lib/meme/fx';
+	import { DEFAULT_KARAOKE_COLOR, KARAOKE_COLORS, suggestedKaraokeWindow } from '$lib/meme/karaoke';
+	import { CAPTION_PRESETS, captionPresetPatch } from '$lib/meme/caption-preset';
 
 	let {
 		overlays,
@@ -171,6 +173,21 @@
 							</button>
 						{/each}
 						<span class="mx-1 h-4 w-px bg-[var(--ui-border-muted)]"></span>
+						<!-- One-tap looks. Presets carry appearance only — never x/y,
+						     text or timing — so a placed caption stays placed. -->
+						{#each CAPTION_PRESETS as preset (preset.id)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(overlay.id, captionPresetPatch(preset, overlay))}
+								disabled={busy}
+								title={preset.hint}
+								aria-label={`Apply ${preset.label} style to caption ${i + 1}`}
+								class="rounded-full border border-[var(--ui-border-muted)] px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/50 hover:text-[var(--ui-text)]"
+							>
+								{preset.label}
+							</button>
+						{/each}
+						<span class="mx-1 h-4 w-px bg-[var(--ui-border-muted)]"></span>
 						<!-- Colors -->
 						{#each MEME_COLORS as color (color)}
 							<button
@@ -247,6 +264,33 @@
 						>
 							▬
 						</button>
+						<!-- Karaoke: word-by-word highlight across the caption's own
+						     window — turning it on with no window assigns one, because
+						     there is nothing to pace without it. -->
+						{#if mediaKind === 'video'}
+							<button
+								type="button"
+								onclick={() => {
+									if (overlay.karaoke) {
+										patchOverlay(overlay.id, { karaoke: false });
+										return;
+									}
+									patchOverlay(overlay.id, {
+										karaoke: true,
+										...suggestedKaraokeWindow(overlay.text, overlay.startMs, overlay.endMs)
+									});
+								}}
+								disabled={busy}
+								aria-pressed={!!overlay.karaoke}
+								aria-label={`Caption ${i + 1} karaoke`}
+								title="Light up words one at a time as the video plays"
+								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.karaoke
+									? 'bg-warm-500/15 text-warm-500'
+									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+							>
+								K
+							</button>
+						{/if}
 						<!-- Size slider -->
 						<input
 							type="range"
@@ -341,6 +385,37 @@
 									{Math.round((overlay.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%
 								</span>
 							</label>
+						{/if}
+						<!-- Karaoke highlight colour. The pacing is derived from the
+						     window, so once it is off (or the window cleared) the row
+						     says why nothing is lighting up. -->
+						{#if overlay.karaoke}
+							<div
+								class="flex w-full items-center gap-1.5"
+								role="group"
+								aria-label={`Caption ${i + 1} karaoke highlight`}
+							>
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Sung</span
+								>
+								{#each KARAOKE_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(overlay.id, { karaokeColor: color })}
+										disabled={busy}
+										aria-pressed={(overlay.karaokeColor ?? DEFAULT_KARAOKE_COLOR) === color}
+										aria-label={`Karaoke highlight ${color}`}
+										class="size-4 rounded-full border border-black/20 transition hover:scale-110 {(overlay.karaokeColor ??
+											DEFAULT_KARAOKE_COLOR) === color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+								<span class="ml-auto text-[9px] font-semibold text-[var(--ui-text-muted)]">
+									{overlay.startMs === undefined ? 'set a time window' : 'paced to window'}
+								</span>
+							</div>
 						{/if}
 						<!-- Position presets: the three places a meme caption actually
 						     lives. Dragging still does the fine work; these are the

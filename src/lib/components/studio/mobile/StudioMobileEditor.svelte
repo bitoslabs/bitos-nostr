@@ -72,6 +72,7 @@
 		type DrawingTool
 	} from '$lib/meme/drawing';
 	import type { StudioSoundSeed } from '$lib/stores/studio-handoff.svelte';
+	import { CAPTION_PRESETS, captionPresetPatch } from '$lib/meme/caption-preset';
 	import {
 		CAPTION_ALIGNS,
 		CAPTION_POSITIONS,
@@ -140,6 +141,8 @@
 	import { exportErrorMessage } from '$lib/meme/export-support';
 	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import MusicBedRow from '$lib/components/bitz/MusicBedRow.svelte';
+	import MemeKaraokeText from '$lib/components/bitz/MemeKaraokeText.svelte';
+	import { DEFAULT_KARAOKE_COLOR, KARAOKE_COLORS, suggestedKaraokeWindow } from '$lib/meme/karaoke';
 	import {
 		clipDipSec,
 		clipDissolveSec,
@@ -4625,7 +4628,15 @@
 								<Icon name="i-lucide-x" class="size-3.5" />
 							</button>
 						{/if}
-						{o.caps ? o.text.toUpperCase() : o.text}
+						{#if o.karaoke}
+							<MemeKaraokeText
+								overlay={o}
+								text={o.caps ? o.text.toUpperCase() : o.text}
+								atMs={Math.round(currentTime * 1000)}
+							/>
+						{:else}
+							{o.caps ? o.text.toUpperCase() : o.text}
+						{/if}
 					</div>
 				{/if}
 			{/each}
@@ -4760,9 +4771,13 @@
 			</div>
 		{/if}
 
-		<!-- Right quick tools -->
+		<!-- Right quick tools. Centered in the space BELOW the top bar: the rail
+		     is ~574px tall, so a plain 50% centre put its first button over the
+		     Publish control on phone heights (390×844 with a video loaded left
+		     Publish unreachable). Capping the height keeps the rail scrollable
+		     when a short canvas can't fit every tool. -->
 		<div
-			class="absolute top-1/2 right-2 z-30 flex max-h-[70vh] -translate-y-1/2 scrollbar-none flex-col gap-2.5 overflow-y-auto pb-1"
+			class="absolute top-[calc(50%+2rem)] right-2 z-30 flex max-h-[calc(100%-4rem)] -translate-y-1/2 scrollbar-none flex-col gap-2.5 overflow-y-auto pb-1"
 		>
 			<button
 				type="button"
@@ -5579,6 +5594,29 @@
 					/>
 				</label>
 
+				<!-- One-tap looks (same list as the desktop caption row). Style
+				     only: placement, text and timing survive a preset. -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Style
+					</p>
+					<div class="flex gap-1.5" role="group" aria-label="Caption style presets">
+						{#each CAPTION_PRESETS as preset (preset.id)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, captionPresetPatch(preset, editing))}
+								title={preset.hint}
+								aria-label={`Apply ${preset.label} style`}
+								class="flex-1 rounded-full bg-[var(--ui-bg-accented)] px-1.5 py-2 text-[11.5px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
+							>
+								{preset.label}
+							</button>
+						{/each}
+					</div>
+				</div>
+
 				<!-- Placement presets (shared safe-area slots). Dragging on the
 				     stage still does the fine work; this is the one-tap start. -->
 				<div>
@@ -5662,8 +5700,61 @@
 					</button>
 				</div>
 
+				<!-- Karaoke: words light up one at a time across the caption's
+					     window. Mobile has no caption timing UI, so switching it on
+					     starts the window at the playhead and paces it by word count. -->
+				<div>
+					<button
+						type="button"
+						onclick={() => {
+							if (editing.karaoke) {
+								patchOverlay(editing.id, { karaoke: false });
+								return;
+							}
+							patchOverlay(editing.id, {
+								karaoke: true,
+								...suggestedKaraokeWindow(
+									editing.text,
+									editing.startMs ?? Math.round(currentTime * 1000),
+									editing.endMs
+								)
+							});
+						}}
+						aria-pressed={!!editing.karaoke}
+						aria-label="Karaoke captions"
+						class="w-full rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {editing.karaoke
+							? 'bg-warm-500 text-white'
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+					>
+						Karaoke words
+					</button>
+					{#if editing.karaoke}
+						<div class="mt-2 flex items-center gap-2">
+							<span class="text-[10.5px] font-bold text-[var(--ui-text-muted)]">Sung</span>
+							{#each KARAOKE_COLORS as color (color)}
+								<button
+									type="button"
+									onclick={() => patchOverlay(editing.id, { karaokeColor: color })}
+									aria-pressed={(editing.karaokeColor ?? DEFAULT_KARAOKE_COLOR) === color}
+									aria-label={`Karaoke highlight ${color}`}
+									class="size-6 rounded-full border border-black/20 transition active:scale-90 {(editing.karaokeColor ??
+										DEFAULT_KARAOKE_COLOR) === color
+										? 'ring-2 ring-warm-500 ring-offset-2 ring-offset-[var(--ui-bg)]'
+										: ''}"
+									style={`background:${color}`}
+								></button>
+							{/each}
+							<span class="ml-auto text-[9.5px] font-semibold text-[var(--ui-text-muted)]">
+								{editing.startMs !== undefined
+									? `${(editing.startMs / 1000).toFixed(1)}–${editing.endMs !== undefined ? (editing.endMs / 1000).toFixed(1) : 'end'}s`
+									: 'set a window'}
+							</span>
+						</div>
+					{/if}
+				</div>
+
 				<!-- Motion: the same entrance/loop effects the desktop caption row
-				     offers (pop / fade / shake / spin). The renderer and the stage
+					     offers (pop / fade / shake / spin). The renderer and the stage
 				     already animate `overlay.fx`; mobile simply had no way to pick
 				     one, so every caption it made was static. -->
 				<div>

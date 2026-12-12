@@ -12,13 +12,19 @@
 </script>
 
 <div
+	aria-live="polite"
+	aria-atomic="false"
 	class="pointer-events-none fixed inset-x-0 top-3 z-[120] flex flex-col items-center gap-2 px-3"
 >
 	{#each toasts.items as t (t.id)}
+		<!-- The card itself is click-through: toasts are top-anchored, and the
+		     studio's editor-mode tabs live in the same band, so an auto-dismissing
+		     notice must never swallow a tap meant for the tabs underneath. Only
+		     the buttons take pointer events, so actions stay usable. -->
 		<div
 			in:fly={{ y: -16, duration: 220 }}
 			out:fly={{ y: -16, duration: 160 }}
-			class="glass  pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-xl border border-[var(--glass-border)] px-3.5 py-2.5 shadow-lg shadow-black/10"
+			class="glass pointer-events-none flex max-w-sm items-start gap-2.5 rounded-xl border border-[var(--glass-border)] px-3.5 py-2.5 shadow-lg shadow-black/10"
 		>
 			<div class="grid size-6 shrink-0 place-items-center rounded-md {tone[t.tone].cls}">
 				<Icon name={tone[t.tone].icon} class="size-4" />
@@ -33,7 +39,7 @@
 						t.action?.run();
 						toasts.dismiss(t.id);
 					}}
-					class="shrink-0 self-center rounded-full bg-primary-500 px-3 py-1 text-[12px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
+					class="pointer-events-auto shrink-0 self-center rounded-full bg-primary-500 px-3 py-1 text-[12px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
 				>
 					{t.action.label}
 				</button>
@@ -41,7 +47,7 @@
 			<button
 				type="button"
 				onclick={() => toasts.dismiss(t.id)}
-				class="shrink-0 rounded-md p-0.5 text-[var(--ui-text-dimmed)] transition-colors hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
+				class="pointer-events-auto shrink-0 rounded-md p-0.5 text-[var(--ui-text-dimmed)] transition-colors hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
 				aria-label="Dismiss"
 			>
 				<Icon name="i-lucide-x" class="size-4" />

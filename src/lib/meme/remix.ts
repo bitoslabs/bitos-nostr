@@ -25,6 +25,7 @@ import {
 	type WireImageOverlay
 } from './image-overlay';
 import { MAX_ZOOM_WINDOWS, normalizeZoomWindows } from './zoom-track';
+import { DEFAULT_KARAOKE_COLOR } from './karaoke';
 import {
 	decodeFxWindows,
 	encodeFxWindows,
@@ -94,6 +95,8 @@ interface WireOverlay {
 	o?: boolean; // stroke default true
 	b?: boolean; // bar default false
 	w?: [number, number]; // [startMs, endMs]
+	q?: boolean; // karaoke word highlight (only with `w`)
+	h?: string; // karaoke highlight colour, omitted at the default
 }
 
 interface WireCue {
@@ -129,6 +132,13 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.stroke === false) w.o = false;
 			if (ol.bar) w.b = true;
 			if (ol.startMs !== undefined && ol.endMs !== undefined) w.w = [ol.startMs, ol.endMs];
+			// Karaoke rides only when it can actually pace (it needs `w`) and the
+			// highlight is off the default, so old payloads stay byte-identical.
+			if (ol.karaoke && w.w) {
+				w.q = true;
+				const highlight = (ol.karaokeColor ?? DEFAULT_KARAOKE_COLOR).toLowerCase();
+				if (highlight !== DEFAULT_KARAOKE_COLOR) w.h = highlight;
+			}
 			return w;
 		}),
 		c: payload.sfxCues.map((cue) => ({
@@ -233,7 +243,9 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 					stroke: w.o === undefined ? true : w.o,
 					bar: !!w.b,
 					startMs: w.w?.[0],
-					endMs: w.w?.[1]
+					endMs: w.w?.[1],
+					karaoke: w.q === true,
+					karaokeColor: typeof w.h === 'string' ? w.h : undefined
 				})
 			)
 			.filter((o): o is MemeTextOverlay => !!o)

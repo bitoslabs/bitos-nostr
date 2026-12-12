@@ -453,3 +453,33 @@ describe('remixOf reads the bitz:edge variant (§17.3 grammar)', () => {
 		expect(src?.relays).toEqual(['wss://r.example']);
 	});
 });
+
+describe('karaoke on the wire', () => {
+	it('carries the flag + highlight only with a window', () => {
+		const karaoke = makeOverlay({
+			text: 'one two three',
+			karaoke: true,
+			karaokeColor: '#22d3ee',
+			startMs: 0,
+			endMs: 1500
+		});
+		const back = decodeRemixPayload(encodeRemixPayload({ overlays: [karaoke], sfxCues: [] }))!;
+		expect(back.overlays[0]!.karaoke).toBe(true);
+		expect(back.overlays[0]!.karaokeColor).toBe('#22d3ee');
+
+		// The default highlight costs no wire space and still round-trips true.
+		const plain = makeOverlay({ text: 'one two', karaoke: true, startMs: 0, endMs: 800 });
+		const encoded = encodeRemixPayload({ overlays: [plain], sfxCues: [] });
+		expect(encoded).not.toContain('"h"');
+		const decoded = decodeRemixPayload(encoded)!;
+		expect(decoded.overlays[0]!.karaoke).toBe(true);
+		expect(decoded.overlays[0]!.karaokeColor).toBe('#ffe14d');
+	});
+
+	it('drops karaoke from an untimed caption instead of shipping a dead flag', () => {
+		const untimed = makeOverlay({ text: 'no window', karaoke: true });
+		const encoded = encodeRemixPayload({ overlays: [untimed], sfxCues: [] });
+		expect(encoded).not.toContain('"q"');
+		expect(decodeRemixPayload(encoded)!.overlays[0]!.karaoke).toBe(false);
+	});
+});

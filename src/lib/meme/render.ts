@@ -22,6 +22,7 @@ import { fxTransformAt } from './fx';
 import { paintFxFrame, type FrameFxWindow } from './fx-track';
 import { rateAt, type SpeedWindow } from './speed-track';
 import { dipCoverageAt, dissolveCoverageAt } from './video-clips';
+import { DEFAULT_KARAOKE_COLOR, karaokeLitCount, karaokePlan } from './karaoke';
 import { paintDrawingGroups, type DrawingGroup } from './drawing';
 
 /** Paints an animated layer frame into (x,y) — one scratch canvas per use. */
@@ -263,10 +264,22 @@ export function paintOverlay(
 		lines.push(...resizedLines);
 		top = canvas.height / 2 - (lines.length * lineHeight * shrink) / 2;
 	}
+	// Karaoke: words flip to the highlight colour as the window elapses. The
+	// plan runs on the DISPLAY text (so `caps` counts the words that are drawn)
+	// and needs a real window — an untimed caption keeps painting as a block.
+	const karaokeColor = overlay.karaokeColor ?? DEFAULT_KARAOKE_COLOR;
+	const karaoke =
+		overlay.karaoke && options.atMs !== undefined
+			? karaokePlan(text, overlay.startMs, overlay.endMs)
+			: null;
+	const litThrough = karaoke?.length ? karaokeLitCount(karaoke, options.atMs!) : 0;
+	/** Words already drawn above the current line — karaoke's running index. */
+	let wordCursor = 0;
 	for (let i = 0; i < lines.length; i++) {
 		const y = top + i * lineHeight;
 		const line = lines[i];
 		if (!line) continue;
+		const lineWords = line.split(/\s+/).filter(Boolean);
 		if (overlay.bar) {
 			const metrics = ctx.measureText(line);
 			const padX = px * 0.35;
@@ -297,8 +310,24 @@ export function paintOverlay(
 			ctx.miterLimit = 2;
 			ctx.strokeText(line, centerX, y);
 		}
-		ctx.fillStyle = overlay.color;
-		ctx.fillText(line, centerX, y);
+		if (litThrough && lineWords.length) {
+			// Per-word fill: word N starts where the prefix of the whole line
+			// ends, so the glyph positions match one `fillText(line)` exactly and
+			// the outline drawn above still lines up.
+			ctx.textAlign = 'left';
+			let x = anchorX(ctx.measureText(line).width);
+			for (let w = 0; w < lineWords.length; w++) {
+				const word = lineWords[w]!;
+				ctx.fillStyle = wordCursor + w < litThrough ? karaokeColor : overlay.color;
+				ctx.fillText(word, x, y);
+				x += ctx.measureText(`${word} `).width;
+			}
+			ctx.textAlign = align;
+		} else {
+			ctx.fillStyle = overlay.color;
+			ctx.fillText(line, centerX, y);
+		}
+		wordCursor += lineWords.length;
 	}
 	ctx.restore();
 }

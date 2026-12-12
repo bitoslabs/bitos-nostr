@@ -165,6 +165,8 @@
 		type VideoClip
 	} from '$lib/meme/video-clips';
 	import MemeSoundDialog from '$lib/components/bitz/MemeSoundDialog.svelte';
+	import MemeKaraokeText from '$lib/components/bitz/MemeKaraokeText.svelte';
+	import { captionStyleOf, ensureKaraokeWindow, type CaptionStyle } from '$lib/meme/caption-preset';
 	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import {
 		DEFAULT_ADJUST,
@@ -3544,17 +3546,14 @@
 	}
 
 	// ---- style clipboard + group actions ------------------------------------------
+	/**
+	 * The overlay half is `CaptionStyle` from meme/caption-preset.ts — the ONE
+	 * list of appearance fields, shared with the preset chips. It used to be an
+	 * inline shape, so outline width, bar opacity, alignment and karaoke were
+	 * silently dropped by copy/paste as they were added.
+	 */
 	type CopiedStyle =
-		| {
-				kind: 'overlay';
-				size: number;
-				color: string;
-				font: MemeFont;
-				caps: boolean;
-				stroke: boolean;
-				bar: boolean;
-				fx?: MemeTextOverlay['fx'];
-		  }
+		| ({ kind: 'overlay' } & CaptionStyle)
 		| {
 				kind: 'layer';
 				opacity?: number;
@@ -3569,16 +3568,7 @@
 	function copySelectionStyle(): void {
 		const overlay = overlays.find((o) => o.id === selectedId);
 		if (overlay) {
-			copiedStyle = {
-				kind: 'overlay',
-				size: overlay.size,
-				color: overlay.color,
-				font: overlay.font,
-				caps: overlay.caps,
-				stroke: overlay.stroke,
-				bar: overlay.bar,
-				fx: overlay.fx
-			};
+			copiedStyle = { kind: 'overlay', ...captionStyleOf(overlay) };
 			toasts.info('Caption style copied');
 			return;
 		}
@@ -3610,9 +3600,12 @@
 			}
 			const { kind: _kind, ...patch } = style;
 			void _kind;
-			overlays = overlays.map((overlay) =>
-				ids.includes(overlay.id) ? { ...overlay, ...patch } : overlay
-			);
+			overlays = overlays.map((overlay) => {
+				if (!ids.includes(overlay.id)) return overlay;
+				// Pasting a karaoke style onto an untimed caption needs a window,
+				// or the pasted look would be indistinguishable from nothing.
+				return { ...overlay, ...ensureKaraokeWindow(overlay, { ...patch }) };
+			});
 			toasts.success(`Style applied to ${ids.length} caption${ids.length === 1 ? '' : 's'}`);
 			return;
 		}
@@ -6823,6 +6816,9 @@
 												(mediaKind !== 'video' && !gif) ||
 												(overlay.startMs === undefined && overlay.endMs === undefined) ||
 												overlayVisibleAt(overlay, stageMediaMs())}
+											{@const captionText = overlay.caps
+												? overlay.text.toUpperCase()
+												: overlay.text}
 											{#if visible}
 												<button
 													type="button"
@@ -6837,7 +6833,11 @@
 													style={overlayCss(overlay)}
 													aria-label={`Caption ${i + 1}: ${overlay.text}`}
 												>
-													{overlay.caps ? overlay.text.toUpperCase() : overlay.text}
+													{#if overlay.karaoke}
+														<MemeKaraokeText {overlay} text={captionText} atMs={stageMediaMs()} />
+													{:else}
+														{captionText}
+													{/if}
 												</button>
 											{/if}
 										{/each}

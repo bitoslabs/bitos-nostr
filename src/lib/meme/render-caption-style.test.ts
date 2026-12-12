@@ -128,3 +128,55 @@ describe('paintOverlay outline + bar strength', () => {
 		expect(pillFill({ bar: true })).toBe('rgba(0,0,0,0.55)');
 	});
 });
+
+describe('paintOverlay karaoke', () => {
+	/** fillText calls paired with the colour that was live when they ran. */
+	function fills(ctx: ReturnType<typeof fakeCtx>['calls']) {
+		let style = '';
+		const out: Array<{ text: string; style: string; align: unknown }> = [];
+		for (const call of ctx) {
+			if (call.name === 'fillStyle') style = call.args[0] as string;
+			if (call.name === 'fillText')
+				out.push({ text: call.args[0] as string, style, align: call.args[3] });
+		}
+		return out;
+	}
+
+	const karaoke = (patch: Parameters<typeof sized>[0] = {}) =>
+		sized({ text: 'ONE TWO', karaoke: true, startMs: 0, endMs: 600, ...patch });
+
+	it('paints each word separately with the sung ones highlighted', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, karaoke(), canvas, { atMs: 0 });
+		const painted = fills(calls);
+		expect(painted.map((p) => p.text)).toEqual(['ONE', 'TWO']);
+		expect(painted[0]!.style).toBe('#ffe14d');
+		expect(painted[1]!.style).toBe('#ffffff');
+	});
+
+	it('advances at the word boundary and uses the chosen highlight', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, karaoke({ karaokeColor: '#a3e635' }), canvas, { atMs: 450 });
+		const painted = fills(calls);
+		expect(painted.map((p) => p.style)).toEqual(['#a3e635', '#a3e635']);
+	});
+
+	it('falls back to one fillText when there is no clock or no window', () => {
+		for (const [overlay, atMs] of [
+			[karaoke(), undefined],
+			[karaoke({ startMs: undefined, endMs: undefined }), 100]
+		] as const) {
+			const { ctx, calls } = fakeCtx();
+			paintOverlay(ctx, overlay, canvas, atMs === undefined ? {} : { atMs });
+			const painted = fills(calls);
+			expect(painted.map((p) => p.text)).toEqual(['ONE TWO']);
+			expect(painted[0]!.style).toBe('#ffffff');
+		}
+	});
+
+	it('draws the outline once for the whole line so word seams stay clean', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, karaoke({ stroke: true }), canvas, { atMs: 300 });
+		expect(calls.filter((c) => c.name === 'strokeText').map((c) => c.args[0])).toEqual(['ONE TWO']);
+	});
+});

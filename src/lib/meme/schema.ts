@@ -15,6 +15,7 @@
 
 import { memeLookOf } from './look';
 import { normalizeMemeFx, type MemeFx } from './fx';
+import { DEFAULT_KARAOKE_COLOR } from './karaoke';
 
 export const MEME_SCHEMA = 'com.bitos.bitz.meme';
 export const MEME_SCHEMA_VERSION = 1;
@@ -90,6 +91,15 @@ export interface MemeTextOverlay {
 	endMs?: number;
 	/** Burned-in motion effect (pop/fade/shake/spin). Missing = none. */
 	fx?: MemeFx;
+	/**
+	 * Word-level highlight across the visibility window (see meme/karaoke.ts).
+	 * Kept as a caption flag rather than a new entity: the pacing derives from
+	 * the window plus the word lengths, so there is no timing table to keep in
+	 * sync with edits. Without a window it degrades to a plain caption.
+	 */
+	karaoke?: boolean;
+	/** Colour sung words flip to (default: meme/karaoke DEFAULT_KARAOKE_COLOR). */
+	karaokeColor?: string;
 }
 
 export interface MemeProject {
@@ -157,7 +167,9 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
 		startMs: optionalMs(o.startMs),
 		endMs: optionalMs(o.endMs),
-		fx: normalizeMemeFx(o.fx)
+		fx: normalizeMemeFx(o.fx),
+		karaoke: o.karaoke === true,
+		karaokeColor: cleanColor(o.karaokeColor, DEFAULT_KARAOKE_COLOR)
 	};
 	// Defensive: a nonsensical window means "always visible".
 	if (

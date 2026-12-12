@@ -205,3 +205,25 @@ describe('overlay round-trip', () => {
 		).toBeUndefined();
 	});
 });
+
+describe('karaoke fields', () => {
+	it('parses the flag and defaults the highlight', () => {
+		const overlay = makeOverlay({ text: 'one two', karaoke: true, startMs: 0, endMs: 900 });
+		expect(overlay.karaoke).toBe(true);
+		expect(overlay.karaokeColor).toBe('#ffe14d');
+	});
+
+	it('keeps a real highlight and replaces junk with the default', () => {
+		expect(
+			normalizeOverlay({ text: 'x', karaoke: true, karaokeColor: '#22d3ee' })!.karaokeColor
+		).toBe('#22d3ee');
+		expect(
+			normalizeOverlay({ text: 'x', karaoke: true, karaokeColor: 'not-a-colour' })!.karaokeColor
+		).toBe('#ffe14d');
+	});
+
+	it('never turns karaoke on from truthy junk', () => {
+		expect(normalizeOverlay({ text: 'x', karaoke: 'yes' })!.karaoke).toBe(false);
+		expect(makeOverlay({ text: 'x' }).karaoke).toBe(false);
+	});
+});

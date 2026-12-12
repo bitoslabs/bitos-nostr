@@ -69,10 +69,10 @@ export const AI_TIER_OPTIONS: { id: AiTier; label: string; hint: string }[] = [
 
 /** Fallback list when `/v1/ai/models` has not been fetched yet. */
 export const AI_MODEL_FALLBACK: { key: string; label: string }[] = [
-	{ key: 'opencode:deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash' },
-	{ key: 'opencode:deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
-	{ key: 'openai:gpt-4o-mini', label: 'GPT-4o mini' },
-	{ key: 'gemini:gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
+	{ key: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash' },
+	{ key: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+	{ key: 'gpt-4o-mini', label: 'GPT-4o mini' },
+	{ key: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
 ];
 
 export const AI_DEFAULT_MODEL = AI_MODEL_FALLBACK[0].key;
