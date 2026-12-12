@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import MemeCaptionOverlayList from './MemeCaptionOverlayList.svelte';
+import { makeOverlay } from '$lib/meme/schema';
+
+/**
+ * Caption placement presets.
+ *
+ * Free drag was the only way to place a caption: the row's chevrons nudge by
+ * 5% of the stage, so parking a caption in a safe area took several taps and a
+ * steady hand. The presets (Top / Middle / Bottom) write one normalized `y`
+ * through the same patch path the chevrons use — this pins that contract and
+ * the pressed state the row reads back.
+ */
+function setup(y: number) {
+	const overlay = makeOverlay({ text: 'hello', y });
+	const patchOverlay = vi.fn();
+	const screen = render(MemeCaptionOverlayList, {
+		overlays: [overlay],
+		selectedId: overlay.id,
+		timingId: null,
+		fxId: null,
+		mediaKind: 'video',
+		timelineActive: true,
+		busy: false,
+		patchOverlay,
+		moveOverlay: vi.fn(),
+		moveOverlayRow: vi.fn(),
+		removeOverlay: vi.fn(),
+		onAddClassic: vi.fn()
+	});
+	return { screen, overlay, patchOverlay };
+}
+
+describe('caption position presets', () => {
+	it('offers the three safe-area slots', async () => {
+		const { screen } = await setup(0.5);
+		const group = screen.getByRole('group', { name: /Caption 1 position/i });
+		await expect.element(group).toBeVisible();
+		for (const label of ['Top', 'Middle', 'Bottom']) {
+			await expect.element(screen.getByRole('button', { name: label, exact: true })).toBeVisible();
+		}
+	});
+
+	it('moves the caption to the tapped slot', async () => {
+		const { screen, patchOverlay } = await setup(0.5);
+		(screen.getByRole('button', { name: 'Bottom', exact: true }).element() as HTMLElement).click();
+		expect(patchOverlay).toHaveBeenCalledWith(expect.any(String), { y: 0.88 });
+		(screen.getByRole('button', { name: 'Top', exact: true }).element() as HTMLElement).click();
+		expect(patchOverlay).toHaveBeenCalledWith(expect.any(String), { y: 0.1 });
+	});
+
+	it('marks the slot the caption currently sits in', async () => {
+		const { screen } = await setup(0.88);
+		await expect
+			.element(screen.getByRole('button', { name: 'Bottom', exact: true }))
+			.toHaveAttribute('aria-pressed', 'true');
+		await expect
+			.element(screen.getByRole('button', { name: 'Top', exact: true }))
+			.toHaveAttribute('aria-pressed', 'false');
+	});
+});
+
+describe('caption alignment + strength', () => {
+	it('writes align through the same patch path and marks the active edge', async () => {
+		const { screen, patchOverlay } = await setup(0.5);
+		(
+			screen.getByRole('button', { name: 'Align left', exact: true }).element() as HTMLElement
+		).click();
+		expect(patchOverlay).toHaveBeenCalledWith(expect.any(String), { align: 'left' });
+		// makeOverlay defaults the field to centre, so centre reads as active.
+		await expect
+			.element(screen.getByRole('button', { name: 'Align center', exact: true }))
+			.toHaveAttribute('aria-pressed', 'true');
+		await expect
+			.element(screen.getByRole('button', { name: 'Align right', exact: true }))
+			.toHaveAttribute('aria-pressed', 'false');
+	});
+
+	it('exposes the outline width only while the outline is on', async () => {
+		const { screen } = await setup(0.5);
+		// makeOverlay defaults stroke: true → the knob is there.
+		const outline = screen.getByRole('slider', { name: /outline width/i });
+		await expect.element(outline).toBeVisible();
+	});
+
+	it('exposes the bar opacity only while the bar is on', async () => {
+		const { screen } = await setup(0.5);
+		// makeOverlay defaults bar: false → no bar knob until the toggle is on.
+		expect(screen.getByRole('slider', { name: /bar opacity/i }).elements()).toHaveLength(0);
+	});
+});

@@ -39,11 +39,35 @@ export const MEME_COLORS = [
 	'#f472b6'
 ] as const;
 
+/**
+ * Safe-area caption placement presets (normalized y on the stage). Both shells
+ * used to offer free drag only — these are the three slots a meme caption
+ * actually lives in, so placing one is one tap instead of a precise drag.
+ * `x` is deliberately untouched: horizontal composition belongs to the user.
+ */
+export const CAPTION_POSITIONS = [
+	{ id: 'top', label: 'Top', y: 0.1 },
+	{ id: 'middle', label: 'Middle', y: 0.5 },
+	{ id: 'bottom', label: 'Bottom', y: 0.88 }
+] as const;
+export type CaptionPosition = (typeof CAPTION_POSITIONS)[number]['id'];
+
+/** Horizontal alignment of a caption block. `x` stays the anchor, exactly like
+ *  canvas `textAlign`: left = the block starts at x, right = it ends at x. */
+export const CAPTION_ALIGNS = ['left', 'center', 'right'] as const;
+export type CaptionAlign = (typeof CAPTION_ALIGNS)[number];
+
+/** Outline thickness as a fraction of the font size (the old fixed 0.08). */
+export const DEFAULT_STROKE_WIDTH = 0.08;
+export const MAX_STROKE_WIDTH = 0.2;
+/** Opacity of the caption's contrast bar (the old fixed 0.55). */
+export const DEFAULT_BAR_OPACITY = 0.55;
+
 export interface MemeTextOverlay {
 	id: string;
 	/** Multiline caption text (plain — rendered with fillText, never HTML). */
 	text: string;
-	/** Center position, normalized to stage width/height (0–1). */
+	/** Anchor position, normalized to stage width/height (0–1). */
 	x: number;
 	y: number;
 	/** Font size relative to stage height (0.03–0.22). */
@@ -53,8 +77,14 @@ export interface MemeTextOverlay {
 	caps: boolean;
 	/** Classic meme outline around the glyphs. */
 	stroke: boolean;
+	/** Outline thickness as a fraction of the font size (0–0.2). */
+	strokeWidth?: number;
 	/** Contrast pill behind each line ("subtitle bar" look). */
 	bar: boolean;
+	/** Opacity of that pill (0–1). */
+	barOpacity?: number;
+	/** Horizontal alignment of the text block around `x`. */
+	align?: CaptionAlign;
 	/** Visibility window in media time (ms). Missing = always visible. */
 	startMs?: number;
 	endMs?: number;
@@ -121,7 +151,10 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		font,
 		caps: o.caps === undefined ? true : !!o.caps,
 		stroke: o.stroke === undefined ? true : !!o.stroke,
+		strokeWidth: clamp(num(o.strokeWidth, DEFAULT_STROKE_WIDTH), 0, MAX_STROKE_WIDTH),
 		bar: o.bar === undefined ? false : !!o.bar,
+		barOpacity: clamp(num(o.barOpacity, DEFAULT_BAR_OPACITY), 0, 1),
+		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
 		startMs: optionalMs(o.startMs),
 		endMs: optionalMs(o.endMs),
 		fx: normalizeMemeFx(o.fx)

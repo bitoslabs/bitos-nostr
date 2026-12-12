@@ -113,8 +113,9 @@ class MemeSoundIOStore {
 	}
 
 	/** Audition a library sound immediately. `limitSec` caps the audition at
-	 *  a cue's play-length cut so what you preview is what exports. */
-	async preview(sound: LibrarySound, limitSec?: number, offsetSec = 0): Promise<void> {
+	 *  a cue's play-length cut and `offsetSec` starts it at the cue's in-point;
+	 *  `gain` mirrors the cue's volume so what you preview is what exports. */
+	async preview(sound: LibrarySound, limitSec?: number, offsetSec = 0, gain = 1): Promise<void> {
 		this.stopPreview();
 		const run = this.#previewRun;
 		// Create and unlock the context while this function is still running from
@@ -169,6 +170,7 @@ class MemeSoundIOStore {
 			const audio = new Audio(url);
 			this.#previewAudio = audio;
 			this.#previewUrl = url;
+			audio.volume = Math.min(1, Math.max(0, gain));
 			if (offsetSec > 0) {
 				audio.currentTime = offsetSec;
 			}
@@ -196,7 +198,9 @@ class MemeSoundIOStore {
 		this.#previewCtx = ctx;
 		this.#previewSource = source;
 		source.buffer = buffer;
-		source.connect(ctx.destination);
+		const volume = ctx.createGain();
+		volume.gain.value = Math.min(1, Math.max(0, gain));
+		source.connect(volume).connect(ctx.destination);
 		source.start();
 		source.onended = () => this.stopPreview();
 	}

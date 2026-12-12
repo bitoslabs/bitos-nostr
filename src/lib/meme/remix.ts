@@ -39,7 +39,8 @@ import {
 	MAX_SPEED_WINDOWS as WIRE_SPEED_CAP
 } from './speed-track';
 import type { SpeedWindow } from './speed-track';
-import { memeLookOf, type MemeLookId } from './look';
+import { memeLookIntensityOf, memeLookOf, type MemeLookId } from './look';
+import { isNeutralAdjust, normalizeAdjust, type MemeAdjust } from './media-filter';
 import type { ZoomWindow } from '$lib/ai/suggest';
 import { eventRefFor, eventRefKey } from '$lib/nostr/event-ref';
 
@@ -65,6 +66,10 @@ export interface RemixPayload {
 	sfxCues: MemeSfxCue[];
 	/** Color look preset burned into the source media (e.g. 'noir'). Wire `l`. */
 	lookId?: MemeLookId;
+	/** Strength of that look (0–1). Wire `li` (percent), omitted at full. */
+	lookIntensity?: number;
+	/** Manual colour correction. Wire `ad` (percent triples), omitted at neutral. */
+	adjust?: { brightness: number; contrast: number; saturation: number };
 	/** Raster image layers (2026-08-23): ordered bottom-to-top, capped. */
 	imageLayers?: MemeImageOverlay[];
 	/** Punch-in zoom windows (compact-wire): media-timed like sfxCues. */
@@ -137,7 +142,27 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 		})),
 		// Color look rides as `l` ("look") — omitted when none so old payloads
 		// stay byte-identical and the 700-char budget goes to content.
-		...(payload.lookId && payload.lookId !== 'none' ? { l: payload.lookId } : {}),
+		...(payload.lookId && payload.lookId !== 'none'
+			? {
+					l: payload.lookId,
+					// Only a scaled grade costs wire budget; full strength is the
+					// historical meaning of `l` alone.
+					...(payload.lookIntensity !== undefined && payload.lookIntensity < 1
+						? { li: Math.round(Math.max(0, payload.lookIntensity) * 100) }
+						: {})
+				}
+			: {}),
+		// Manual correction rides as `ad` (brightness/contrast/saturation in
+		// percent) — omitted at neutral so an untouched grade is unchanged.
+		...(payload.adjust && !isNeutralAdjust(normalizeAdjust(payload.adjust))
+			? {
+					ad: [
+						Math.round(normalizeAdjust(payload.adjust).brightness * 100),
+						Math.round(normalizeAdjust(payload.adjust).contrast * 100),
+						Math.round(normalizeAdjust(payload.adjust).saturation * 100)
+					]
+				}
+			: {}),
 		// Image layers ride as `g` ("graphics") — omitted entirely when none,
 		// and hard-capped so a collage never blows the 700-char tag limit.
 		...(payload.imageLayers?.length
@@ -186,6 +211,8 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 			o?: WireOverlay[];
 			c?: WireCue[];
 			l?: unknown;
+			li?: unknown;
+			ad?: unknown;
 			g?: unknown[];
 			z?: unknown[];
 			f?: unknown[];
@@ -230,10 +257,25 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 		const fxWindows = decodeFxWindows(parsed.f ?? []);
 		const speedWindows = normalizeSpeedWindows(decodeSpeedWindows(parsed.s ?? []));
 		const lookId = typeof parsed.l === 'string' ? memeLookOf(parsed.l) : 'none';
+		const lookIntensity = memeLookIntensityOf(
+			typeof parsed.li === 'number' ? parsed.li / 100 : undefined
+		);
+		// A triple only counts when all three entries are real numbers — a
+		// half-parsed array would otherwise pin the grade to a random corner.
+		const wireAdjust = Array.isArray(parsed.ad) && parsed.ad.length === 3 ? parsed.ad : null;
+		const adjust =
+			wireAdjust && wireAdjust.every((value) => typeof value === 'number' && Number.isFinite(value))
+				? normalizeAdjust({
+						brightness: (wireAdjust[0] as number) / 100,
+						contrast: (wireAdjust[1] as number) / 100,
+						saturation: (wireAdjust[2] as number) / 100
+					})
+				: normalizeAdjust(undefined);
 		return {
 			overlays,
 			sfxCues: cues,
-			...(lookId !== 'none' ? { lookId } : {}),
+			...(lookId !== 'none' ? { lookId, lookIntensity } : {}),
+			...(isNeutralAdjust(adjust) ? {} : { adjust }),
 			...(imageLayers.length ? { imageLayers } : {}),
 			...(zoomWindows.length ? { zoomWindows } : {}),
 			...(fxWindows.length ? { fxWindows } : {}),
@@ -367,6 +409,8 @@ export function applyRemixPayload(payload: RemixPayload): {
 	overlays: MemeTextOverlay[];
 	sfxCues: MemeSfxCue[];
 	lookId: MemeLookId;
+	lookIntensity: number;
+	adjust: MemeAdjust;
 	imageLayers: MemeImageOverlay[];
 	zoomWindows: ZoomWindow[];
 	fxWindows: FrameFxWindow[];
@@ -389,6 +433,8 @@ export function applyRemixPayload(payload: RemixPayload): {
 		overlays,
 		sfxCues,
 		lookId: memeLookOf(payload.lookId),
+		lookIntensity: memeLookIntensityOf(payload.lookIntensity),
+		adjust: normalizeAdjust(payload.adjust),
 		imageLayers,
 		zoomWindows,
 		fxWindows,

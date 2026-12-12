@@ -70,6 +70,8 @@
 	onMount(() => {
 		aiSession.ensureConsent();
 		void refreshBalance();
+		// Quietly discover claimable gifts so the credits chip can advertise them.
+		if (provider.builtIn && (signedIn || AI_MOCK)) void aiBilling.loadGifts();
 	});
 
 	async function refreshBalance() {
@@ -322,6 +324,52 @@
 					⚡ {formatUnits(aiSession.balanceUnits)}
 				</span>
 			</div>
+
+			<!-- Gifts stay visible even when credit packs fail to load. -->
+			{#if !aiBilling.order}
+				{#if aiBilling.giftsLoading && !aiBilling.gifts.length}
+					<p class="text-[10px] text-[var(--ui-text-muted)]">Checking for gifts…</p>
+				{:else if aiBilling.gifts.length}
+					<div class="flex flex-col gap-1.5">
+						<p class="text-[10px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase">
+							Gifts for you
+						</p>
+						{#each aiBilling.gifts as gift (gift.id)}
+							<div class="rounded-xl border border-warm-500/40 bg-warm-500/10 px-2.5 py-2">
+								<div class="flex items-start gap-2">
+									<div class="min-w-0 flex-1">
+										<p class="truncate text-[11.5px] font-bold text-[var(--ui-text)]">
+											{gift.title}
+										</p>
+										{#if gift.message}
+											<p class="mt-0.5 text-[10px] leading-snug text-[var(--ui-text-muted)]">
+												{gift.message}
+											</p>
+										{/if}
+										<p class="mt-1 text-[10.5px] font-bold text-warm-600">
+											+{Number(gift.amountUnits).toLocaleString()} credits
+											{#if gift.expiresAt}
+												· expires {new Date(gift.expiresAt).toLocaleDateString()}
+											{/if}
+										</p>
+									</div>
+									<button
+										type="button"
+										onclick={() => void aiBilling.claimGift(gift.id)}
+										disabled={aiBilling.claimingGiftId !== null}
+										class="shrink-0 rounded-lg bg-warm-500 px-2.5 py-1.5 text-[10.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+									>
+										{aiBilling.claimingGiftId === gift.id ? 'Claiming…' : 'Claim'}
+									</button>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+				{#if aiBilling.giftError}
+					<p class="text-[10.5px] text-red-500">{aiBilling.giftError}</p>
+				{/if}
+			{/if}
 
 			{#if aiBilling.loading && !aiBilling.packs.length}
 				<p class="py-6 text-center text-[11px] text-[var(--ui-text-muted)]">
@@ -590,9 +638,10 @@
 					<button
 						type="button"
 						onclick={() => void aiBilling.openSheet()}
-						title="Credits — add more"
+						title={aiBilling.gifts.length ? 'Credits — a gift is waiting' : 'Credits — add more'}
 						class="shrink-0 rounded-full bg-[var(--ui-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
 					>
+						{#if aiBilling.gifts.length}🎁{/if}
 						⚡ {formatUnits(aiSession.balanceUnits)}
 					</button>
 				{/if}

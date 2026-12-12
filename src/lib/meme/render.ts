@@ -8,7 +8,13 @@
  *     (WebM) — overlays are burned into the pixels, so the published Nostr
  *     event stays a standard NIP-68/71 media note every client can play.
  */
-import { overlayVisibleAt, type MemeFont, type MemeTextOverlay } from './schema';
+import {
+	DEFAULT_BAR_OPACITY,
+	DEFAULT_STROKE_WIDTH,
+	overlayVisibleAt,
+	type MemeFont,
+	type MemeTextOverlay
+} from './schema';
 import { imageOverlayVisibleAt, type MemeImageOverlay } from './image-overlay';
 import { layerMotionTransform } from './layer-motion';
 import { memeLookCss } from './look';
@@ -102,7 +108,7 @@ export interface VideoRenderOptions extends RenderOptions {
 	 * pauses across each seek (no stale frames muxed), and source time stays
 	 * the clock for overlays/FX/zooms/ramps.
 	 */
-	clipWindows?: Array<{ startSec: number; endSec: number }>;
+	clipWindows?: Array<{ startSec: number; endSec: number; freezeSec?: number }>;
 	/** Playback rate for the export pass (0.5–2; audio pitch follows). */
 	playbackRate?: number;
 	/**
@@ -225,12 +231,19 @@ export function paintOverlay(
 	}
 	if (fx.alpha < 1) ctx.globalAlpha = Math.max(0, Math.min(1, fx.alpha));
 	ctx.font = fontFor(overlay, px);
-	ctx.textAlign = 'center';
+	// `x` is the anchor, exactly like canvas textAlign: centre, left edge, or
+	// right edge of every line. Everything that measures a line box (the bar,
+	// the stroke call) derives from this same anchor.
+	const align = overlay.align ?? 'center';
+	ctx.textAlign = align;
 	ctx.textBaseline = 'middle';
 	const maxWidth = canvas.width * 0.94;
 	const lines = wrapLines(text, (line) => ctx.measureText(line).width, maxWidth);
 	const lineHeight = px * 1.12;
 	const centerX = overlay.x * canvas.width;
+	/** Block anchor for a measured line: left edge, centre, or right edge. */
+	const anchorX = (width: number) =>
+		align === 'left' ? centerX : align === 'right' ? centerX - width : centerX - width / 2;
 	let top = overlay.y * canvas.height - (lines.length - 1) * (lineHeight / 2);
 	// Scale down a hair when the wrapped block overflows the canvas.
 	const blockHeight = lines.length * lineHeight;
@@ -250,12 +263,17 @@ export function paintOverlay(
 			const metrics = ctx.measureText(line);
 			const padX = px * 0.35;
 			const padY = px * 0.22;
+			// Bar colour follows the text (dark pill for white text, light pill
+			// for colour) at the creator's opacity.
+			const alpha = overlay.barOpacity ?? DEFAULT_BAR_OPACITY;
 			ctx.save();
 			ctx.fillStyle =
-				overlay.color.toLowerCase() === '#ffffff' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.75)';
+				overlay.color.toLowerCase() === '#ffffff'
+					? `rgba(0,0,0,${alpha})`
+					: `rgba(255,255,255,${alpha})`;
 			roundRect(
 				ctx,
-				centerX - metrics.width / 2 - padX,
+				anchorX(metrics.width) - padX,
 				y - lineHeight / 2 - padY / 2,
 				metrics.width + padX * 2,
 				lineHeight * 0.92 + padY,
@@ -265,7 +283,7 @@ export function paintOverlay(
 			ctx.restore();
 		}
 		if (overlay.stroke) {
-			ctx.lineWidth = Math.max(2, px * 0.08);
+			ctx.lineWidth = Math.max(2, px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH));
 			ctx.strokeStyle = overlay.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff';
 			ctx.lineJoin = 'round';
 			ctx.miterLimit = 2;
@@ -589,16 +607,21 @@ export async function grabVideoFrame(
 /** Source windows a clip-sequence export can actually play (ordered, clamped
  *  to the media length, slivers dropped). */
 export function sequenceWindows(
-	windows: Array<{ startSec: number; endSec: number }> | undefined,
+	windows: Array<{ startSec: number; endSec: number; freezeSec?: number }> | undefined,
 	durationSec: number
-): Array<{ startSec: number; endSec: number }> | null {
+): Array<{ startSec: number; endSec: number; freezeSec?: number }> | null {
 	if (!windows?.length) return null;
 	const limit = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : Infinity;
-	const out: Array<{ startSec: number; endSec: number }> = [];
+	const out: Array<{ startSec: number; endSec: number; freezeSec?: number }> = [];
 	for (const win of windows) {
 		const startSec = Math.max(0, Math.min(win.startSec, limit));
 		const endSec = Math.min(win.endSec, limit);
-		if (endSec - startSec >= 0.05) out.push({ startSec, endSec });
+		if (endSec - startSec < 0.05) continue;
+		// The hold must survive sanitizing — dropping it here made a frozen clip
+		// export at its plain window length (the file was silently 2s short).
+		const freezeSec =
+			Number.isFinite(win.freezeSec) && (win.freezeSec ?? 0) > 0 ? win.freezeSec : undefined;
+		out.push(freezeSec ? { startSec, endSec, freezeSec } : { startSec, endSec });
 	}
 	return out.length ? out : null;
 }
@@ -657,10 +680,13 @@ function playUntil(source: HTMLVideoElement, endSec: number, signal?: AbortSigna
 
 /**
  * Replay `windows` back to back, pausing the recorder while the element seeks
- * so the file holds only the frames the creator kept.
+ * so the file holds only the frames the creator kept. A window may also carry
+ * `freezeSec`: its LAST frame is held for that long before the next window —
+ * the element pauses (so the mix goes silent) while the paint loop keeps
+ * pushing identical frames, which is what makes the hold real in the file.
  */
 async function playClipSequence(
-	windows: Array<{ startSec: number; endSec: number }>,
+	windows: Array<{ startSec: number; endSec: number; freezeSec?: number }>,
 	source: HTMLVideoElement,
 	recorder: MediaRecorder,
 	signal: AbortSignal | undefined,
@@ -689,6 +715,36 @@ async function playClipSequence(
 		await source.play().catch(() => undefined);
 		await playUntil(source, win.endSec, signal);
 		doneSec += Math.max(0, win.endSec - win.startSec);
+		const freezeSec = win.freezeSec ?? 0;
+		if (freezeSec > 0 && !signal?.aborted) {
+			// Hold the frame: pause playback and keep painting so the recorder
+			// receives frames for the whole hold. Timers, NOT rAF — a throttled
+			// or background tab never fires rAF, which wedged the export at the
+			// hold forever (stuck at 34% on a phone-sized viewport).
+			source.pause();
+			const holdMs = freezeSec * 1000;
+			const holdStart = performance.now();
+			// Race rAF against a timer: visible tabs get smooth 60fps painting,
+			// throttled/background tabs still advance (a bare rAF promise never
+			// resolves there, which is what wedged the export).
+			const rafTick = () =>
+				new Promise<void>((resolve) => {
+					let done = false;
+					const settle = () => {
+						if (done) return;
+						done = true;
+						resolve();
+					};
+					requestAnimationFrame(settle);
+					setTimeout(settle, 40);
+				});
+			while (!signal?.aborted) {
+				paintFrame();
+				if (performance.now() - holdStart >= holdMs) break;
+				await rafTick();
+			}
+			doneSec += freezeSec;
+		}
 	}
 	source.pause();
 	if (recorder.state === 'paused') recorder.resume();
@@ -810,7 +866,7 @@ export async function renderVideoMeme(
 			? Math.min(options.trimEndSec, Number.isFinite(source.duration) ? source.duration : Infinity)
 			: Infinity;
 	const sequenceTotalSec = sequence
-		? sequence.reduce((total, win) => total + (win.endSec - win.startSec), 0)
+		? sequence.reduce((total, win) => total + (win.endSec - win.startSec) + (win.freezeSec ?? 0), 0)
 		: 0;
 	/** Clip index + finished seconds — progress readout for the sequence path. */
 	let seqIndex = 0;

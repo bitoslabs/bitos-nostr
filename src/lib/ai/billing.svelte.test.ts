@@ -85,4 +85,15 @@ describe('credit top-ups', () => {
 		await aiBilling.create();
 		expect(aiBilling.order?.id).toBe(first);
 	});
+
+	it('loads and claims a gift into the balance', async () => {
+		expect(aiBilling.gifts.map((gift) => gift.id)).toEqual(['mock-gift-welcome']);
+
+		await aiBilling.claimGift('mock-gift-welcome');
+
+		expect(aiBilling.gifts).toHaveLength(0);
+		expect(aiBilling.claimedGifts[0]?.giftId).toBe('mock-gift-welcome');
+		expect(aiSession.balanceUnits).toBe('1120');
+		expect(aiBilling.giftError).toBeNull();
+	});
 });

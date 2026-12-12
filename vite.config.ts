@@ -66,7 +66,11 @@ export default defineConfig({
 					browser: {
 						enabled: true,
 						provider: playwright(),
-						instances: [{ browser: 'chromium', headless: true }]
+						instances: [{ browser: 'chromium', headless: true }],
+						// Cold starts (browser download check + first Svelte compile)
+						// were hitting the 60s default and failing the whole project
+						// with "Failed to connect to the browser session".
+						connectTimeout: 120_000
 					},
 					include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
 					exclude: ['src/lib/server/**']

@@ -18,6 +18,8 @@ import { normalizeDrawingGroups, type DrawingGroup } from '$lib/meme/drawing';
 import { normalizeZoomWindows, type ZoomWindow } from '$lib/meme/zoom-track';
 import { normalizeFxWindows, type FrameFxWindow } from '$lib/meme/fx-track';
 import { normalizeSpeedWindows, type SpeedWindow } from '$lib/meme/speed-track';
+import { memeLookIntensityOf } from '$lib/meme/look';
+import { normalizeAdjust, type MemeAdjust } from '$lib/meme/media-filter';
 import { makeVideoClip, type VideoClip } from '$lib/meme/video-clips';
 
 export const MEME_SLOTS_KEY = 'bitos:meme-slots';
@@ -55,6 +57,10 @@ export interface MemeSlot {
 	destination: 'bitz' | 'story' | 'note';
 	destinations?: Array<'bitz' | 'story' | 'note'>;
 	lookId: string;
+	/** Strength of `lookId` (0–1); missing = 1 (full strength, the old look). */
+	lookIntensity?: number;
+	/** Manual colour correction; missing = neutral (no fix-up). */
+	adjust?: MemeAdjust;
 	/** Video window settings (ignored by image media on restore). */
 	trimStartSec: number;
 	trimEndSec: number | null;
@@ -153,6 +159,8 @@ function parseSlot(raw: unknown): MemeSlot | null {
 		destination,
 		destinations: destinations.length ? [...new Set(destinations)] : [destination],
 		lookId: typeof s.lookId === 'string' ? s.lookId.slice(0, 32) : 'none',
+		lookIntensity: memeLookIntensityOf(s.lookIntensity),
+		adjust: normalizeAdjust(s.adjust),
 		trimStartSec: Number.isFinite(trimStart) && trimStart > 0 ? trimStart : 0,
 		trimEndSec: trimEnd !== null && Number.isFinite(trimEnd) && trimEnd > 0 ? trimEnd : null,
 		playbackRate: clampRate(s.playbackRate),
@@ -180,7 +188,7 @@ function parseSlotClips(raw: unknown): { clips?: VideoClip[]; expertTimeline?: t
 	for (const item of raw.slice(0, 32)) {
 		if (!item || typeof item !== 'object') continue;
 		const row = item as Record<string, unknown>;
-		const clip = makeVideoClip(Number(row.startSec), Number(row.endSec));
+		const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec));
 		if (!clip) continue;
 		if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
 		clips.push(clip);

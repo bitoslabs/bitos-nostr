@@ -188,6 +188,47 @@ export interface AiSlipResult {
 	verification?: unknown;
 }
 
+/** Admin-authored credit gift (see bdgo-ai-service docs/payments.md). */
+export interface AiGift {
+	id: string;
+	audience: 'all' | 'app' | 'users';
+	appId: string | null;
+	title: string;
+	message: string | null;
+	amountUnits: string;
+	maxClaims: number | null;
+	claimedCount: number;
+	remainingClaims: number | null;
+	startsAt: string;
+	expiresAt: string | null;
+	status: 'active' | 'revoked';
+	createdAt: string;
+	claimable?: boolean;
+}
+
+export interface AiGiftClaim {
+	id: string;
+	giftId: string;
+	amountUnits: string;
+	ledgerId: string | null;
+	claimedAt: string;
+	gift?: AiGift;
+}
+
+export interface AiGiftsResponse {
+	gifts: AiGift[];
+	claimed: AiGiftClaim[];
+}
+
+export interface AiGiftClaimResult {
+	gift: AiGift;
+	claim: AiGiftClaim;
+	/** False when the service returned an existing receipt (retry). */
+	applied: boolean;
+	balanceUnits: string;
+	scope: 'personal' | 'workspace';
+}
+
 /** Billing surface implemented by the built-in (and mock) adapter. */
 export interface AiBillingAdapter {
 	packs(): Promise<AiPacksResponse>;
@@ -204,6 +245,8 @@ export interface AiBillingAdapter {
 	}): Promise<AiTopUpResult>;
 	order(id: string): Promise<AiOrder>;
 	submitSlip(id: string, imageDataUrl: string): Promise<AiSlipResult>;
+	gifts(): Promise<AiGiftsResponse>;
+	claimGift(id: string): Promise<AiGiftClaimResult>;
 }
 
 /** Error carrying the service's machine-readable code (`payment_required`, …). */

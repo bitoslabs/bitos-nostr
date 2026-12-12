@@ -14,6 +14,8 @@ import {
 	type AiBalanceInfo,
 	type AiBillingAdapter,
 	type AiChatRequest,
+	type AiGiftClaimResult,
+	type AiGiftsResponse,
 	type AiModelInfo,
 	type AiOrder,
 	type AiPacksResponse,
@@ -152,6 +154,31 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 		});
 		if (!response.ok) throw await toAiError(response);
 		return (await response.json()) as AiSlipResult;
+	}
+
+	async gifts(): Promise<AiGiftsResponse> {
+		const response = await this.authorized('/v1/billing/gifts', { method: 'GET' });
+		if (!response.ok) throw await toAiError(response);
+		const body = (await response.json()) as Partial<AiGiftsResponse>;
+		if (!Array.isArray(body.gifts)) {
+			throw new AiError('internal_error', 'Gifts response was malformed', 502);
+		}
+		return {
+			gifts: body.gifts,
+			claimed: Array.isArray(body.claimed) ? body.claimed : []
+		};
+	}
+
+	async claimGift(id: string): Promise<AiGiftClaimResult> {
+		const response = await this.authorized(`/v1/billing/gifts/${encodeURIComponent(id)}/claim`, {
+			method: 'POST'
+		});
+		if (!response.ok) throw await toAiError(response);
+		const body = (await response.json()) as Partial<AiGiftClaimResult>;
+		if (!body.gift || !body.claim || typeof body.balanceUnits !== 'string') {
+			throw new AiError('internal_error', 'Gift claim response was malformed', 502);
+		}
+		return body as AiGiftClaimResult;
 	}
 
 	async transcribe(request: AiTranscribeRequest): Promise<AiTranscribeResult> {

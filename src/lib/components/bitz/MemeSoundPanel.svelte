@@ -58,7 +58,7 @@
 		onApplySmartMatch: (match: SmartResolution) => void;
 		onOpenStudio: () => void;
 		onOpenShareSound: () => void;
-		onPreviewSynth: (sfx: MemeSfxId, limitMs?: number, offsetMs?: number) => void;
+		onPreviewSynth: (sfx: MemeSfxId, limitMs?: number, offsetMs?: number, gain?: number) => void;
 		onStopPreview: () => void;
 		onAddSynth: (sfx: MemeSfxId) => void;
 		onAddCustom: (sound: LibrarySound) => void;
@@ -96,14 +96,17 @@
 
 	function previewCue(cue: MemeSfxCue): void {
 		const limitSec = cue.durationMs ? cue.durationMs / 1000 : undefined;
+		// The level knob must be audible: auditioning at full gain while the
+		// export applies the cue's gain makes placement feel random.
+		const gain = cue.gain ?? 1;
 		if (cue.sfx !== CUSTOM_SOUND_KEY) {
-			onPreviewSynth(cue.sfx, cue.durationMs, cue.offsetMs);
+			onPreviewSynth(cue.sfx, cue.durationMs, cue.offsetMs, gain);
 			return;
 		}
 		const sound = soundLibrary.list.find((item) => item.id === cue.soundId);
 		if (sound) {
 			onStopPreview();
-			void soundIO.preview(sound, limitSec, (cue.offsetMs ?? 0) / 1000);
+			void soundIO.preview(sound, limitSec, (cue.offsetMs ?? 0) / 1000, gain);
 		}
 	}
 </script>

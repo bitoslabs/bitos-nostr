@@ -483,6 +483,8 @@
 			overlays: layout?.overlays ?? [],
 			sfxCues: layout?.sfxCues ?? [],
 			lookId: layout?.lookId,
+			lookIntensity: layout?.lookIntensity,
+			adjust: layout?.adjust,
 			zoomWindows: layout?.zoomWindows ?? [],
 			fxWindows: layout?.fxWindows ?? [],
 			speedWindows: layout?.speedWindows ?? [],

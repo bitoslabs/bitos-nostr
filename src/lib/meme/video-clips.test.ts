@@ -5,6 +5,9 @@ import {
 	clipIndexAtTimeline,
 	clipsDuration,
 	clipsExportDurationSec,
+	makeVideoClip,
+	MAX_FREEZE_SEC,
+	normalizeFreezeSec,
 	projectMediaWindowThroughClips,
 	retimeCuesToClips,
 	sourceTimeAt,
@@ -12,6 +15,7 @@ import {
 	type VideoClip
 } from './video-clips';
 import type { SpeedWindow } from './speed-track';
+import { sequenceWindows } from './render';
 
 vi.stubGlobal('crypto', { randomUUID: () => Math.random().toString(36).slice(2) });
 
@@ -136,5 +140,83 @@ describe('ruler projection', () => {
 
 	it('stretches an untimed window over the whole sequence', () => {
 		expect(projectMediaWindowThroughClips({}, clips, 8000)).toEqual({ startMs: 0, endMs: 4000 });
+	});
+});
+
+describe('freeze frame (clip hold)', () => {
+	const frozen = (start: number, end: number, freezeSec?: number): VideoClip => {
+		const c = clip(start, end);
+		if (freezeSec !== undefined) c.freezeSec = freezeSec;
+		return c;
+	};
+
+	it('normalizes the hold length and drops meaningless values', () => {
+		expect(makeVideoClip(1, 2, 3)?.freezeSec).toBe(3);
+		expect(makeVideoClip(1, 2, 0)?.freezeSec).toBeUndefined();
+		expect(makeVideoClip(1, 2, -2)?.freezeSec).toBeUndefined();
+		expect(makeVideoClip(1, 2, Number.NaN)?.freezeSec).toBeUndefined();
+		expect(makeVideoClip(1, 2, 99)?.freezeSec).toBe(MAX_FREEZE_SEC);
+		expect(normalizeFreezeSec('2.5')).toBe(2.5);
+		expect(normalizeFreezeSec(undefined)).toBe(0);
+	});
+
+	it('adds the hold to the export duration', () => {
+		expect(clipsExportDurationSec([frozen(1, 3, 2)], [], 1)).toBe(4);
+		expect(clipsExportDurationSec([frozen(1, 3, 2), frozen(4, 5)], [], 1)).toBe(5);
+		// Speed ramps still apply to the source window, not the hold.
+		expect(clipsExportDurationSec([frozen(0, 2, 1.5)], [], 2)).toBeCloseTo(2.5, 6);
+	});
+
+	it('parks the playhead on the held frame instead of spilling into the next clip', () => {
+		const clips = [frozen(0, 1, 2), frozen(3, 4)];
+		expect(sourceTimeAt(clips, 0.5)).toEqual({ clipIndex: 0, sourceSec: 0.5 });
+		expect(sourceTimeAt(clips, 2.5)).toEqual({ clipIndex: 0, sourceSec: 1 });
+		expect(sourceTimeAt(clips, 3.5)).toEqual({ clipIndex: 1, sourceSec: 3.5 });
+		expect(clipIndexAtTimeline(clips, 2.5)).toBe(0);
+		expect(clipIndexAtTimeline(clips, 3.5)).toBe(1);
+		// The clip's own last second begins the hold, not the next clip.
+		expect(timelineTimeAt(clips, 1)).toBe(1);
+	});
+
+	it('hands the hold to the recorder alongside its window', () => {
+		const windows = clipExportWindows([frozen(0, 2, 1.5), frozen(5, 6)], 10);
+		expect(windows).toEqual([
+			{ startSec: 0, endSec: 2, freezeSec: 1.5 },
+			{ startSec: 5, endSec: 6 }
+		]);
+	});
+
+	it('moves later cues by the hold length', () => {
+		const clips = [frozen(0, 1, 2), frozen(3, 4)];
+		// A cue on the second clip plays 2s later than it would without the hold.
+		expect(clipExportSec(clips, [], 1, 3.5)).toBeCloseTo(3.5, 6);
+		const retimed = retimeCuesToClips([{ atMs: 3500 }, { atMs: 500 }], clips, [], 1);
+		expect(retimed.map((c) => c.atMs)).toEqual([3500, 500]);
+	});
+
+	it('shifts the timeline ruler (bars) past the hold', () => {
+		const clips = [frozen(0, 1, 2), frozen(3, 4)];
+		const projected = projectMediaWindowThroughClips({ startMs: 3500, endMs: 4000 }, clips, 4000)!;
+		expect(projected.startMs).toBe(3500);
+		expect(projected.endMs).toBe(4000);
+	});
+});
+
+describe('sequenceWindows sanitizing', () => {
+	it('keeps the freeze while clamping the window', () => {
+		const windows = sequenceWindows(
+			[
+				{ startSec: -1, endSec: 2, freezeSec: 1.5 },
+				{ startSec: 3, endSec: 9, freezeSec: 0 },
+				{ startSec: 4, endSec: 4.01 }
+			],
+			5
+		);
+		// Start clamped to 0, end clamped to the source length, hold preserved;
+		// a zero hold is dropped from the object; a sub-0.05s window is dropped.
+		expect(windows).toEqual([
+			{ startSec: 0, endSec: 2, freezeSec: 1.5 },
+			{ startSec: 3, endSec: 5 }
+		]);
 	});
 });

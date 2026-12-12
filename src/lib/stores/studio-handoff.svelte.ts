@@ -22,6 +22,10 @@ export interface StudioRemixHandoff {
 	sfxCues: unknown[];
 	/** Color look preset id (remix wire `l`) — applied on studio arrival. */
 	lookId?: string;
+	/** Strength of that look (0–1); missing = full strength. */
+	lookIntensity?: number;
+	/** Manual colour correction; missing = neutral. */
+	adjust?: unknown;
 	relays?: string[];
 	imageLayers?: unknown[];
 	/** Punch-in zoom windows from the source's meme tag (media-timed). */

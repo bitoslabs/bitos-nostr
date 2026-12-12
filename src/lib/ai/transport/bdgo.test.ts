@@ -302,6 +302,63 @@ describe('BdgoAdapter billing', () => {
 			status: 402
 		});
 	});
+
+	it('lists and claims gifts', async () => {
+		const gift = {
+			id: 'g-1',
+			audience: 'all',
+			appId: null,
+			title: 'Welcome gift',
+			message: null,
+			amountUnits: '500',
+			maxClaims: null,
+			claimedCount: 0,
+			remainingClaims: null,
+			startsAt: '2026-01-01T00:00:00.000Z',
+			expiresAt: null,
+			status: 'active',
+			createdAt: '2026-01-01T00:00:00.000Z'
+		};
+		const calls: string[] = [];
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://ai.test',
+			fetchImpl: async (input) => {
+				calls.push(String(input));
+				if (String(input).endsWith('/v1/billing/gifts')) {
+					return jsonResponse({ gifts: [gift], claimed: [] });
+				}
+				return jsonResponse({
+					gift,
+					claim: {
+						id: 'c-1',
+						giftId: 'g-1',
+						amountUnits: '500',
+						ledgerId: 'l-1',
+						claimedAt: '2026-01-01T00:00:00.000Z'
+					},
+					applied: true,
+					balanceUnits: '620',
+					scope: 'personal'
+				});
+			}
+		});
+
+		expect((await adapter.gifts()).gifts[0].id).toBe('g-1');
+		const claim = await adapter.claimGift('g-1');
+		expect(claim.balanceUnits).toBe('620');
+		expect(claim.applied).toBe(true);
+		expect(calls[1]).toBe('https://ai.test/v1/billing/gifts/g-1/claim');
+	});
+
+	it('rejects a malformed gifts payload', async () => {
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://ai.test',
+			fetchImpl: async () => jsonResponse({ nope: true })
+		});
+		await expect(adapter.gifts()).rejects.toBeInstanceOf(AiError);
+	});
 });
 
 describe('BdgoAdapter transcribe', () => {

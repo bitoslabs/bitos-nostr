@@ -76,6 +76,63 @@ describe('encode/decode payload', () => {
 		expect(noLook).not.toHaveProperty('l');
 	});
 
+	it('carries a scaled look as `li` and leaves full strength implicit', () => {
+		const overlay = makeOverlay({ text: 'gm' });
+		const scaled = JSON.parse(
+			encodeRemixPayload({ overlays: [overlay], sfxCues: [], lookId: 'noir', lookIntensity: 0.4 })
+		) as Record<string, unknown>;
+		expect(scaled.li).toBe(40);
+		const back = decodeRemixPayload(JSON.stringify(scaled))!;
+		expect(back.lookId).toBe('noir');
+		expect(back.lookIntensity).toBeCloseTo(0.4, 6);
+
+		// Full strength costs no wire budget — `l` alone means 100%.
+		const full = JSON.parse(
+			encodeRemixPayload({ overlays: [overlay], sfxCues: [], lookId: 'noir', lookIntensity: 1 })
+		) as Record<string, unknown>;
+		expect(full).not.toHaveProperty('li');
+		expect(decodeRemixPayload(JSON.stringify(full))!.lookIntensity).toBe(1);
+
+		// Junk degrades to full strength instead of a crash.
+		const junk = JSON.parse(
+			encodeRemixPayload({ overlays: [overlay], sfxCues: [], lookId: 'noir' })
+		) as Record<string, unknown>;
+		junk.li = 'nope';
+		expect(decodeRemixPayload(JSON.stringify(junk))!.lookIntensity).toBe(1);
+	});
+
+	it('carries manual colour correction as `ad` and omits it at neutral', () => {
+		const overlay = makeOverlay({ text: 'gm' });
+		const tuned = JSON.parse(
+			encodeRemixPayload({
+				overlays: [overlay],
+				sfxCues: [],
+				adjust: { brightness: 1.2, contrast: 0.9, saturation: 1.5 }
+			})
+		) as Record<string, unknown>;
+		expect(tuned.ad).toEqual([120, 90, 150]);
+		const back = decodeRemixPayload(JSON.stringify(tuned))!;
+		expect(back.adjust).toEqual({ brightness: 1.2, contrast: 0.9, saturation: 1.5 });
+
+		const neutral = JSON.parse(
+			encodeRemixPayload({
+				overlays: [overlay],
+				sfxCues: [],
+				adjust: { brightness: 1, contrast: 1, saturation: 1 }
+			})
+		) as Record<string, unknown>;
+		expect(neutral).not.toHaveProperty('ad');
+		expect(decodeRemixPayload(JSON.stringify(neutral))!.adjust).toBeUndefined();
+
+		// A malformed triple is ignored entirely (neutral ⇒ omitted).
+		const junk = JSON.parse(encodeRemixPayload({ overlays: [overlay], sfxCues: [] })) as Record<
+			string,
+			unknown
+		>;
+		junk.ad = ['x', null, 3];
+		expect(decodeRemixPayload(JSON.stringify(junk))!.adjust).toBeUndefined();
+	});
+
 	it('round-trips timed overlay windows', () => {
 		const overlay = makeOverlay({ text: 'LATE PUNCHLINE' });
 		overlay.startMs = 1200;
