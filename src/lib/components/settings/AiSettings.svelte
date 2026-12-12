@@ -6,9 +6,11 @@
 	 * Keys live in `provider-keys.svelte.ts` (device/session storage) and are
 	 * deliberately excluded from the NIP-78 encrypted settings backup.
 	 */
+	import { untrack } from 'svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import SectionCard from '$lib/components/settings/SectionCard.svelte';
+	import { aiBilling } from '$lib/ai/billing.svelte';
 	import { AI_ENABLED, AI_SERVICE_URL } from '$lib/ai/config';
 	import { allowCloudAi, setConsentScope } from '$lib/ai/consent';
 	import { aiConsent } from '$lib/ai/consent-state.svelte';
@@ -36,6 +38,32 @@
 	let revealKey = $state(false);
 	let testState = $state<'idle' | 'testing' | 'ok' | 'error'>('idle');
 	let testMessage = $state('');
+	let creditsBusy = $state(false);
+
+	function formatCredits(value: string | null | undefined): string {
+		const amount = Number(value ?? 0);
+		return Number.isFinite(amount) ? amount.toLocaleString() : (value ?? '—');
+	}
+
+	async function refreshCredits() {
+		if (creditsBusy || !provider.builtIn || !me) return;
+		creditsBusy = true;
+		try {
+			const balance = await createAdapter().balance?.();
+			if (balance) aiSession.balanceUnits = balance.balanceUnits;
+		} catch {
+			/* Balance is a hint; gifts can still load below. */
+		} finally {
+			creditsBusy = false;
+		}
+		await aiBilling.loadGifts();
+	}
+
+	// Load the balance and gift list when the built-in provider is active.
+	$effect(() => {
+		if (!provider.builtIn || !me) return;
+		untrack(() => void refreshCredits());
+	});
 
 	let mcpName = $state('');
 	let mcpUrl = $state('');
@@ -356,6 +384,75 @@
 		</div>
 	{/if}
 </SectionCard>
+
+{#if provider.builtIn && me}
+	<!-- Credits & gifts -->
+	<SectionCard title="Credits & gifts" icon="i-lucide-wallet" class="mb-5">
+		{#snippet actions()}
+			<div class="flex items-center gap-2">
+				<span class="text-[12px] font-bold text-[var(--ui-text)] tabular-nums">
+					⚡ {formatCredits(aiSession.balanceUnits)} credits
+				</span>
+				<button
+					type="button"
+					onclick={() => void refreshCredits()}
+					disabled={creditsBusy}
+					class="rounded-lg border border-[var(--ui-border)] px-2.5 py-1.5 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)] disabled:opacity-40"
+				>
+					{creditsBusy ? 'Refreshing…' : 'Refresh'}
+				</button>
+			</div>
+		{/snippet}
+
+		<p class="mb-3 text-[12px] text-[var(--ui-text-muted)]">
+			Gifts are issued by the Bitdigo team and claim once into your personal credit balance. Top up
+			from the credits chip in the Meme Studio panel.
+		</p>
+
+		{#if aiBilling.gifts.length}
+			<div class="flex flex-col gap-2">
+				{#each aiBilling.gifts as gift (gift.id)}
+					<div
+						class="flex items-start gap-3 rounded-xl border border-warm-500/40 bg-warm-500/10 px-3 py-2"
+					>
+						<div class="min-w-0 flex-1">
+							<p class="text-[12.5px] font-bold text-[var(--ui-text)]">
+								🎁 {gift.title}
+							</p>
+							{#if gift.message}
+								<p class="mt-0.5 text-[11px] leading-snug text-[var(--ui-text-muted)]">
+									{gift.message}
+								</p>
+							{/if}
+							<p class="mt-1 text-[11px] font-bold text-warm-600">
+								+{Number(gift.amountUnits).toLocaleString()} credits
+								{#if gift.expiresAt}
+									· expires {new Date(gift.expiresAt).toLocaleDateString()}
+								{/if}
+							</p>
+						</div>
+						<button
+							type="button"
+							onclick={() => void aiBilling.claimGift(gift.id)}
+							disabled={aiBilling.claimingGiftId !== null}
+							class="shrink-0 rounded-lg bg-warm-500 px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+						>
+							{aiBilling.claimingGiftId === gift.id ? 'Claiming…' : 'Claim'}
+						</button>
+					</div>
+				{/each}
+			</div>
+		{:else if aiBilling.giftsLoading}
+			<p class="text-[11.5px] text-[var(--ui-text-muted)]">Checking for gifts…</p>
+		{:else}
+			<p class="text-[11.5px] text-[var(--ui-text-muted)]">No gifts available right now.</p>
+		{/if}
+
+		{#if aiBilling.giftError}
+			<p class="mt-2 text-[11px] text-red-500">{aiBilling.giftError}</p>
+		{/if}
+	</SectionCard>
+{/if}
 
 <!-- External MCP tools -->
 <SectionCard title="External tools (MCP)" icon="i-lucide-plug" class="mb-5">

@@ -9,19 +9,47 @@ export interface VideoClip {
 	id: string;
 	startSec: number;
 	endSec: number;
+	/**
+	 * Freeze frame: hold the clip's LAST frame for this many seconds before the
+	 * next clip plays. It is export-only time — no source second covers it, so
+	 * the playhead mapping parks on `endSec` while the hold runs.
+	 */
+	freezeSec?: number;
 }
 
 const MIN_CLIP_SEC = 0.1;
+/** Longest hold a creator can ask for — a freeze is a beat, not a slideshow. */
+export const MAX_FREEZE_SEC = 10;
 
 function id(): string {
 	if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
 	return `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function makeVideoClip(startSec: number, endSec: number): VideoClip | null {
+export function makeVideoClip(
+	startSec: number,
+	endSec: number,
+	freezeSec?: number
+): VideoClip | null {
 	const start = Math.max(0, Number.isFinite(startSec) ? startSec : 0);
 	const end = Number.isFinite(endSec) ? Math.max(start, endSec) : start;
-	return end - start >= MIN_CLIP_SEC ? { id: id(), startSec: start, endSec: end } : null;
+	if (end - start < MIN_CLIP_SEC) return null;
+	const clip: VideoClip = { id: id(), startSec: start, endSec: end };
+	const freeze = normalizeFreezeSec(freezeSec);
+	if (freeze > 0) clip.freezeSec = freeze;
+	return clip;
+}
+
+/** Tolerant freeze length: junk/negative ⇒ 0 (no hold), capped at the max. */
+export function normalizeFreezeSec(raw: unknown): number {
+	const value = typeof raw === 'number' ? raw : Number(raw);
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	return Math.min(MAX_FREEZE_SEC, value);
+}
+
+/** The hold this clip adds to the export clock. */
+export function clipFreezeSec(clip: VideoClip): number {
+	return normalizeFreezeSec(clip.freezeSec);
 }
 
 export function clipDuration(clip: VideoClip): number {
@@ -30,6 +58,11 @@ export function clipDuration(clip: VideoClip): number {
 
 export function clipsDuration(clips: VideoClip[]): number {
 	return clips.reduce((total, clip) => total + clipDuration(clip), 0);
+}
+
+/** Export length of a clip BEFORE speed ramps: its source window + its hold. */
+function clipSpanSec(clip: VideoClip): number {
+	return clipDuration(clip) + clipFreezeSec(clip);
 }
 
 /** Find the source timestamp corresponding to an output-timeline timestamp. */
@@ -43,11 +76,13 @@ export function sourceTimeAt(
 	let remaining = Math.max(0, timelineSec);
 	for (let i = 0; i < clips.length; i++) {
 		const clip = clips[i]!;
-		const duration = clipDuration(clip);
-		if (remaining <= duration || i === clips.length - 1) {
+		const span = clipSpanSec(clip);
+		if (remaining <= span || i === clips.length - 1) {
+			// Inside the hold the answer is the clip's last frame, which the
+			// min() clamp already produces.
 			return { clipIndex: i, sourceSec: Math.min(clip.endSec, clip.startSec + remaining) };
 		}
-		remaining -= duration;
+		remaining -= span;
 	}
 	return null;
 }
@@ -66,14 +101,17 @@ export function timelineTimeAt(clips: VideoClip[], sourceSec: number): number {
 	let nextStart = Infinity;
 	for (const clip of clips) {
 		const duration = clipDuration(clip);
+		const freeze = clipFreezeSec(clip);
 		if (sourceSec >= clip.startSec && sourceSec <= clip.endSec) {
+			// The clip's final second is also the held frame, so it maps to the
+			// START of the hold (offset + duration) — never past it.
 			return offset + (sourceSec - clip.startSec);
 		}
 		if (clip.startSec >= sourceSec && clip.startSec < nextStart) {
 			nextStart = clip.startSec;
 			nextOffset = offset;
 		}
-		offset += duration;
+		offset += duration + freeze;
 	}
 	return nextOffset ?? offset;
 }
@@ -84,9 +122,9 @@ export function timelineTimeAt(clips: VideoClip[], sourceSec: number): number {
 export function clipIndexAtTimeline(clips: VideoClip[], timelineSec: number): number {
 	let offset = 0;
 	for (let i = 0; i < clips.length; i++) {
-		const duration = clipDuration(clips[i]!);
-		if (timelineSec <= offset + duration + 0.001) return i;
-		offset += duration;
+		const span = clipSpanSec(clips[i]!);
+		if (timelineSec <= offset + span + 0.001) return i;
+		offset += span;
 	}
 	return Math.max(0, clips.length - 1);
 }
@@ -145,13 +183,15 @@ const MIN_EXPORT_WINDOW_SEC = 0.05;
 export function clipExportWindows(
 	clips: VideoClip[],
 	durationSec: number
-): Array<{ startSec: number; endSec: number }> {
+): Array<{ startSec: number; endSec: number; freezeSec?: number }> {
 	const limit = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : Infinity;
-	const windows: Array<{ startSec: number; endSec: number }> = [];
+	const windows: Array<{ startSec: number; endSec: number; freezeSec?: number }> = [];
 	for (const clip of clips) {
 		const startSec = Math.max(0, Math.min(clip.startSec, limit));
 		const endSec = Math.min(clip.endSec, limit);
-		if (endSec - startSec >= MIN_EXPORT_WINDOW_SEC) windows.push({ startSec, endSec });
+		if (endSec - startSec < MIN_EXPORT_WINDOW_SEC) continue;
+		const freezeSec = clipFreezeSec(clip);
+		windows.push(freezeSec > 0 ? { startSec, endSec, freezeSec } : { startSec, endSec });
 	}
 	return windows;
 }
@@ -180,7 +220,7 @@ export function clipsExportDurationSec(
 	const rate = playbackRate || 1;
 	let total = 0;
 	for (const clip of clips)
-		total += windowExportSec(clip.startSec, clip.endSec, speedWindows, rate);
+		total += windowExportSec(clip.startSec, clip.endSec, speedWindows, rate) + clipFreezeSec(clip);
 	return total;
 }
 
@@ -199,7 +239,7 @@ export function clipExportSec(
 		if (sourceSec >= clip.startSec && sourceSec <= clip.endSec) {
 			return offset + windowExportSec(clip.startSec, sourceSec, speedWindows, rate);
 		}
-		offset += windowExportSec(clip.startSec, clip.endSec, speedWindows, rate);
+		offset += windowExportSec(clip.startSec, clip.endSec, speedWindows, rate) + clipFreezeSec(clip);
 	}
 	// Source second lives in one of the cuts — nothing plays it.
 	return null;
@@ -247,7 +287,7 @@ export function projectMediaWindowThroughClips<T extends { startMs?: number; end
 			if (firstExport === null) firstExport = offset + (from - clip.startSec);
 			lastExport = offset + (to - clip.startSec);
 		}
-		offset += clip.endSec - clip.startSec;
+		offset += clip.endSec - clip.startSec + clipFreezeSec(clip);
 	}
 	if (firstExport === null || lastExport === null) return null;
 	return { ...item, startMs: Math.round(firstExport * 1000), endMs: Math.round(lastExport * 1000) };

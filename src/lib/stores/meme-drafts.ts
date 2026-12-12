@@ -46,6 +46,10 @@ export interface MemeDraftData {
 	selectedId: string | null;
 	/** Source-media color look id (meme/look.ts). */
 	lookId?: string;
+	/** Strength of that look (0–1); absent = full strength. */
+	lookIntensity?: number;
+	/** Manual brightness/contrast/saturation fix-up; absent = neutral. */
+	adjust?: unknown;
 	/** Base-media crop/zoom framing (render.ts MediaTransform). */
 	mediaTransform?: { scale: number; x: number; y: number };
 	/** Timeline state — optional for recovery of older drafts. */

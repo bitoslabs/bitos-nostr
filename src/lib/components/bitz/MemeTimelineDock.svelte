@@ -82,6 +82,8 @@
 		>
 			<span class="flex items-center gap-1"><kbd>Space</kbd> play / pause</span>
 			<span class="flex items-center gap-1"><kbd>←</kbd><kbd>→</kbd> nudge playhead</span>
+			<span class="flex items-center gap-1"><kbd>,</kbd><kbd>.</kbd> step 1 frame</span>
+			<span class="flex items-center gap-1"><kbd>Home</kbd><kbd>End</kbd> window ends</span>
 			<span class="flex items-center gap-1"><kbd>1</kbd>–<kbd>9</kbd> cue a sound</span>
 			<span class="flex items-center gap-1"><kbd>Ctrl ↵</kbd> publish</span>
 			<span class="flex items-center gap-1"><kbd>M</kbd> preview sound</span>

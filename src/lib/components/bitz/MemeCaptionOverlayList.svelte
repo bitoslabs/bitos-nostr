@@ -1,6 +1,10 @@
 <script lang="ts">
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import {
+		CAPTION_ALIGNS,
+		CAPTION_POSITIONS,
+		DEFAULT_BAR_OPACITY,
+		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAY_CHARS,
 		MEME_COLORS,
 		MEME_FONTS,
@@ -249,6 +253,110 @@
 							aria-label={`Caption ${i + 1} size`}
 							class="h-1.5 min-w-16 flex-1 accent-[var(--color-warm-500)]"
 						/>
+						<!-- Alignment: canvas textAlign semantics, so `x` is the anchor
+						     the preview and the export share (was centre-only). -->
+						<div
+							class="flex items-center gap-0.5"
+							role="group"
+							aria-label={`Caption ${i + 1} alignment`}
+						>
+							{#each CAPTION_ALIGNS as value (value)}
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { align: value })}
+									disabled={busy}
+									aria-pressed={(overlay.align ?? 'center') === value}
+									aria-label={`Align ${value}`}
+									title={`Align ${value}`}
+									class="grid size-6 place-items-center rounded-full transition {(overlay.align ??
+										'center') === value
+										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+										: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
+								>
+									<Icon name={`i-lucide-align-${value}`} class="size-3.5" />
+								</button>
+							{/each}
+						</div>
+						<!-- Strength knobs, only while their feature is on: the outline
+						     width and the bar opacity used to be hard-coded. -->
+						{#if overlay.stroke}
+							<label class="flex w-full items-center gap-1.5">
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Outline</span
+								>
+								<input
+									type="range"
+									min="0"
+									max="0.2"
+									step="0.01"
+									value={overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH}
+									oninput={(e) =>
+										patchOverlay(overlay.id, {
+											strokeWidth: Number((e.currentTarget as HTMLInputElement).value)
+										})}
+									disabled={busy}
+									aria-label={`Caption ${i + 1} outline width`}
+									aria-valuetext={`${Math.round((overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH) * 500)}%`}
+									class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+								/>
+								<span
+									class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+								>
+									{Math.round((overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH) * 500)}%
+								</span>
+							</label>
+						{/if}
+						{#if overlay.bar}
+							<label class="flex w-full items-center gap-1.5">
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Bar</span
+								>
+								<input
+									type="range"
+									min="0.1"
+									max="1"
+									step="0.05"
+									value={overlay.barOpacity ?? DEFAULT_BAR_OPACITY}
+									oninput={(e) =>
+										patchOverlay(overlay.id, {
+											barOpacity: Number((e.currentTarget as HTMLInputElement).value)
+										})}
+									disabled={busy}
+									aria-label={`Caption ${i + 1} bar opacity`}
+									aria-valuetext={`${Math.round((overlay.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%`}
+									class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+								/>
+								<span
+									class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+								>
+									{Math.round((overlay.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%
+								</span>
+							</label>
+						{/if}
+						<!-- Position presets: the three places a meme caption actually
+						     lives. Dragging still does the fine work; these are the
+						     one-tap starts (the audit found only free drag). -->
+						<div
+							class="flex w-full items-center gap-1"
+							role="group"
+							aria-label={`Caption ${i + 1} position`}
+						>
+							{#each CAPTION_POSITIONS as preset (preset.id)}
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { y: preset.y })}
+									disabled={busy}
+									aria-pressed={Math.abs(overlay.y - preset.y) < 0.04}
+									class="flex-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition {Math.abs(
+										overlay.y - preset.y
+									) < 0.04
+										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+										: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+								>
+									{preset.label}
+								</button>
+							{/each}
+						</div>
 						{#if timelineActive}
 							<button
 								type="button"

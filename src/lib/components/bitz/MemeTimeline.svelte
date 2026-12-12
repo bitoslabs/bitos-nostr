@@ -3,6 +3,7 @@
 	import type { MemeTextOverlay, MemeSfxCue } from '$lib/meme/schema';
 	import type { MemeImageOverlay } from '$lib/meme/image-overlay';
 	import type { DrawingGroup } from '$lib/meme/drawing';
+	import { DEFAULT_FPS, formatTimecode } from '$lib/meme/timecode';
 
 	/**
 	 * MemeTimeline — the studio's scrub surface: a playhead over per-layer
@@ -28,6 +29,7 @@
 		durationSec,
 		seconds,
 		playing,
+		fps = DEFAULT_FPS,
 		overlays = [],
 		layers = [],
 		drawings = [],
@@ -42,6 +44,7 @@
 		selectedBase = false,
 		onToggleSound,
 		onPlayPause,
+		onStepFrame,
 		onScrub,
 		onPatchOverlay,
 		onPatchLayer,
@@ -65,6 +68,9 @@
 		/** Playhead position (media seconds). */
 		seconds: number;
 		playing: boolean;
+		/** Export frame rate — the grid the transport steps on and the readout
+		 *  counts frames from (`mm:ss.ff`). */
+		fps?: number;
 		overlays?: MemeTextOverlay[];
 		layers?: MemeImageOverlay[];
 		drawings?: DrawingGroup[];
@@ -90,6 +96,9 @@
 		selectedBase?: boolean;
 		onToggleSound?: () => void;
 		onPlayPause: () => void;
+		/** Step the playhead `delta` frames (negative = back). When absent the
+		 *  frame-step buttons are hidden — the reader still gets the timecode. */
+		onStepFrame?: (delta: number) => void;
 		onScrub: (sec: number) => void;
 		/** Drag-edit a caption's visibility window (span drag / edge resize). */
 		onPatchOverlay?: (id: string, patch: { startMs?: number; endMs?: number }) => void;
@@ -509,15 +518,9 @@
 		return `${Math.round(t)}s`;
 	}
 
-	/** Long clips read as m:ss (2:05 beats "125s"); short ones keep decimals. */
-	function fmt(sec: number): string {
-		if (sec >= 60) {
-			const m = Math.floor(sec / 60);
-			const s = Math.round(sec % 60);
-			return `${m}:${String(Math.min(59, s)).padStart(2, '0')}`;
-		}
-		return sec >= 10 ? `${sec.toFixed(0)}s` : `${sec.toFixed(1)}s`;
-	}
+	/** Long clips read as m:ss (2:05 beats "125s"); short ones keep decimals.
+	 *  The transport readout uses `formatTimecode` (frames); this stays for the
+	 *  ruler ticks, which are whole seconds. */
 
 	const spanHandlers = {
 		onpointermove: onSpanPointerMove,
@@ -530,8 +533,20 @@
 <div
 	class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/40 p-2 select-none"
 >
-	<!-- Transport: play/pause + time readout + zoom -->
+	<!-- Transport: frame-step · play/pause · timecode + zoom -->
 	<div class="mb-1.5 flex flex-wrap items-center gap-2">
+		{#if onStepFrame}
+			<button
+				type="button"
+				onclick={() => onStepFrame?.(-1)}
+				disabled={busy || seconds <= 0}
+				aria-label="Step back one frame"
+				title="Step back 1 frame (,) — ⇧ for 10"
+				class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] active:scale-95 disabled:opacity-30"
+			>
+				<Icon name="i-lucide-step-back" class="size-3.5" />
+			</button>
+		{/if}
 		<button
 			type="button"
 			onclick={onPlayPause}
@@ -544,8 +559,27 @@
 				class="size-4 {playing ? '' : 'ml-0.5'}"
 			/>
 		</button>
-		<span class="font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums">
-			{fmt(seconds)} / {fmt(duration)}
+		{#if onStepFrame}
+			<button
+				type="button"
+				onclick={() => onStepFrame?.(1)}
+				disabled={busy || seconds >= duration}
+				aria-label="Step forward one frame"
+				title="Step forward 1 frame (.) — ⇧ for 10"
+				class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] active:scale-95 disabled:opacity-30"
+			>
+				<Icon name="i-lucide-step-forward" class="size-3.5" />
+			</button>
+		{/if}
+		<!-- Frame-accurate readout: `ff` counts frames inside the second on the
+		     export grid, so the number the creator stops on is the number the
+		     recorder paints. -->
+		<span
+			class="font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums"
+			title="Playhead timecode · mm:ss.frames at {fps}fps"
+		>
+			{formatTimecode(seconds, fps)}
+			<span class="text-[var(--ui-text-dimmed)]">/ {formatTimecode(duration, fps)}</span>
 		</span>
 		<!-- Preview sound: unmutes source audio AND fires cue sounds live
 		     (the parent owns the audio — this is just the toggle). -->
@@ -569,7 +603,7 @@
 		<span
 			class="ml-auto hidden text-[9.5px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase sm:inline"
 		>
-			Timeline · drag to scrub · wheel scrolls rows · ⌘-wheel zooms
+			Timeline · drag to scrub · ⌘-wheel zooms · , . step frames
 		</span>
 		<!-- Zoom: +/− buttons + readout (click the % to fit). Scroll/pinch covers pointer users. -->
 		<div class="flex items-center gap-0.5 rounded-full bg-[var(--ui-bg-accented)] p-0.5">

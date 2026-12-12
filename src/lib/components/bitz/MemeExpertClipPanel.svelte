@@ -1,30 +1,44 @@
 <script lang="ts">
 	import Icon from '$lib/components/ui/Icon.svelte';
-	import { clipsDuration, type VideoClip } from '$lib/meme/video-clips';
+	import { clipFreezeSec, clipsExportDurationSec, type VideoClip } from '$lib/meme/video-clips';
+	import type { SpeedWindow } from '$lib/meme/speed-track';
 	import { formatDuration } from '$lib/utils/format';
 
 	let {
 		clips,
 		selectedId = $bindable(null),
+		rate = 1,
+		speedWindows = [],
 		onSelect,
-		onMove
+		onMove,
+		onFreeze
 	}: {
 		clips: VideoClip[];
 		selectedId: string | null;
+		/** Base playback rate + ramps: the panel reports the REAL export length. */
+		rate?: number;
+		speedWindows?: SpeedWindow[];
 		onSelect: (clip: VideoClip, index: number) => void;
 		onMove: (direction: -1 | 1) => void;
+		/** Set (or clear with 0) the selected clip's held frame. */
+		onFreeze?: (clipId: string, freezeSec: number) => void;
 	} = $props();
+
+	const selected = $derived(clips.find((clip) => clip.id === selectedId) ?? null);
+	const exportSec = $derived(clipsExportDurationSec(clips, speedWindows, rate));
+	const FREEZE_STEPS = [0, 0.5, 1, 2, 3];
 </script>
 
 <div class="mt-2 rounded-lg border border-violet-500/20 bg-violet-500/5 p-2">
 	<div class="mb-1 flex items-center justify-between gap-2">
 		<p class="text-[10px] font-bold tracking-wider text-violet-700 uppercase">Expert clips</p>
 		<span class="text-[10px] text-[var(--ui-text-dimmed)]">
-			{clips.length} clips · {formatDuration(clipsDuration(clips))} · exports in this order
+			{clips.length} clips · {formatDuration(exportSec)} export · in this order
 		</span>
 	</div>
 	<div class="flex flex-wrap gap-1">
 		{#each clips as clip, index (clip.id)}
+			{@const freeze = clipFreezeSec(clip)}
 			<button
 				type="button"
 				onclick={() => onSelect(clip, index)}
@@ -32,13 +46,16 @@
 				clip.id
 					? 'border-violet-500 bg-violet-500 text-white'
 					: 'border-violet-500/20 bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:border-violet-500/50'}"
-				title="Select clip {index + 1}"
+				title="Select clip {index + 1}{freeze ? ` · holds ${freeze}s` : ''}"
 			>
 				{index + 1} · {clip.startSec.toFixed(1)}–{clip.endSec.toFixed(1)}s
+				{#if freeze}
+					<span class="ml-1 opacity-80">❄{freeze}s</span>
+				{/if}
 			</button>
 		{/each}
 	</div>
-	{#if selectedId}
+	{#if selected}
 		<div class="mt-1.5 flex gap-1">
 			<button
 				type="button"
@@ -55,5 +72,35 @@
 				Later<Icon name="i-lucide-arrow-right" class="ml-0.5 inline size-3" />
 			</button>
 		</div>
+		<!-- Freeze frame: hold this clip's last frame. Export-only time, so the
+		     export length above is the honest number. -->
+		{#if onFreeze}
+			<div class="mt-1.5 flex items-center gap-1">
+				<span
+					class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+					title="Hold this clip's last frame for longer"
+				>
+					<Icon name="i-lucide-snowflake" class="size-3" /> Freeze
+				</span>
+				{#each FREEZE_STEPS as step (step)}
+					<button
+						type="button"
+						onclick={() => onFreeze?.(selected.id, step)}
+						aria-pressed={clipFreezeSec(selected) === step}
+						aria-label={step === 0 ? 'No freeze' : `Freeze ${step} seconds`}
+						class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {clipFreezeSec(
+							selected
+						) === step
+							? 'bg-violet-500 text-white'
+							: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:bg-violet-500/10'}"
+					>
+						{step === 0 ? 'Off' : `${step}s`}
+					</button>
+				{/each}
+				{#if clipFreezeSec(selected) > 0 && !FREEZE_STEPS.includes(clipFreezeSec(selected) as never)}
+					<span class="font-mono text-[10px] text-violet-700">{clipFreezeSec(selected)}s</span>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 </div>

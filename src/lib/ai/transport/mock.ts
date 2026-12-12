@@ -8,6 +8,9 @@ import type {
 	AiBalanceInfo,
 	AiBillingAdapter,
 	AiChatRequest,
+	AiGift,
+	AiGiftClaimResult,
+	AiGiftsResponse,
 	AiOrder,
 	AiPacksResponse,
 	AiProviderAdapter,
@@ -44,6 +47,22 @@ export class MockAdapter implements AiProviderAdapter, AiBillingAdapter {
 
 	/** Polls an order twice, then reports it paid — enough to exercise the UI. */
 	private orderPolls = new Map<string, number>();
+
+	private readonly demoGift: AiGift = {
+		id: 'mock-gift-welcome',
+		audience: 'all',
+		appId: null,
+		title: 'Welcome gift',
+		message: 'A small thank-you from the team.',
+		amountUnits: '1000',
+		maxClaims: null,
+		claimedCount: 0,
+		remainingClaims: null,
+		startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+		expiresAt: null,
+		status: 'active',
+		createdAt: new Date().toISOString()
+	};
 
 	async listModels() {
 		return [
@@ -142,6 +161,29 @@ export class MockAdapter implements AiProviderAdapter, AiBillingAdapter {
 	async submitSlip(id: string): Promise<AiSlipResult> {
 		this.orderPolls.set(id, 0);
 		return { status: 'manual_review', autoApproved: false };
+	}
+
+	async gifts(): Promise<AiGiftsResponse> {
+		return { gifts: [this.demoGift], claimed: [] };
+	}
+
+	async claimGift(id: string): Promise<AiGiftClaimResult> {
+		if (id !== this.demoGift.id) {
+			throw new Error('Mock gift not found');
+		}
+		return {
+			gift: this.demoGift,
+			claim: {
+				id: 'mock-gift-claim',
+				giftId: id,
+				amountUnits: this.demoGift.amountUnits,
+				ledgerId: null,
+				claimedAt: new Date().toISOString()
+			},
+			applied: true,
+			balanceUnits: '1120',
+			scope: 'personal'
+		};
 	}
 
 	async transcribe(): Promise<{ text: string }> {

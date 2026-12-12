@@ -12,6 +12,10 @@
 		sfxCues: MemeSfxCue[];
 		/** Source color look (remix wire `l`) — applied on arrival. */
 		lookId?: MemeLookId;
+		/** Strength of that look (wire `li`, percent) — missing = full. */
+		lookIntensity?: number;
+		/** Manual colour correction (wire `ad`) — missing = neutral. */
+		adjust?: unknown;
 		relays?: string[];
 		/** Source image layers (remix wire `g`) — optional, older events lack it. */
 		imageLayers?: RemixLayerRef[];
@@ -76,6 +80,8 @@
 	} from '$lib/stores/meme-drafts';
 	import { formatDuration } from '$lib/utils/format';
 	import {
+		DEFAULT_BAR_OPACITY,
+		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAYS,
 		normalizeOverlay,
 		overlayVisibleAt,
@@ -156,6 +162,13 @@
 		type VideoClip
 	} from '$lib/meme/video-clips';
 	import MemeSoundDialog from '$lib/components/bitz/MemeSoundDialog.svelte';
+	import {
+		DEFAULT_ADJUST,
+		composeMediaFilter,
+		isNeutralAdjust,
+		normalizeAdjust,
+		type MemeAdjust
+	} from '$lib/meme/media-filter';
 	import MemeLookPicker from '$lib/components/bitz/MemeLookPicker.svelte';
 	import MemeFxPicker from '$lib/components/bitz/MemeFxPicker.svelte';
 	import MemeZoomPicker from '$lib/components/bitz/MemeZoomPicker.svelte';
@@ -172,6 +185,7 @@
 		type StageRect
 	} from '$lib/meme/stage-marquee';
 	import { exportSettings } from '$lib/stores/export-settings.svelte';
+	import { stepFrames } from '$lib/meme/timecode';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
 	import {
 		composeZoomWithFraming,
@@ -242,6 +256,8 @@
 		canvasFiltersSupported,
 		MEME_LOOKS,
 		memeLookCss,
+		memeLookCssAt,
+		memeLookIntensityOf,
 		memeLookOf,
 		type MemeLookId
 	} from '$lib/meme/look';
@@ -667,9 +683,14 @@
 
 	/** Audition a library sound immediately (store owns the AudioContext).
 	 *  `limitSec` honors a cue's play-length cut so previews match exports. */
-	async function previewSound(sound: LibrarySound, limitSec?: number) {
+	async function previewSound(
+		sound: LibrarySound,
+		limitSec?: number,
+		offsetSec?: number,
+		gain?: number
+	) {
 		stopSfxPreview();
-		await soundIO.preview(sound, limitSec);
+		await soundIO.preview(sound, limitSec, offsetSec ?? 0, gain ?? 1);
 	}
 
 	/** Measure a candidate audio blob by decoding it. */
@@ -893,7 +914,12 @@
 	// ---- "Look" color presets (user request 2026-08-23) -----------------------
 	let lookMenuId = `meme-look-${Math.random().toString(36).slice(2, 8)}`;
 	let lookId = $state<MemeLookId>('none');
-	const lookCss = $derived(memeLookCss(lookId));
+	/** Strength of the selected look (0–1). The chain is scaled toward no-op,
+	 *  so preview and export stay one string apart. */
+	let lookIntensity = $state(1);
+	/** Manual brightness/contrast/saturation fix-up, applied after the grade. */
+	let adjust = $state<MemeAdjust>({ ...DEFAULT_ADJUST });
+	const lookCss = $derived(composeMediaFilter(memeLookCssAt(lookId, lookIntensity), adjust));
 	const looksAvailable = $derived(canvasFiltersSupported());
 
 	// ---- frame-FX track (Meme Pack V1 Layer 2) ----------------------------------
@@ -1111,7 +1137,7 @@
 			mediaKind,
 			durationSec: timelineDurationSec,
 			artboard: artboardId,
-			look: lookId,
+			look: `${lookIntensity === 1 ? lookId : `${lookId}@${Math.round(lookIntensity * 100)}%`}${isNeutralAdjust(adjust) ? '' : ` (adjust ${Math.round(adjust.brightness * 100)}/${Math.round(adjust.contrast * 100)}/${Math.round(adjust.saturation * 100)})`}`,
 			trim: { startSec: trimStartSec, endSec: trimEndSec ?? timelineDurationSec },
 			playbackRate,
 			captions,
@@ -1207,6 +1233,7 @@
 				changed = true;
 			} else if (change.op === 'look') {
 				lookId = change.lookId;
+				lookIntensity = 1;
 				changed = true;
 			} else if (change.op === 'zoom') {
 				const next = normalizeZoomWindows([...zoomWindows, ...change.windows]);
@@ -1745,9 +1772,15 @@
 			if (!crossed && !startsNow) continue;
 			if (cue.sfx === CUSTOM_SOUND_KEY) {
 				const sound = soundLibrary.list.find((s) => s.id === cue.soundId);
-				if (sound) void previewSound(sound, cue.durationMs ? cue.durationMs / 1000 : undefined);
+				if (sound)
+					void previewSound(
+						sound,
+						cue.durationMs ? cue.durationMs / 1000 : undefined,
+						(cue.offsetMs ?? 0) / 1000,
+						cue.gain ?? 1
+					);
 			} else {
-				previewSfx(cue.sfx, cue.durationMs);
+				previewSfx(cue.sfx, cue.durationMs, cue.offsetMs, cue.gain ?? 1);
 			}
 		}
 	});
@@ -3035,6 +3068,8 @@
 		trimStartSec: number;
 		trimEndSec: number | null;
 		lookId: MemeLookId;
+		lookIntensity: number;
+		adjust: MemeAdjust;
 		mediaZoom: number;
 		mediaPanX: number;
 		mediaPanY: number;
@@ -3064,6 +3099,8 @@
 			trimStartSec,
 			trimEndSec,
 			lookId,
+			lookIntensity,
+			adjust,
 			mediaZoom,
 			mediaPanX,
 			mediaPanY,
@@ -3092,6 +3129,8 @@
 		trimStartSec = plain.trimStartSec;
 		trimEndSec = plain.trimEndSec;
 		lookId = plain.lookId;
+		lookIntensity = plain.lookIntensity ?? 1;
+		adjust = normalizeAdjust(plain.adjust);
 		mediaZoom = plain.mediaZoom;
 		mediaPanX = plain.mediaPanX;
 		mediaPanY = plain.mediaPanY;
@@ -3133,6 +3172,11 @@
 		void trimStartSec;
 		void trimEndSec;
 		void lookId;
+		// The strength slider changes nothing else, so without this dependency a
+		// dialled-back grade was invisible to the recorder and one undo jumped
+		// past the look pick entirely.
+		void lookIntensity;
+		void adjust;
 		void mediaZoom;
 		void mediaPanX;
 		void mediaPanY;
@@ -3723,15 +3767,34 @@
 		return Math.max(10, overlay.size * height);
 	}
 
-	/** One styling expression for real overlays and AI ghost previews. */
+	/** One styling expression for real overlays and AI ghost previews.
+	 *  Mirrors `paintOverlay`: the element is anchored at (x,y) and `translate`
+	 *  carries the alignment, the outline scales with the font size, and the
+	 *  bar uses the same colour rule + opacity as the export. */
 	function overlayCss(overlay: MemeTextOverlay): string {
+		const px = overlayPx(overlay);
+		const align = overlay.align ?? 'center';
+		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
+		// 8-neighbour offset ring ≈ canvas strokeText (which centres the line).
+		const edge = Math.max(1, (px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH)) / 2);
 		const shadow = overlay.stroke
-			? 'text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8);'
+			? `text-shadow:${[
+					[-1, -1],
+					[1, -1],
+					[-1, 1],
+					[1, 1],
+					[0, -1],
+					[0, 1],
+					[-1, 0],
+					[1, 0]
+				]
+					.map(([dx, dy]) => `${dx! * edge}px ${dy! * edge}px 0 #000`)
+					.join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
 			: '';
 		const bar = overlay.bar
-			? 'background: rgba(0,0,0,0.55); border-radius: 0.25em; padding: 0.1em 0.35em;'
+			? `background:${overlay.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})` : `rgba(255,255,255,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})`}; border-radius: 0.25em; padding: 0.1em 0.35em;`
 			: '';
-		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${overlayPx(overlay)}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
+		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`
@@ -3750,6 +3813,8 @@
 		mediaKind = null;
 		meta = null;
 		resetGif();
+		lookIntensity = 1;
+		adjust = { ...DEFAULT_ADJUST };
 		sfxCues = [];
 		overlays = [];
 		zoomWindows = [];
@@ -4022,6 +4087,8 @@
 		mediaKind = null;
 		meta = null;
 		resetGif();
+		lookIntensity = 1;
+		adjust = { ...DEFAULT_ADJUST };
 		sfxCues = [];
 		overlays = [];
 		zoomWindows = [];
@@ -4085,7 +4152,10 @@
 		const applied = applyRemixPayload({
 			overlays: handoff.overlays,
 			sfxCues: handoff.sfxCues,
-			...(handoff.lookId && handoff.lookId !== 'none' ? { lookId: handoff.lookId } : {}),
+			...(handoff.lookId && handoff.lookId !== 'none'
+				? { lookId: handoff.lookId, lookIntensity: handoff.lookIntensity }
+				: {}),
+			...(handoff.adjust ? { adjust: normalizeAdjust(handoff.adjust) } : {}),
 			...(handoff.imageLayers?.length ? { imageLayers: handoff.imageLayers } : {}),
 			...(handoff.zoomWindows?.length ? { zoomWindows: handoff.zoomWindows } : {}),
 			...(handoff.fxWindows?.length ? { fxWindows: handoff.fxWindows } : {}),
@@ -4107,7 +4177,11 @@
 		selectedId = overlays[0]?.id ?? null;
 		// The source's color look rides the handoff (wire `l`) — apply it so the
 		// remix starts where the original ended up, WYSIWYG with its export.
-		if (applied.lookId !== 'none') lookId = applied.lookId;
+		if (applied.lookId !== 'none') {
+			lookId = applied.lookId;
+			lookIntensity = applied.lookIntensity;
+		}
+		adjust = applied.adjust;
 		remixSource = { eventId: handoff.eventId, pubkey: handoff.pubkey, relays: handoff.relays };
 		remixLabel = handoff.label || 'a bitz';
 		// S-013: automatic attribution — credit the source author on publish.
@@ -4446,6 +4520,8 @@
 			destination: destinations[0] ?? 'bitz',
 			destinations,
 			lookId,
+			lookIntensity,
+			adjust,
 			// Expert cuts export as the clip list, so the slot must carry it. The
 			// trim window stored alongside is the CLIP ENVELOPE (min start / max
 			// end) so surfaces that don't understand clips (mobile) still open a
@@ -4506,6 +4582,8 @@
 			sensitive = slot.sensitive;
 			destinations = slot.destinations?.length ? [...slot.destinations] : [slot.destination];
 			lookId = memeLookOf(slot.lookId);
+			lookIntensity = memeLookIntensityOf(slot.lookIntensity);
+			adjust = normalizeAdjust(slot.adjust);
 			selectedId = overlays[0]?.id ?? null;
 			selectedDrawingGroupId = drawingGroups[0]?.id ?? null;
 			timingId = null;
@@ -4713,8 +4791,9 @@
 	}
 
 	/** Audition one recipe immediately so placement isn't guesswork. An
-	 *  optional `limitMs` plays only the cue's cut of the recipe. */
-	function previewSfx(sfx: MemeSfxId, limitMs?: number, offsetMs?: number) {
+	 *  optional `limitMs`/`offsetMs` plays only the cue's cut of the recipe and
+	 *  `gain` mirrors the cue's level — the audition must match the export. */
+	function previewSfx(sfx: MemeSfxId, limitMs?: number, offsetMs?: number, gain = 1) {
 		void (async () => {
 			stopSoundPreview();
 			const run = previewSfxRun;
@@ -4729,7 +4808,7 @@
 						id: 'preview',
 						sfx,
 						atMs: 0,
-						gain: 1,
+						gain: Math.min(1, Math.max(0, gain)),
 						...(offsetSec > 0 ? { offsetMs: Math.round(offsetSec * 1000) } : {}),
 						...(limitSec ? { durationMs: Math.round(limitSec * 1000) } : {})
 					}
@@ -5403,7 +5482,8 @@
 						? remixTagsFor(remixSource, {
 								overlays,
 								sfxCues,
-								...(lookId !== 'none' ? { lookId } : {}),
+								...(lookId !== 'none' ? { lookId, lookIntensity } : {}),
+								...(!isNeutralAdjust(adjust) ? { adjust } : {}),
 								imageLayers,
 								zoomWindows,
 								fxWindows,
@@ -5698,6 +5778,30 @@
 		scrubPreview(base + deltaSec);
 	}
 
+	/** Current playhead on the clock the nudge keys read (source time in trim
+	 *  mode, export time in expert mode). */
+	function playheadClockSec(): number {
+		return mediaKind === 'video' && !expertTimeline
+			? (stageVideo?.currentTime ?? stageSeconds)
+			: stageSeconds;
+	}
+
+	/**
+	 * Frame-accurate transport (`,`/`.` and the timeline's step buttons).
+	 * Snapping to the EXPORT grid is what makes a trim repeatable: a reaction
+	 * face is one frame, and ±0.1s used to be three frames of error at 30fps.
+	 */
+	function stepPlayheadFrames(delta: number): void {
+		if (!timelineActive) return;
+		scrubPreview(stepFrames(playheadClockSec(), delta, exportSettings.fps));
+	}
+
+	/** Home/End: jump to the window start / end (standard NLE convention). */
+	function jumpPlayheadToEdge(edge: 'start' | 'end'): void {
+		if (!timelineActive) return;
+		scrubPreview(edge === 'start' ? 0 : editorTimelineDurationSec);
+	}
+
 	/** Studio keyboard layer (both modes): Space = play/pause, ←/→ = nudge the
 	 *  playhead (Shift = 10×), 1–9 = audition + cue the nth synth sound at the
 	 *  playhead, ⌘/Ctrl+Enter = publish. Keys stay inert while typing, while a
@@ -5844,6 +5948,19 @@
 			nudgePlayhead(event.key === 'ArrowLeft' ? -unit : unit);
 			return;
 		}
+		// Frame-accurate jog: `,` / `.` step one frame on the export grid,
+		// ⇧ for ten (the same buttons sit in the timeline transport).
+		if (event.key === ',' || event.key === '.') {
+			event.preventDefault();
+			const frames = (event.key === ',' ? -1 : 1) * (event.shiftKey ? 10 : 1);
+			stepPlayheadFrames(frames);
+			return;
+		}
+		if (event.key === 'Home' || event.key === 'End') {
+			event.preventDefault();
+			jumpPlayheadToEdge(event.key === 'Home' ? 'start' : 'end');
+			return;
+		}
 		if (event.key === 'm' || event.key === 'M') {
 			event.preventDefault();
 			togglePreviewSound();
@@ -5950,8 +6067,17 @@
 					? draft.clips
 							.map((raw) => {
 								if (!raw || typeof raw !== 'object') return null;
-								const row = raw as { id?: unknown; startSec?: unknown; endSec?: unknown };
-								const clip = makeVideoClip(Number(row.startSec), Number(row.endSec));
+								const row = raw as {
+									id?: unknown;
+									startSec?: unknown;
+									endSec?: unknown;
+									freezeSec?: unknown;
+								};
+								const clip = makeVideoClip(
+									Number(row.startSec),
+									Number(row.endSec),
+									Number(row.freezeSec)
+								);
 								if (clip && typeof row.id === 'string' && row.id.trim())
 									clip.id = row.id.slice(0, 64);
 								return clip;
@@ -5975,6 +6101,8 @@
 				sensitive = draft.sensitive;
 				destinations = draft.destinations?.length ? [...draft.destinations] : [draft.destination];
 				lookId = memeLookOf(draft.lookId);
+				lookIntensity = memeLookIntensityOf(draft.lookIntensity);
+				adjust = normalizeAdjust(draft.adjust);
 				if (draft.mediaTransform) {
 					mediaZoom = Math.min(4, Math.max(1, draft.mediaTransform.scale || 1));
 					mediaPanX = Math.min(1, Math.max(-1, draft.mediaTransform.x || 0));
@@ -6043,6 +6171,8 @@
 			destinations,
 			selectedId,
 			lookId,
+			lookIntensity,
+			adjust,
 			framing: { scale: mediaZoom, x: mediaPanX, y: mediaPanY },
 			fxWindows,
 			speedWindows,
@@ -6066,6 +6196,8 @@
 					destinations: snapshot.destinations,
 					selectedId: snapshot.selectedId,
 					lookId: snapshot.lookId,
+					lookIntensity: snapshot.lookIntensity,
+					adjust: snapshot.adjust,
 					sfxCues: snapshot.sfxCues,
 					imageLayers: snapshot.imageLayers,
 					drawingGroups: snapshot.drawingGroups,
@@ -6570,7 +6702,7 @@
 													type="button"
 													data-stage-object="overlay"
 													onpointerdown={(e) => onOverlayPointerDown(e, overlay)}
-													class="absolute max-w-[94%] -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-md px-1 text-center leading-[1.12] font-bold whitespace-pre-wrap {isSelectedRef(
+													class="absolute max-w-[94%] cursor-grab rounded-md px-1 leading-[1.12] font-bold whitespace-pre-wrap {isSelectedRef(
 														'overlay',
 														overlay.id
 													)
@@ -6588,7 +6720,7 @@
 										     suggestion. Pointer-events off, never exported. -->
 										{#each aiPreviewOverlays as overlay (overlay.id)}
 											<div
-												class="pointer-events-none absolute max-w-[94%] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-dashed border-warm-500/70 px-1 text-center leading-[1.12] font-bold whitespace-pre-wrap opacity-85"
+												class="pointer-events-none absolute max-w-[94%] rounded-md border-2 border-dashed border-warm-500/70 px-1 leading-[1.12] font-bold whitespace-pre-wrap opacity-85"
 												style={overlayCss(overlay)}
 											>
 												{overlay.caps ? overlay.text.toUpperCase() : overlay.text}
@@ -6778,13 +6910,30 @@
 								onMove={(direction) => {
 									if (selectedClipId) videoClips = moveClip(videoClips, selectedClipId, direction);
 								}}
+								rate={playbackRate}
+								{speedWindows}
+								onFreeze={(clipId, freezeSec) => {
+									videoClips = videoClips.map((item) =>
+										item.id === clipId
+											? freezeSec > 0
+												? { ...item, freezeSec }
+												: (() => {
+														const { freezeSec: _drop, ...rest } = item;
+														void _drop;
+														return rest;
+													})()
+											: item
+									);
+								}}
 							/>
 						{/if}
 						<MemeTimeline
 							durationSec={editorTimelineDurationSec}
 							seconds={editorTimelineSeconds}
 							playing={previewPlaying}
+							fps={exportSettings.fps}
 							onPlayPause={togglePreview}
+							onStepFrame={stepPlayheadFrames}
 							onScrub={scrubTimeline}
 							soundOn={previewSoundOn}
 							onToggleSound={togglePreviewSound}
@@ -7799,7 +7948,21 @@
 							{:else if activeTool === 'look'}
 								<!-- Looks: color grades for the base media (preview = CSS filter,
 								     export = ctx.filter — WYSIWYG). -->
-								<MemeLookPicker inline id={lookMenuId} {lookId} onPick={(id) => (lookId = id)} />
+								<MemeLookPicker
+									inline
+									id={lookMenuId}
+									{lookId}
+									intensity={lookIntensity}
+									onPick={(id) => {
+										lookId = id;
+										// A new grade starts at full strength; the strength
+										// slider then dials THIS look.
+										lookIntensity = 1;
+									}}
+									onIntensity={(value) => (lookIntensity = value)}
+									{adjust}
+									onAdjust={(value) => (adjust = value)}
+								/>
 							{:else if activeTool === 'fx'}
 								<!-- Frame-FX picker (Meme Pack V1 Layer 2): timed windows of
 								     glitch/flash/shake/… burned into every export + remix wire. -->

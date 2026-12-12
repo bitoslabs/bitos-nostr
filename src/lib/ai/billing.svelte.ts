@@ -10,6 +10,8 @@ import {
 	AiError,
 	type AiBillingAdapter,
 	type AiCreditPack,
+	type AiGift,
+	type AiGiftClaim,
 	type AiOrder,
 	type AiPacksResponse,
 	type AiPaymentMethods
@@ -34,6 +36,15 @@ function asBillingAdapter(): AiBillingAdapter {
 		typeof adapter.submitSlip !== 'function'
 	) {
 		throw new AiError('provider_unavailable', 'Top-ups are only available on the built-in AI.');
+	}
+	return adapter as AiBillingAdapter;
+}
+
+/** Gifts are additive; an older service without them must not break top-ups. */
+function asGiftAdapter(): AiBillingAdapter {
+	const adapter = createAdapter() as Partial<AiBillingAdapter>;
+	if (typeof adapter.gifts !== 'function' || typeof adapter.claimGift !== 'function') {
+		throw new AiError('provider_unavailable', 'Gifts are only available on the built-in AI.');
 	}
 	return adapter as AiBillingAdapter;
 }
@@ -78,6 +89,12 @@ class AiBillingStore {
 	qrString = $state<string | null>(null);
 	slipBusy = $state(false);
 
+	gifts = $state<AiGift[]>([]);
+	claimedGifts = $state<AiGiftClaim[]>([]);
+	giftsLoading = $state(false);
+	claimingGiftId = $state<string | null>(null);
+	giftError = $state<string | null>(null);
+
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private polls = 0;
 	private idempotencyKey: string | null = null;
@@ -116,7 +133,7 @@ class AiBillingStore {
 
 	async openSheet(): Promise<void> {
 		this.open = true;
-		await this.load();
+		await Promise.all([this.load(), this.loadGifts()]);
 	}
 
 	close(): void {
@@ -128,6 +145,8 @@ class AiBillingStore {
 		this.error = null;
 		this.creating = false;
 		this.idempotencyKey = null;
+		this.claimingGiftId = null;
+		this.giftError = null;
 	}
 
 	/** Fetch packs once per sheet open (payment rails can change server-side). */
@@ -149,6 +168,48 @@ class AiBillingStore {
 			this.error = error instanceof Error ? error.message : 'Could not load credit packs.';
 		} finally {
 			this.loading = false;
+		}
+	}
+
+	/** Gifts are optional and must never block the top-up sheet. */
+	async loadGifts(): Promise<void> {
+		if (this.giftsLoading) return;
+		this.giftsLoading = true;
+		this.giftError = null;
+		try {
+			const adapter = asGiftAdapter();
+			const response = await adapter.gifts();
+			this.gifts = response.gifts;
+			this.claimedGifts = response.claimed;
+		} catch (error) {
+			this.giftError = error instanceof Error ? error.message : 'Could not load gifts.';
+		} finally {
+			this.giftsLoading = false;
+		}
+	}
+
+	async claimGift(id: string): Promise<void> {
+		if (this.claimingGiftId) return;
+		const gift = this.gifts.find((item) => item.id === id);
+		if (!gift) return;
+		this.claimingGiftId = id;
+		this.giftError = null;
+		try {
+			const adapter = asGiftAdapter();
+			const result = await adapter.claimGift(id);
+			this.gifts = this.gifts.filter((item) => item.id !== id);
+			this.claimedGifts = [result.claim, ...this.claimedGifts.filter((item) => item.giftId !== id)];
+			aiSession.balanceUnits = result.balanceUnits;
+			toasts.success(
+				result.applied
+					? `Gift claimed — ${Number(result.claim.amountUnits).toLocaleString()} credits added.`
+					: 'Gift already claimed.',
+				3500
+			);
+		} catch (error) {
+			this.giftError = error instanceof Error ? error.message : 'Could not claim that gift.';
+		} finally {
+			this.claimingGiftId = null;
 		}
 	}
 

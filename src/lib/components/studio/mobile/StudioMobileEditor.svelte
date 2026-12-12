@@ -26,6 +26,7 @@
 	import { MemeBatchQueue } from '$lib/stores/meme-batch-queue.svelte';
 	import { powEstimateLabel, powPrefs } from '$lib/stores/pow-prefs.svelte';
 	import { exportSettings } from '$lib/stores/export-settings.svelte';
+	import { formatTimecode, snapToFrame, stepFrames } from '$lib/meme/timecode';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
 	import {
 		SPLIT_ROLES,
@@ -68,7 +69,11 @@
 	} from '$lib/meme/drawing';
 	import type { StudioSoundSeed } from '$lib/stores/studio-handoff.svelte';
 	import {
+		CAPTION_ALIGNS,
+		CAPTION_POSITIONS,
 		CUSTOM_SOUND_KEY,
+		DEFAULT_BAR_OPACITY,
+		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAYS,
 		MAX_SFX_CUES,
 		MEME_COLORS,
@@ -94,7 +99,22 @@
 	import NoteZapDialog from '$lib/components/feed/NoteZapDialog.svelte';
 	import { soundIO } from '$lib/stores/meme-sound-io.svelte';
 	import { libraryDecodeSound } from '$lib/meme/suggestion-audio';
-	import { MEME_LOOKS, memeLookCss, memeLookOf, type MemeLookId } from '$lib/meme/look';
+	import {
+		MEME_LOOKS,
+		memeLookCss,
+		memeLookCssAt,
+		memeLookIntensityOf,
+		memeLookOf,
+		type MemeLookId
+	} from '$lib/meme/look';
+	import {
+		ADJUST_RANGE,
+		DEFAULT_ADJUST,
+		composeMediaFilter,
+		isNeutralAdjust,
+		normalizeAdjust,
+		type MemeAdjust
+	} from '$lib/meme/media-filter';
 	import { STICKER_PACKS, isStickerOverlay, makeSticker, searchStickers } from '$lib/meme/stickers';
 	import { stickerRecents } from '$lib/stores/sticker-recents.svelte';
 	import {
@@ -115,6 +135,7 @@
 	import { exportErrorMessage } from '$lib/meme/export-support';
 	import {
 		clipExportWindows,
+		clipFreezeSec,
 		clipsExportDurationSec,
 		makeVideoClip,
 		moveClip,
@@ -299,10 +320,20 @@
 
 	/** Meme look (CSS filter) applied to the source media, not the captions. */
 	let lookId = $state<MemeLookId>('none');
+	/** Strength of that look (0–1): the chain is scaled toward no-op so the
+	 *  stage preview and the export read the exact same string. */
+	let lookIntensity = $state(1);
+	/** Manual brightness/contrast/saturation fix-up, applied after the grade. */
+	let adjust = $state<MemeAdjust>({ ...DEFAULT_ADJUST });
+	/** ONE media filter string for the stage preview and every export path. */
+	const lookCss = $derived(composeMediaFilter(memeLookCssAt(lookId, lookIntensity), adjust));
 	/** Video window (seconds) + speed — the same fields MemeSlot persists. */
 	let trimStart = $state(0);
 	let trimEnd = $state<number | null>(null);
 	let playbackRate = $state(1);
+	/** One frame on the export grid — the trim sliders move by this, so a cut
+	 *  lands on a real frame instead of a rounded tenth of a second. */
+	const frameStepSec = $derived(1 / exportSettings.fps);
 	/** Expert clip sequence (split / delete / reorder). Mobile keeps the
 	 *  SOURCE clock for its playhead; the list is the edit list, so deleted
 	 *  ranges are skipped during playback and never exported. `trimStart`/
@@ -633,6 +664,7 @@
 			stageMediaFile(new File([blob], `blank-${Date.now()}.png`, { type: 'image/png' }));
 			// A blank canvas IS the layout — keep everything editable on top.
 			lookId = 'none';
+			adjust = { ...DEFAULT_ADJUST };
 			zoomWindows = [];
 			fxWindows = [];
 			speedWindows = [];
@@ -768,6 +800,8 @@
 		trimEnd: number | null;
 		playbackRate: number;
 		lookId: MemeLookId;
+		lookIntensity: number;
+		adjust: MemeAdjust;
 		clips: VideoClip[];
 		clipMode: boolean;
 		selectedClipId: string | null;
@@ -1016,6 +1050,8 @@
 		// wire (`l`/`z`/`f`/`s`) — a desktop meme's zoom/fx/speed survives a
 		// mobile remix instead of silently vanishing from the lineage.
 		lookId = memeLookOf(handoff.lookId);
+		lookIntensity = memeLookIntensityOf(handoff.lookIntensity);
+		adjust = normalizeAdjust(handoff.adjust);
 		zoomWindows = normalizeZoomWindows(handoff.zoomWindows ?? []);
 		fxWindows = normalizeFxWindows(handoff.fxWindows ?? []);
 		speedWindows = normalizeSpeedWindows(handoff.speedWindows ?? []);
@@ -1062,6 +1098,8 @@
 		imageLayers = slot.imageLayers.map((l) => ({ ...l }));
 		for (const layer of imageLayers) void cacheLayerAssets(layer.src);
 		lookId = memeLookOf(slot.lookId);
+		lookIntensity = memeLookIntensityOf(slot.lookIntensity);
+		adjust = normalizeAdjust(slot.adjust);
 		zoomWindows = normalizeZoomWindows(slot.zoomWindows ?? []);
 		fxWindows = normalizeFxWindows(slot.fxWindows ?? []);
 		speedWindows = normalizeSpeedWindows(slot.speedWindows ?? []);
@@ -1219,6 +1257,8 @@
 			destinations,
 			selectedId,
 			lookId,
+			lookIntensity,
+			adjust,
 			mediaTransform: { scale: zoom, x: pan.x, y: pan.y },
 			sfxCues,
 			imageLayers,
@@ -1267,6 +1307,8 @@
 		trimStart = Math.max(0, draft.trimStartSec ?? 0);
 		trimEnd = draft.trimEndSec ?? null;
 		playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
+		lookIntensity = memeLookIntensityOf(draft.lookIntensity);
+		adjust = normalizeAdjust(draft.adjust);
 		clips = parseClips(draft.clips);
 		clipMode = clips.length > 0;
 		selectedClipId = clips[0]?.id ?? null;
@@ -1456,9 +1498,19 @@
 		haptic();
 	}
 
-	/** Audition a cue exactly as it will play (in-point + cut length). */
+	/** Per-cue level (0–1) — mobile parity with the desktop ±25% stepper, and
+	 *  the value the export mix multiplies the sound by. */
+	function setCueGain(id: string, gain: number): void {
+		const next = Math.min(1, Math.max(0, Math.round(gain * 100) / 100));
+		sfxCues = sfxCues.map((cue) => (cue.id === id ? { ...cue, gain: next } : cue));
+	}
+
+	/** Audition a cue exactly as it will play — in-point, cut length AND level,
+	 *  because previewing at full gain while the export applies `cue.gain`
+	 *  makes placement feel arbitrary. */
 	function previewCueSound(cue: MemeSfxCue): void {
 		const limitSec = cue.durationMs ? cue.durationMs / 1000 : undefined;
+		const gain = cue.gain ?? 1;
 		if (cue.sfx !== CUSTOM_SOUND_KEY) {
 			void (async () => {
 				const { renderSfxTrack, scheduleSfx, SFX_RECIPES } = await import('$lib/meme/sfx');
@@ -1473,7 +1525,7 @@
 							id: 'preview',
 							sfx: cue.sfx,
 							atMs: 0,
-							gain: 1,
+							gain,
 							...(offsetSec > 0 ? { offsetMs: Math.round(offsetSec * 1000) } : {}),
 							...(limitSec ? { durationMs: Math.round(limitSec * 1000) } : {})
 						}
@@ -1493,7 +1545,7 @@
 			return;
 		}
 		const sound = soundLibrary.list.find((item) => item.id === cue.soundId);
-		if (sound) void soundIO.preview(sound, limitSec, (cue.offsetMs ?? 0) / 1000);
+		if (sound) void soundIO.preview(sound, limitSec, (cue.offsetMs ?? 0) / 1000, gain);
 	}
 
 	function previewSfx(sfx: MemeSfxId) {
@@ -1531,6 +1583,8 @@
 			trimEnd,
 			playbackRate,
 			lookId,
+			lookIntensity,
+			adjust,
 			clips: clips.map((clip) => ({ ...clip })),
 			clipMode,
 			selectedClipId
@@ -1548,6 +1602,8 @@
 		trimEnd = state.trimEnd;
 		playbackRate = state.playbackRate;
 		lookId = state.lookId;
+		lookIntensity = state.lookIntensity ?? 1;
+		adjust = normalizeAdjust(state.adjust);
 		clips = state.clips.map((clip) => ({ ...clip }));
 		clipMode = state.clipMode;
 		selectedClipId = state.selectedClipId;
@@ -1629,7 +1685,7 @@
 			mediaKind,
 			durationSec: duration,
 			artboard: artboardId,
-			look: lookId,
+			look: `${lookIntensity === 1 ? lookId : `${lookId}@${Math.round(lookIntensity * 100)}%`}${isNeutralAdjust(adjust) ? '' : ` (adjust ${Math.round(adjust.brightness * 100)}/${Math.round(adjust.contrast * 100)}/${Math.round(adjust.saturation * 100)})`}`,
 			trim: { startSec: trimStart, endSec: trimEnd ?? duration },
 			playbackRate,
 			captions,
@@ -2276,6 +2332,7 @@
 			else if (file.type === 'image/gif') setMode('gif');
 			else setMode('image');
 			lookId = 'none';
+			adjust = { ...DEFAULT_ADJUST };
 			zoomWindows = [];
 			fxWindows = [];
 			speedWindows = [];
@@ -2493,12 +2550,9 @@
 			const crossed = cue.atMs > prev && cue.atMs <= cur;
 			const startsNow = cue.atMs === 0 && prev === 0 && cur > 0;
 			if (!crossed && !startsNow) continue;
-			if (cue.sfx === CUSTOM_SOUND_KEY) {
-				const sound = soundLibrary.list.find((s) => s.id === cue.soundId);
-				if (sound) void previewSound(sound);
-			} else {
-				previewSfx(cue.sfx as MemeSfxId);
-			}
+			// Same path as the cue's audition button: in-point, cut length and
+			// level all match what the export burns.
+			previewCueSound(cue);
 		}
 	});
 
@@ -2575,6 +2629,35 @@
 		if (gif) gifPlaying = false;
 		seekPlayhead(currentTime + deltaSec);
 		haptic(10);
+	}
+
+	/** Frame jog: one press = one frame on the EXPORT grid (Settings → fps).
+	 *  A reaction face is a single frame, so ±0.5s steps could never land on
+	 *  it — this is the precision control the trim sheet's sliders lack. */
+	function stepPlayheadFrames(delta: number) {
+		if (gif) gifPlaying = false;
+		seekPlayhead(stepFrames(currentTime, delta, exportSettings.fps));
+		haptic(8);
+	}
+
+	/**
+	 * Park the IN or OUT point at the playhead — the way an NLE trims, and far
+	 * more precise than dragging a slider on a phone. The 0.5s floor stays
+	 * because the render/cue paths assume a window long enough for one cue.
+	 */
+	function setTrimEdge(edge: 'start' | 'end') {
+		if (duration <= 0 || clipMode) return;
+		const at = snapToFrame(Math.min(duration, Math.max(0, currentTime)), exportSettings.fps);
+		snapshot();
+		if (edge === 'start') {
+			trimStart = Math.min(at, (trimEnd ?? duration) - 0.5);
+			if (videoEl) videoEl.currentTime = trimStart;
+			toasts.info(`In point ${formatTimecode(trimStart, exportSettings.fps)}`);
+		} else {
+			trimEnd = Math.max(trimStart + 0.5, Math.min(duration, at));
+			toasts.info(`Out point ${formatTimecode(trimEnd, exportSettings.fps)}`);
+		}
+		haptic();
 	}
 
 	/** Stop: pause + rewind to the window start (video) / 0 (GIF loop). */
@@ -2696,13 +2779,40 @@
 		const out: VideoClip[] = [];
 		for (const item of raw.slice(0, 32)) {
 			if (!item || typeof item !== 'object') continue;
-			const row = item as { id?: unknown; startSec?: unknown; endSec?: unknown };
-			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec));
+			const row = item as {
+				id?: unknown;
+				startSec?: unknown;
+				endSec?: unknown;
+				freezeSec?: unknown;
+			};
+			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec));
 			if (!clip) continue;
 			if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
 			out.push(clip);
 		}
 		return out;
+	}
+
+	/** The clip the trim sheet's freeze/delete/move buttons act on. */
+	const selectedClip = $derived(clips.find((clip) => clip.id === selectedClipId) ?? null);
+
+	/** Hold the selected clip's last frame for `freezeSec` (0 clears it). */
+	function setClipFreeze(freezeSec: number): void {
+		const id = selectedClipId;
+		if (!id) return;
+		if ((clips.find((clip) => clip.id === id)?.freezeSec ?? 0) === freezeSec) return;
+		snapshot();
+		clips = clips.map((clip) => {
+			if (clip.id !== id) return clip;
+			if (freezeSec <= 0) {
+				const { freezeSec: _drop, ...rest } = clip;
+				void _drop;
+				return rest;
+			}
+			return { ...clip, freezeSec };
+		});
+		haptic();
+		toasts.info(freezeSec > 0 ? `Holds ${freezeSec}s on the last frame` : 'Freeze removed');
 	}
 
 	function enableClips(): void {
@@ -2846,7 +2956,7 @@
 				el.height = h;
 			}
 			ctx.clearRect(0, 0, w, h);
-			const look = memeLookCss(lookId);
+			const look = lookCss;
 			if (look !== 'none') ctx.filter = look;
 			// Zoom punches compose onto the framing at the playhead (WYSIWYG).
 			paintGifFrameAt(
@@ -3021,6 +3131,8 @@
 			destination: destinations[0] ?? 'bitz',
 			destinations,
 			lookId,
+			lookIntensity,
+			adjust,
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
 			playbackRate,
@@ -3159,6 +3271,7 @@
 		overlays = [];
 		selectedId = null;
 		lookId = 'none';
+		adjust = { ...DEFAULT_ADJUST };
 		trimStart = 0;
 		trimEnd = null;
 		playbackRate = 1;
@@ -3377,7 +3490,7 @@
 			gif: null,
 			stageImg: img,
 			stageVideo: null,
-			lookCss: memeLookCss(lookId),
+			lookCss: lookCss,
 			// The framing the preview shows (zoom gesture + pan) is the framing
 			// the export burns — never an identity stub (WYSIWYG).
 			mediaTransform,
@@ -3415,7 +3528,7 @@
 					gif: null,
 					stageImg: img,
 					stageVideo: null,
-					lookCss: memeLookCss(lookId),
+					lookCss: lookCss,
 					mediaTransform,
 					// Static base: fx run on the sound-meme's export clock —
 					// windows fire at their times as the timeline advances.
@@ -3449,7 +3562,7 @@
 				? targetSize({ width: decoded.width, height: decoded.height })
 				: renderTarget
 		);
-		const look = memeLookCss(lookId);
+		const look = lookCss;
 		const frames: GifEncodeFrame[] = [];
 		for (const frame of decoded.frames) {
 			const canvas = document.createElement('canvas');
@@ -3502,7 +3615,7 @@
 		const ctx = canvas.getContext('2d');
 		if (!ctx) throw new Error('Canvas is unavailable in this browser');
 		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound);
-		const look = memeLookCss(lookId);
+		const look = lookCss;
 		const file = await recordMeme({
 			canvas,
 			fps: exportSettings.fps,
@@ -3575,7 +3688,7 @@
 			videoBitsPerSecond: exportSettings.videoBitsPerSecond,
 			extraTracks: cueTrack ? [cueTrack] : [],
 			sourceAudio: mediaKind === 'video' ? includeSourceAudio : false,
-			lookCss: memeLookCss(lookId),
+			lookCss: lookCss,
 			imageLayers: renderImageLayers,
 			drawingGroups,
 			bitmaps: layerAssets.bitmaps,
@@ -3628,7 +3741,7 @@
 			gif,
 			stageImg: imgEl,
 			stageVideo: videoEl,
-			lookCss: memeLookCss(lookId),
+			lookCss: lookCss,
 			mediaTransform: composeZoomWithFraming(
 				mediaTransform,
 				zoomTransformAt(zoomWindows, playheadMs())
@@ -3852,7 +3965,8 @@
 										// studio — the next creator in the chain remixes sounds too.
 										sfxCues,
 										// And the color look (wire `l`) — parity with desktop.
-										...(lookId !== 'none' ? { lookId } : {}),
+										...(lookId !== 'none' ? { lookId, lookIntensity } : {}),
+										...(!isNeutralAdjust(adjust) ? { adjust } : {}),
 										// Effect tracks (wire `z`/`f`/`s`) — lineage parity:
 										// a remix made here never drops the source's tracks.
 										...(zoomWindows.length ? { zoomWindows } : {}),
@@ -4027,6 +4141,13 @@
 		]
 	} as Record<EditorMode, { icon: string; label: string; action: () => void }[]>;
 
+	/** Manual correction dials (labels shared by the Looks sheet). */
+	const ADJUST_DIALS = [
+		{ key: 'brightness', label: 'Brightness' },
+		{ key: 'contrast', label: 'Contrast' },
+		{ key: 'saturation', label: 'Saturation' }
+	] as const;
+
 	const FONT_LABELS: Record<MemeFont, string> = {
 		impact: 'Impact',
 		sans: 'Sans',
@@ -4041,11 +4162,32 @@
 		mono: 'var(--font-mono)'
 	};
 
+	/** Mirrors `paintOverlay`: (x,y) is the anchor, `translate` carries the
+	 *  alignment, the outline scales with the font size in em, and the bar
+	 *  follows the text colour + opacity like the export does. */
 	function overlayStyle(o: MemeTextOverlay): string {
+		const align = o.align ?? 'center';
+		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
+		const edge = Math.max(0.01, (o.strokeWidth ?? DEFAULT_STROKE_WIDTH) / 2);
 		const shadow = o.stroke
-			? `text-shadow: 0.05em 0.05em 0 #000, -0.05em -0.05em 0 #000, 0.05em -0.05em 0 #000, -0.05em 0.05em 0 #000, 0.04em 0.08em 0.12em rgba(0,0,0,0.55);`
+			? `text-shadow:${[
+					[-1, -1],
+					[1, -1],
+					[-1, 1],
+					[1, 1],
+					[0, -1],
+					[0, 1],
+					[-1, 0],
+					[1, 0]
+				]
+					.map(([dx, dy]) => `${dx! * edge}em ${dy! * edge}em 0 #000`)
+					.join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
 			: '';
-		return `left:${o.x * 100}%; top:${o.y * 100}%; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${o.bar ? `background:rgba(0,0,0,0.55); border-radius:0.25em; padding:0.08em 0.3em;` : ''} ${shadow}`;
+		const alpha = o.barOpacity ?? DEFAULT_BAR_OPACITY;
+		const bar = o.bar
+			? `background:${o.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`}; border-radius:0.25em; padding:0.08em 0.3em;`
+			: '';
+		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow}`;
 	}
 </script>
 
@@ -4124,9 +4266,7 @@
 					bind:this={videoEl}
 					src={mediaUrl}
 					class="absolute inset-0 size-full object-cover"
-					style="filter: {memeLookCss(
-						lookId
-					)}; transform: scale({previewTransform.scale}) translate({previewCss.x}%, {previewCss.y}%)"
+					style="filter: {lookCss}; transform: scale({previewTransform.scale}) translate({previewCss.x}%, {previewCss.y}%)"
 					playsinline
 					loop
 					autoplay
@@ -4180,9 +4320,7 @@
 					src={mediaUrl}
 					alt="Meme source"
 					draggable="false"
-					style="filter: {memeLookCss(
-						lookId
-					)}; transform: scale({previewTransform.scale}) translate({previewCss.x}%, {previewCss.y}%)"
+					style="filter: {lookCss}; transform: scale({previewTransform.scale}) translate({previewCss.x}%, {previewCss.y}%)"
 					class="absolute inset-0 size-full object-cover"
 					onload={(e) => {
 						const img = e.currentTarget as HTMLImageElement;
@@ -4274,7 +4412,7 @@
 				{#if mediaKind !== 'video' && !gif ? true : overlayVisibleAt(o, Math.round(currentTime * 1000))}
 					<div
 						data-overlay
-						class="absolute z-10 max-w-[94%] -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none text-center leading-[1.1] font-bold whitespace-pre-wrap {isStickerOverlay(
+						class="absolute z-10 max-w-[94%] cursor-grab touch-none leading-[1.1] font-bold whitespace-pre-wrap {isStickerOverlay(
 							o
 						)
 							? ''
@@ -4310,7 +4448,7 @@
 			<!-- AI proposal preview: ghost captions, never exported. -->
 			{#each aiPreviewOverlays as o (o.id)}
 				<div
-					class="pointer-events-none absolute z-10 max-w-[94%] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-dashed border-warm-500/70 px-1 text-center leading-[1.1] font-bold whitespace-pre-wrap opacity-85"
+					class="pointer-events-none absolute z-10 max-w-[94%] rounded-md border-2 border-dashed border-warm-500/70 px-1 leading-[1.1] font-bold whitespace-pre-wrap opacity-85"
 					style={overlayStyle(o)}
 				>
 					{o.caps ? o.text.toUpperCase() : o.text}
@@ -4549,8 +4687,12 @@
 						<Icon name="i-lucide-chevrons-right" class="size-3.5" />
 					</button>
 				</div>
-				<span class="min-w-0 flex-1 text-center font-mono text-[10px] text-warm-500 tabular-nums">
-					{fmtTime(currentTime)} / {fmtTime(duration)}
+				<span
+					class="min-w-0 flex-1 text-center font-mono text-[10px] text-warm-500 tabular-nums"
+					title="Playhead · mm:ss.frames at {exportSettings.fps}fps"
+				>
+					{formatTimecode(currentTime, exportSettings.fps)}
+					<span class="text-white/40">/ {fmtTime(duration)}</span>
 				</span>
 				<span class="flex shrink-0 items-center gap-1.5">
 					<!-- Preview sound (desktop parity): unmutes the stage video AND
@@ -5244,6 +5386,58 @@
 					/>
 				</label>
 
+				<!-- Placement presets (shared safe-area slots). Dragging on the
+				     stage still does the fine work; this is the one-tap start. -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Position
+					</p>
+					<div class="flex gap-2" role="group" aria-label="Caption position">
+						{#each CAPTION_POSITIONS as preset (preset.id)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, { y: preset.y })}
+								aria-pressed={Math.abs(editing.y - preset.y) < 0.04}
+								class="flex-1 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {Math.abs(
+									editing.y - preset.y
+								) < 0.04
+									? 'bg-warm-500 text-white'
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+							>
+								{preset.label}
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				<!-- Alignment (canvas textAlign semantics: x is the anchor). -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Align
+					</p>
+					<div class="flex gap-2" role="group" aria-label="Caption alignment">
+						{#each CAPTION_ALIGNS as value (value)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, { align: value })}
+								aria-pressed={(editing.align ?? 'center') === value}
+								aria-label={`Align ${value}`}
+								class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {(editing.align ??
+									'center') === value
+									? 'bg-warm-500 text-white'
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+							>
+								<Icon name={`i-lucide-align-${value}`} class="size-3.5" />
+								{value}
+							</button>
+						{/each}
+					</div>
+				</div>
+
 				<!-- Style toggles. -->
 				<div class="flex gap-2">
 					<button
@@ -5274,6 +5468,64 @@
 						caps
 					</button>
 				</div>
+
+				<!-- Strength knobs (export parity): the outline width and bar
+				     opacity used to be hard-coded, so the preview could never
+				     match a heavier or lighter lockup. -->
+				{#if editing.stroke || editing.bar}
+					<div class="flex flex-col gap-2 rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
+						{#if editing.stroke}
+							<label class="flex items-center gap-2">
+								<span class="w-16 shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
+									Outline
+								</span>
+								<input
+									type="range"
+									min="0"
+									max="0.2"
+									step="0.01"
+									value={editing.strokeWidth ?? DEFAULT_STROKE_WIDTH}
+									oninput={(e) =>
+										patchOverlay(editing.id, {
+											strokeWidth: Number(e.currentTarget.value)
+										})}
+									aria-label="Outline width"
+									aria-valuetext={`${Math.round((editing.strokeWidth ?? DEFAULT_STROKE_WIDTH) * 500)}%`}
+									class="min-w-0 flex-1 accent-warm-500"
+								/>
+								<span
+									class="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums"
+								>
+									{Math.round((editing.strokeWidth ?? DEFAULT_STROKE_WIDTH) * 500)}%
+								</span>
+							</label>
+						{/if}
+						{#if editing.bar}
+							<label class="flex items-center gap-2">
+								<span class="w-16 shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
+									Bar
+								</span>
+								<input
+									type="range"
+									min="0.1"
+									max="1"
+									step="0.05"
+									value={editing.barOpacity ?? DEFAULT_BAR_OPACITY}
+									oninput={(e) =>
+										patchOverlay(editing.id, { barOpacity: Number(e.currentTarget.value) })}
+									aria-label="Bar opacity"
+									aria-valuetext={`${Math.round((editing.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%`}
+									class="min-w-0 flex-1 accent-warm-500"
+								/>
+								<span
+									class="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums"
+								>
+									{Math.round((editing.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%
+								</span>
+							</label>
+						{/if}
+					</div>
+				{/if}
 
 				<!-- Timing window (desktop caption-list parity): show this caption
 				     only inside From–Until on the media clock — the export paints it
@@ -5684,8 +5936,12 @@
 	>
 		{#if duration > 0}
 			<div class="flex flex-col gap-4">
-				<p class="text-center font-mono text-[13px] text-warm-600 tabular-nums">
-					{fmtTime(trimStart)} — {fmtTime(trimEnd ?? duration)} ·
+				<p
+					class="text-center font-mono text-[13px] text-warm-600 tabular-nums"
+					title="In / out timecode at {exportSettings.fps}fps"
+				>
+					{formatTimecode(trimStart, exportSettings.fps)} —
+					{formatTimecode(trimEnd ?? duration, exportSettings.fps)} ·
 					{((trimEnd ?? duration) - trimStart).toFixed(1)}s
 				</p>
 				{#if mediaKind === 'video'}
@@ -5714,6 +5970,9 @@
 											: 'border-violet-500/25 bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)]'}"
 									>
 										{index + 1} · {clip.startSec.toFixed(1)}–{clip.endSec.toFixed(1)}s
+										{#if clipFreezeSec(clip) > 0}
+											<span class="ml-1 opacity-80">❄{clipFreezeSec(clip)}s</span>
+										{/if}
 									</button>
 								{/each}
 							</div>
@@ -5748,6 +6007,34 @@
 									Later
 								</button>
 							</div>
+							<!-- Freeze frame: hold the SELECTED clip's last frame. It is
+							     export-only time, so the export length above includes it.
+							     Playback here runs on the source clock, which has no second
+							     for the hold — the chip on the clip is the marker. -->
+							{#if selectedClip}
+								<div class="mt-2 flex items-center gap-1">
+									<span
+										class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+									>
+										<Icon name="i-lucide-snowflake" class="size-3" /> Freeze
+									</span>
+									{#each [0, 0.5, 1, 2, 3] as step (step)}
+										<button
+											type="button"
+											onclick={() => setClipFreeze(step)}
+											aria-pressed={clipFreezeSec(selectedClip) === step}
+											aria-label={step === 0 ? 'No freeze' : `Freeze ${step} seconds`}
+											class="flex-1 rounded-lg py-1.5 text-[10.5px] font-bold transition active:scale-95 {clipFreezeSec(
+												selectedClip
+											) === step
+												? 'bg-violet-500 text-[var(--ui-text)]'
+												: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+										>
+											{step === 0 ? 'Off' : `${step}s`}
+										</button>
+									{/each}
+								</div>
+							{/if}
 							<button
 								type="button"
 								onclick={exitClips}
@@ -5771,16 +6058,36 @@
 					</div>
 				{/if}
 				{#if !clipMode}
-					<label class="flex flex-col gap-1.5">
-						<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
-							>Start</span
-						>
+					<!-- Precision trim: sliders step by one FRAME (not 0.1s) and each
+					     edge can be parked at the playhead — the NLE grammar, which
+					     beats dragging a slider with a finger. The button sits OUTSIDE
+					     the label: nested in it, its accessible name collapsed to the
+					     label text ("Start") and a tap could drag the slider instead. -->
+					<div class="flex flex-col gap-1.5">
+						<div class="flex items-center justify-between gap-2">
+							<label
+								for="trim-in"
+								class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+								>Start · {formatTimecode(trimStart, exportSettings.fps)}</label
+							>
+							<button
+								type="button"
+								onclick={() => setTrimEdge('start')}
+								aria-label="Set the in point at the playhead"
+								title="Set the in point to the playhead (frame-accurate)"
+								class="rounded-full bg-[var(--ui-bg-accented)] px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition active:scale-95"
+							>
+								Set at playhead
+							</button>
+						</div>
 						<input
+							id="trim-in"
 							type="range"
 							min="0"
 							max={Math.max(0, (trimEnd ?? duration) - 0.5)}
-							step="0.1"
+							step={frameStepSec}
 							value={trimStart}
+							aria-valuetext={formatTimecode(trimStart, exportSettings.fps)}
 							oninput={(e) => {
 								const v = Number(e.currentTarget.value);
 								trimStart = Math.min(v, (trimEnd ?? duration) - 0.5);
@@ -5790,23 +6097,61 @@
 							onchange={endGesture}
 							class="accent-warm-500"
 						/>
-					</label>
-					<label class="flex flex-col gap-1.5">
-						<span class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
-							>End</span
-						>
+					</div>
+					<div class="flex flex-col gap-1.5">
+						<div class="flex items-center justify-between gap-2">
+							<label
+								for="trim-out"
+								class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+								>End · {formatTimecode(trimEnd ?? duration, exportSettings.fps)}</label
+							>
+							<button
+								type="button"
+								onclick={() => setTrimEdge('end')}
+								aria-label="Set the out point at the playhead"
+								title="Set the out point to the playhead (frame-accurate)"
+								class="rounded-full bg-[var(--ui-bg-accented)] px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition active:scale-95"
+							>
+								Set at playhead
+							</button>
+						</div>
 						<input
+							id="trim-out"
 							type="range"
 							min={Math.min(duration, trimStart + 0.5)}
 							max={duration}
-							step="0.1"
+							step={frameStepSec}
 							value={trimEnd ?? duration}
+							aria-valuetext={formatTimecode(trimEnd ?? duration, exportSettings.fps)}
 							oninput={(e) => (trimEnd = Math.max(Number(e.currentTarget.value), trimStart + 0.5))}
 							onpointerdown={beginGesture}
 							onchange={endGesture}
 							class="accent-warm-500"
 						/>
-					</label>
+					</div>
+					<div class="flex items-center justify-center gap-2">
+						<button
+							type="button"
+							onclick={() => stepPlayheadFrames(-1)}
+							aria-label="Step back one frame"
+							class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-3 py-1.5 text-[11px] font-bold text-[var(--ui-text)] transition active:scale-95"
+						>
+							<Icon name="i-lucide-step-back" class="size-3.5" />
+							<span class="font-mono tabular-nums">1f</span>
+						</button>
+						<span class="font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums">
+							{formatTimecode(currentTime, exportSettings.fps)}
+						</span>
+						<button
+							type="button"
+							onclick={() => stepPlayheadFrames(1)}
+							aria-label="Step forward one frame"
+							class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-3 py-1.5 text-[11px] font-bold text-[var(--ui-text)] transition active:scale-95"
+						>
+							<span class="font-mono tabular-nums">1f</span>
+							<Icon name="i-lucide-step-forward" class="size-3.5" />
+						</button>
+					</div>
 				{/if}
 				<div>
 					<p
@@ -5870,6 +6215,10 @@
 						if (lookId === look.id) return;
 						snapshot();
 						lookId = look.id as MemeLookId;
+						// A fresh grade starts at full strength — the slider then
+						// dials THIS look (the previous look's strength is not a
+						// meaningful default for a different chain).
+						lookIntensity = 1;
 					}}
 					class="rounded-xl p-1 text-center transition active:scale-95 {lookId === look.id
 						? 'ring-2 ring-warm-500'
@@ -5885,10 +6234,86 @@
 				</button>
 			{/each}
 		</div>
+		<!-- Strength: the same scaled chain the export burns (0% = no grade). -->
+		{#if lookId !== 'none'}
+			<label class="mt-3 flex items-center gap-2">
+				<span class="w-14 shrink-0 text-[11px] font-bold text-[var(--ui-text-muted)] uppercase">
+					Strength
+				</span>
+				<input
+					type="range"
+					min="0"
+					max="1"
+					step="0.05"
+					value={lookIntensity}
+					oninput={(e) => {
+						const value = Number(e.currentTarget.value);
+						if (value === lookIntensity) return;
+						lookIntensity = value;
+					}}
+					onpointerdown={beginGesture}
+					onchange={endGesture}
+					aria-label="Look strength"
+					aria-valuetext={`${Math.round(lookIntensity * 100)}%`}
+					class="min-w-0 flex-1 accent-warm-500"
+				/>
+				<span
+					class="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums"
+				>
+					{Math.round(lookIntensity * 100)}%
+				</span>
+			</label>
+		{/if}
 		<p class="mt-3 text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 			Looks preview live and burn into the export exactly as shown — the same presets as the desktop
 			studio.
 		</p>
+
+		<!-- Manual correction: applies with or without a preset, after it. -->
+		<div class="mt-3 rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
+			<div class="mb-1 flex items-center justify-between">
+				<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+					Adjust
+				</p>
+				{#if !isNeutralAdjust(adjust)}
+					<button
+						type="button"
+						onclick={() => {
+							snapshot();
+							adjust = { ...DEFAULT_ADJUST };
+						}}
+						class="rounded-full bg-[var(--ui-bg-accented)] px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition active:scale-95"
+					>
+						Reset
+					</button>
+				{/if}
+			</div>
+			{#each ADJUST_DIALS as dial (dial.key)}
+				<label class="flex items-center gap-2 py-0.5">
+					<span class="w-16 shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
+						{dial.label}
+					</span>
+					<input
+						type="range"
+						min={ADJUST_RANGE[dial.key].min}
+						max={ADJUST_RANGE[dial.key].max}
+						step={ADJUST_RANGE[dial.key].step}
+						value={adjust[dial.key]}
+						oninput={(e) => (adjust = { ...adjust, [dial.key]: Number(e.currentTarget.value) })}
+						onpointerdown={beginGesture}
+						onchange={endGesture}
+						aria-label={dial.label}
+						aria-valuetext={`${Math.round(adjust[dial.key] * 100)}%`}
+						class="min-w-0 flex-1 accent-warm-500"
+					/>
+					<span
+						class="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums"
+					>
+						{Math.round(adjust[dial.key] * 100)}%
+					</span>
+				</label>
+			{/each}
+		</div>
 	</StudioSheet>
 
 	<!-- Soundboard sheet (Phase 4 — the Audio quick tool). -->
@@ -5969,6 +6394,31 @@
 											onTrim={(trim) => setCueTrim(cue.id, trim)}
 										/>
 									</div>
+									<!-- Level: the export mix multiplies the sound by this
+									     value, and the audition now matches it. -->
+									<label class="mt-2 flex items-center gap-2">
+										<Icon
+											name="i-lucide-volume-2"
+											class="size-3.5 shrink-0 text-[var(--ui-text-muted)]"
+										/>
+										<input
+											type="range"
+											min="0"
+											max="1"
+											step="0.05"
+											value={cue.gain ?? 1}
+											oninput={(e) => setCueGain(cue.id, Number(e.currentTarget.value))}
+											onpointerdown={beginGesture}
+											onchange={endGesture}
+											aria-label="Volume for {cueLabel(cue)}"
+											class="min-w-0 flex-1 accent-warm-500"
+										/>
+										<span
+											class="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums"
+										>
+											{Math.round((cue.gain ?? 1) * 100)}%
+										</span>
+									</label>
 								{/if}
 							</div>
 						{/each}
@@ -6929,12 +7379,7 @@
 						class="relative h-32 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)]"
 					>
 						{#if mediaUrl}
-							<img
-								src={mediaUrl}
-								alt=""
-								class="size-full object-cover"
-								style="filter:{memeLookCss(lookId)}"
-							/>
+							<img src={mediaUrl} alt="" class="size-full object-cover" style="filter:{lookCss}" />
 							{#if mediaKind === 'video'}
 								<span
 									class="absolute inset-0 grid place-items-center bg-[var(--ui-bg-muted)]"
