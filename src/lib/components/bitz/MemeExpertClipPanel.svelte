@@ -1,6 +1,11 @@
 <script lang="ts">
 	import Icon from '$lib/components/ui/Icon.svelte';
-	import { clipFreezeSec, clipsExportDurationSec, type VideoClip } from '$lib/meme/video-clips';
+	import {
+		clipDipSec,
+		clipFreezeSec,
+		clipsExportDurationSec,
+		type VideoClip
+	} from '$lib/meme/video-clips';
 	import type { SpeedWindow } from '$lib/meme/speed-track';
 	import { formatDuration } from '$lib/utils/format';
 
@@ -11,7 +16,8 @@
 		speedWindows = [],
 		onSelect,
 		onMove,
-		onFreeze
+		onFreeze,
+		onDip
 	}: {
 		clips: VideoClip[];
 		selectedId: string | null;
@@ -22,11 +28,14 @@
 		onMove: (direction: -1 | 1) => void;
 		/** Set (or clear with 0) the selected clip's held frame. */
 		onFreeze?: (clipId: string, freezeSec: number) => void;
+		/** Set (or clear with 0) the selected clip's opening dip. */
+		onDip?: (clipId: string, dipSec: number, dipTo: 'black' | 'white') => void;
 	} = $props();
 
 	const selected = $derived(clips.find((clip) => clip.id === selectedId) ?? null);
 	const exportSec = $derived(clipsExportDurationSec(clips, speedWindows, rate));
 	const FREEZE_STEPS = [0, 0.5, 1, 2, 3];
+	const DIP_STEPS = [0, 0.3, 0.5, 1];
 </script>
 
 <div class="mt-2 rounded-lg border border-violet-500/20 bg-violet-500/5 p-2">
@@ -51,6 +60,9 @@
 				{index + 1} · {clip.startSec.toFixed(1)}–{clip.endSec.toFixed(1)}s
 				{#if freeze}
 					<span class="ml-1 opacity-80">❄{freeze}s</span>
+				{/if}
+				{#if clipDipSec(clip) > 0}
+					<span class="ml-1 opacity-80">◐{clipDipSec(clip)}s</span>
 				{/if}
 			</button>
 		{/each}
@@ -100,6 +112,50 @@
 				{#if clipFreezeSec(selected) > 0 && !FREEZE_STEPS.includes(clipFreezeSec(selected) as never)}
 					<span class="font-mono text-[10px] text-violet-700">{clipFreezeSec(selected)}s</span>
 				{/if}
+			</div>
+		{/if}
+		<!-- Transition: dip to black/white as this clip comes in. Overlaps the
+		     picture, so the export length above never moves. -->
+		{#if onDip}
+			<div class="mt-1.5 flex items-center gap-1">
+				<span
+					class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+					title="Dip to black or white as this clip comes in"
+				>
+					<Icon name="i-lucide-circle-dot" class="size-3" /> Dip
+				</span>
+				{#each DIP_STEPS as step (step)}
+					<button
+						type="button"
+						onclick={() =>
+							onDip?.(selected.id, step, selected.dipTo === 'white' ? 'white' : 'black')}
+						aria-pressed={clipDipSec(selected) === step}
+						aria-label={step === 0 ? 'No dip' : `Dip ${step} seconds`}
+						class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {clipDipSec(selected) ===
+						step
+							? 'bg-violet-500 text-white'
+							: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:bg-violet-500/10'}"
+					>
+						{step === 0 ? 'Off' : `${step}s`}
+					</button>
+				{/each}
+				<button
+					type="button"
+					onclick={() =>
+						onDip?.(
+							selected.id,
+							clipDipSec(selected) || 0.5,
+							selected.dipTo === 'white' ? 'black' : 'white'
+						)}
+					aria-pressed={selected.dipTo === 'white'}
+					aria-label="Dip to white"
+					title="Dip to white instead of black"
+					class="rounded px-1.5 py-0.5 text-[10px] font-bold transition {selected.dipTo === 'white'
+						? 'bg-white text-black'
+						: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:bg-violet-500/10'}"
+				>
+					White
+				</button>
 			</div>
 		{/if}
 	{/if}

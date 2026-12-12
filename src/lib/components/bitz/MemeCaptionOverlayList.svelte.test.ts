@@ -90,3 +90,17 @@ describe('caption alignment + strength', () => {
 		expect(screen.getByRole('slider', { name: /bar opacity/i }).elements()).toHaveLength(0);
 	});
 });
+
+describe('multi-line caption editing', () => {
+	it('accepts a newline and patches the raw text', async () => {
+		const { screen, patchOverlay } = await setup(0.5);
+		const field = screen.getByRole('textbox', { name: 'Caption 1 text' });
+		await expect.element(field).toBeVisible();
+		// The renderer splits on \n; the old single-line <input> made a second
+		// line impossible to type on desktop.
+		await field.fill('when the\nmempool clears');
+		expect(patchOverlay).toHaveBeenCalledWith(expect.any(String), {
+			text: 'when the\nmempool clears'
+		});
+	});
+});

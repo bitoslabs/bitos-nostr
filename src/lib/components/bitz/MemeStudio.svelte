@@ -158,6 +158,7 @@
 		retimeCuesToClips,
 		sourceTimeAt,
 		splitClipAt,
+		dipCoverageAt,
 		timelineTimeAt,
 		type VideoClip
 	} from '$lib/meme/video-clips';
@@ -3761,6 +3762,20 @@
 		return stacks[font];
 	}
 
+	/** Live dip preview (expert timeline only): export second → clip → ramp.
+	 *  The export paints the same ramp over everything, so this sits above the
+	 *  captions and is pointer-transparent. */
+	const stageDip = $derived.by(() => {
+		if (!expertTimeline || !videoClips.length) return { coverage: 0, color: '#000000' };
+		const mapped = sourceTimeAt(videoClips, stageSeconds);
+		const clip = mapped ? videoClips[mapped.clipIndex] : null;
+		if (!mapped || !clip) return { coverage: 0, color: '#000000' };
+		return {
+			coverage: dipCoverageAt(clip, mapped.sourceSec),
+			color: clip.dipTo === 'white' ? '#ffffff' : '#000000'
+		};
+	});
+
 	/** Stage-relative font size in px for a live overlay. */
 	function overlayPx(overlay: MemeTextOverlay): number {
 		const height = stageBox?.clientHeight || 480;
@@ -6072,11 +6087,14 @@
 									startSec?: unknown;
 									endSec?: unknown;
 									freezeSec?: unknown;
+									dipSec?: unknown;
+									dipTo?: unknown;
 								};
 								const clip = makeVideoClip(
 									Number(row.startSec),
 									Number(row.endSec),
-									Number(row.freezeSec)
+									Number(row.freezeSec),
+									{ sec: row.dipSec, to: row.dipTo }
 								);
 								if (clip && typeof row.id === 'string' && row.id.trim())
 									clip.id = row.id.slice(0, 64);
@@ -6840,6 +6858,14 @@
 											{/if}
 										{/each}
 
+										{#if stageDip.coverage > 0}
+											<div
+												class="pointer-events-none absolute inset-0 z-10"
+												style="background:{stageDip.color};opacity:{stageDip.coverage}"
+												aria-hidden="true"
+											></div>
+										{/if}
+
 										{#if busy}
 											<div
 												class="absolute inset-0 z-20 grid place-items-center bg-black/55 backdrop-blur-[2px]"
@@ -6912,6 +6938,18 @@
 								}}
 								rate={playbackRate}
 								{speedWindows}
+								onDip={(clipId, dipSec, dipTo) => {
+									videoClips = videoClips.map((item) => {
+										if (item.id !== clipId) return item;
+										if (dipSec <= 0) {
+											const { dipSec: _dropSec, dipTo: _dropTo, ...rest } = item;
+											void _dropSec;
+											void _dropTo;
+											return rest;
+										}
+										return { ...item, dipSec, dipTo };
+									});
+								}}
 								onFreeze={(clipId, freezeSec) => {
 									videoClips = videoClips.map((item) =>
 										item.id === clipId

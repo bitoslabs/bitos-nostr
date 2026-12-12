@@ -60,22 +60,31 @@
 					>
 						{i + 1}
 					</span>
-					<!-- The input always shows the RAW typed text ('Hi' stays 'Hi') —
-					     only the STAGE applies the ALL-CAPS styling, so editing is
-					     never visually mangled. -->
-					<input
+					<!-- A TEXTAREA, not an input: memes are often two-line
+					     ("when the / mempool clears"), and the renderer has always
+					     split on \n — the old single-line input was the only thing
+					     blocking a second line on desktop. Enter now inserts a
+					     newline; Escape commits by blurring. -->
+					<textarea
 						value={overlay.text}
 						maxlength={MAX_OVERLAY_CHARS}
+						rows={1}
 						placeholder="Caption text…"
 						aria-label={`Caption ${i + 1} text`}
 						disabled={busy}
-						oninput={(e) =>
-							patchOverlay(overlay.id, {
-								text: (e.currentTarget as HTMLInputElement).value
-							})}
+						oninput={(e) => {
+							const field = e.currentTarget;
+							// Grow with the content (capped by the row list's scroll).
+							field.style.height = 'auto';
+							field.style.height = `${Math.min(field.scrollHeight, 96)}px`;
+							patchOverlay(overlay.id, { text: field.value });
+						}}
+						onkeydown={(e) => {
+							if (e.key === 'Escape') e.currentTarget.blur();
+						}}
 						onfocus={() => (selectedId = overlay.id)}
-						class="min-w-0 flex-1 bg-transparent text-[13.5px] font-semibold text-[var(--ui-text)] outline-none placeholder:font-normal placeholder:text-[var(--ui-text-dimmed)]"
-					/>
+						class="min-w-0 flex-1 resize-none bg-transparent text-[13.5px] leading-snug font-semibold text-[var(--ui-text)] outline-none placeholder:font-normal placeholder:text-[var(--ui-text-dimmed)]"
+					></textarea>
 					<!-- Case quick-toggle, always visible: free-write (Aa) vs
 					     classic ALL CAPS (AA) — one click, no selection needed. -->
 					<button

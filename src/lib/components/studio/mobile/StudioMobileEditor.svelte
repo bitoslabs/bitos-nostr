@@ -134,9 +134,11 @@
 	} from '$lib/ai/tools/host';
 	import { exportErrorMessage } from '$lib/meme/export-support';
 	import {
+		clipDipSec,
 		clipExportWindows,
 		clipFreezeSec,
 		clipsExportDurationSec,
+		dipCoverageAt,
 		makeVideoClip,
 		moveClip,
 		removeClip,
@@ -2784,8 +2786,13 @@
 				startSec?: unknown;
 				endSec?: unknown;
 				freezeSec?: unknown;
+				dipSec?: unknown;
+				dipTo?: unknown;
 			};
-			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec));
+			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec), {
+				sec: row.dipSec,
+				to: row.dipTo
+			});
 			if (!clip) continue;
 			if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
 			out.push(clip);
@@ -2813,6 +2820,24 @@
 		});
 		haptic();
 		toasts.info(freezeSec > 0 ? `Holds ${freezeSec}s on the last frame` : 'Freeze removed');
+	}
+
+	/** Dip this clip in from black/white (0 clears it). */
+	function setClipDip(dipSec: number, dipTo: 'black' | 'white'): void {
+		const id = selectedClipId;
+		if (!id) return;
+		snapshot();
+		clips = clips.map((clip) => {
+			if (clip.id !== id) return clip;
+			if (dipSec <= 0) {
+				const { dipSec: _drop, dipTo: _dropTo, ...rest } = clip;
+				void _drop;
+				void _dropTo;
+				return rest;
+			}
+			return { ...clip, dipSec, dipTo };
+		});
+		haptic();
 	}
 
 	function enableClips(): void {
@@ -2982,6 +3007,19 @@
 		const s = Math.floor(seconds % 60);
 		return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 	}
+
+	/** Live dip preview: the source clock lands inside a clip that opens with a
+	 *  dip, so the stage shows the same ramp the export paints. */
+	const stageDip = $derived.by(() => {
+		const clip = clips.find(
+			(item) => item.dipSec && currentTime >= item.startSec && currentTime <= item.endSec
+		);
+		if (!clip) return { coverage: 0, color: '#000000' };
+		return {
+			coverage: dipCoverageAt(clip, currentTime),
+			color: clip.dipTo === 'white' ? '#ffffff' : '#000000'
+		};
+	});
 
 	const playheadPct = $derived(duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0);
 
@@ -4141,6 +4179,20 @@
 		]
 	} as Record<EditorMode, { icon: string; label: string; action: () => void }[]>;
 
+	/** Sound search (desktop parity): filters the pads and the saved library. */
+	let soundQuery = $state('');
+	const soundMatches = $derived.by(() => {
+		const q = soundQuery.trim().toLowerCase();
+		if (!q) return null;
+		return {
+			buckets: SFX_BUCKETS.map((bucket) => ({
+				...bucket,
+				ids: bucket.ids.filter((id) => SFX_LABELS[id as MemeSfxId]?.toLowerCase().includes(q))
+			})).filter((bucket) => bucket.ids.length > 0),
+			library: soundLibrary.list.filter((sound) => sound.label.toLowerCase().includes(q))
+		};
+	});
+
 	/** Manual correction dials (labels shared by the Looks sheet). */
 	const ADJUST_DIALS = [
 		{ key: 'brightness', label: 'Brightness' },
@@ -4444,6 +4496,14 @@
 					</div>
 				{/if}
 			{/each}
+
+			{#if stageDip.coverage > 0}
+				<div
+					class="pointer-events-none absolute inset-0 z-20"
+					style="background:{stageDip.color};opacity:{stageDip.coverage}"
+					aria-hidden="true"
+				></div>
+			{/if}
 
 			<!-- AI proposal preview: ghost captions, never exported. -->
 			{#each aiPreviewOverlays as o (o.id)}
@@ -5973,6 +6033,9 @@
 										{#if clipFreezeSec(clip) > 0}
 											<span class="ml-1 opacity-80">❄{clipFreezeSec(clip)}s</span>
 										{/if}
+										{#if clipDipSec(clip) > 0}
+											<span class="ml-1 opacity-80">◐{clipDipSec(clip)}s</span>
+										{/if}
 									</button>
 								{/each}
 							</div>
@@ -6033,6 +6096,47 @@
 											{step === 0 ? 'Off' : `${step}s`}
 										</button>
 									{/each}
+								</div>
+								<!-- Transition into this clip: overlaps the picture, so the
+								     export length above never changes. -->
+								<div class="mt-1.5 flex items-center gap-1">
+									<span
+										class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+									>
+										<Icon name="i-lucide-circle-dot" class="size-3" /> Dip
+									</span>
+									{#each [0, 0.3, 0.5, 1] as step (step)}
+										<button
+											type="button"
+											onclick={() =>
+												setClipDip(step, selectedClip?.dipTo === 'white' ? 'white' : 'black')}
+											aria-pressed={clipDipSec(selectedClip) === step}
+											aria-label={step === 0 ? 'No dip' : `Dip ${step} seconds`}
+											class="flex-1 rounded-lg py-1.5 text-[10.5px] font-bold transition active:scale-95 {clipDipSec(
+												selectedClip
+											) === step
+												? 'bg-violet-500 text-[var(--ui-text)]'
+												: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+										>
+											{step === 0 ? 'Off' : `${step}s`}
+										</button>
+									{/each}
+									<button
+										type="button"
+										onclick={() =>
+											setClipDip(
+												clipDipSec(selectedClip) || 0.5,
+												selectedClip?.dipTo === 'white' ? 'black' : 'white'
+											)}
+										aria-pressed={selectedClip?.dipTo === 'white'}
+										aria-label="Dip to white"
+										class="rounded-lg px-2 py-1.5 text-[10.5px] font-bold transition active:scale-95 {selectedClip?.dipTo ===
+										'white'
+											? 'bg-white text-black'
+											: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+									>
+										W
+									</button>
 								</div>
 							{/if}
 							<button
@@ -6436,7 +6540,7 @@
 			<!-- Saved library sounds (shared store — the /more/sounds page writes
 			     here): tap = audition + stage a custom cue, mixed into exports
 			     through the same library decoder the desktop uses. -->
-			{#if soundLibrary.list.length}
+			{#if soundLibrary.list.length && (!soundMatches || soundMatches.library.length)}
 				<div>
 					<p
 						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
@@ -6444,7 +6548,7 @@
 						Your sounds · {soundLibrary.list.length}
 					</p>
 					<div class="flex flex-col gap-1.5">
-						{#each soundLibrary.list as sound (sound.id)}
+						{#each soundMatches ? soundMatches.library : soundLibrary.list as sound (sound.id)}
 							<button
 								type="button"
 								onclick={() => {
@@ -6501,8 +6605,37 @@
 				<Icon name="i-lucide-plus" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 			</button>
 
+			<!-- Search: 31 synth sounds + a personal library is too much to scan
+			     on a phone, so the sheet filters like the desktop picker. -->
+			<label class="flex items-center gap-2 rounded-full bg-[var(--ui-bg-muted)] px-3 py-2">
+				<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-muted)]" />
+				<input
+					type="search"
+					bind:value={soundQuery}
+					placeholder="Search sounds"
+					aria-label="Search sounds"
+					class="min-w-0 flex-1 bg-transparent text-[12.5px] text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
+				/>
+				{#if soundQuery}
+					<button
+						type="button"
+						onclick={() => (soundQuery = '')}
+						aria-label="Clear sound search"
+						class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)]"
+					>
+						<Icon name="i-lucide-x" class="size-3.5" />
+					</button>
+				{/if}
+			</label>
+
+			{#if soundMatches && !soundMatches.buckets.length && !soundMatches.library.length}
+				<p class="py-4 text-center text-[12px] text-[var(--ui-text-muted)]">
+					No sounds match “{soundQuery.trim()}”.
+				</p>
+			{/if}
+
 			<!-- Sound pads by vibe -->
-			{#each SFX_BUCKETS as bucket (bucket.id)}
+			{#each soundMatches ? soundMatches.buckets : SFX_BUCKETS as bucket (bucket.id)}
 				<div>
 					<p
 						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"

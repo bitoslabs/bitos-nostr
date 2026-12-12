@@ -5,8 +5,11 @@ import {
 	clipIndexAtTimeline,
 	clipsDuration,
 	clipsExportDurationSec,
+	dipCoverageAt,
 	makeVideoClip,
+	MAX_DIP_SEC,
 	MAX_FREEZE_SEC,
+	normalizeDipSec,
 	normalizeFreezeSec,
 	projectMediaWindowThroughClips,
 	retimeCuesToClips,
@@ -218,5 +221,60 @@ describe('sequenceWindows sanitizing', () => {
 			{ startSec: 0, endSec: 2, freezeSec: 1.5 },
 			{ startSec: 3, endSec: 5 }
 		]);
+	});
+});
+
+describe('dip transition', () => {
+	const dipped = (
+		start: number,
+		end: number,
+		dipSec?: number,
+		to?: 'black' | 'white'
+	): VideoClip => {
+		const c = clip(start, end);
+		if (dipSec !== undefined) c.dipSec = dipSec;
+		if (to) c.dipTo = to;
+		return c;
+	};
+
+	it('ramps the cover from full to zero over the dip', () => {
+		const c = dipped(0, 4, 1);
+		expect(dipCoverageAt(c, 0)).toBeCloseTo(1, 6);
+		expect(dipCoverageAt(c, 0.5)).toBeCloseTo(0.25, 6); // ease-out, half way
+		expect(dipCoverageAt(c, 1)).toBe(0);
+		expect(dipCoverageAt(c, 3)).toBe(0);
+		expect(dipCoverageAt(dipped(0, 4), 0)).toBe(0);
+	});
+
+	it('starts the ramp at the CLIP start, not the source start', () => {
+		const c = dipped(5, 9, 1);
+		expect(dipCoverageAt(c, 5)).toBeCloseTo(1, 6);
+		expect(dipCoverageAt(c, 6)).toBe(0);
+	});
+
+	it('does not change the export length (it overlaps the picture)', () => {
+		expect(clipsExportDurationSec([dipped(0, 2, 1), dipped(2, 4, 1)], [], 1)).toBe(4);
+	});
+
+	it('hands the dip to the recorder with its colour', () => {
+		const windows = clipExportWindows([dipped(0, 2, 0.5, 'white'), dipped(2, 4)], 10);
+		expect(windows[0]).toEqual({ startSec: 0, endSec: 2, dipSec: 0.5, dipTo: 'white' });
+		expect(windows[1]).toEqual({ startSec: 2, endSec: 4 });
+	});
+
+	it('keeps and clamps the dip while sanitizing windows', () => {
+		const windows = sequenceWindows([{ startSec: 0, endSec: 0.4, dipSec: 1 }], 10)!;
+		// A dip longer than its own window is clamped to the window length.
+		expect(windows[0]).toMatchObject({ dipSec: 0.4, dipTo: 'black' });
+	});
+
+	it('normalizes the dip length tolerantly', () => {
+		expect(normalizeDipSec('0.5')).toBe(0.5);
+		expect(normalizeDipSec(0)).toBe(0);
+		expect(normalizeDipSec(-1)).toBe(0);
+		expect(normalizeDipSec(Number.NaN)).toBe(0);
+		expect(normalizeDipSec(99)).toBe(MAX_DIP_SEC);
+		expect(makeVideoClip(0, 2, 0, { sec: 0.5 })?.dipSec).toBe(0.5);
+		expect(makeVideoClip(0, 2, 0, { sec: 9 })?.dipSec).toBe(2); // clamped to the clip
 	});
 });

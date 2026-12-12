@@ -15,11 +15,22 @@ export interface VideoClip {
 	 * the playhead mapping parks on `endSec` while the hold runs.
 	 */
 	freezeSec?: number;
+	/**
+	 * Transition INTO this clip: the picture dips to `dipTo` (black/white) over
+	 * the first `dipSec` seconds, then comes back. It overlaps the clip's own
+	 * picture rather than consuming extra time, so the export length is
+	 * unchanged — the single-source equivalent of a dissolve between cuts.
+	 */
+	dipSec?: number;
+	dipTo?: 'black' | 'white';
 }
 
 const MIN_CLIP_SEC = 0.1;
 /** Longest hold a creator can ask for — a freeze is a beat, not a slideshow. */
 export const MAX_FREEZE_SEC = 10;
+/** Longest dip: a transition longer than a second is its own shot. */
+export const MAX_DIP_SEC = 2;
+export type DipColor = 'black' | 'white';
 
 function id(): string {
 	if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -29,7 +40,8 @@ function id(): string {
 export function makeVideoClip(
 	startSec: number,
 	endSec: number,
-	freezeSec?: number
+	freezeSec?: number,
+	dip?: { sec?: unknown; to?: unknown }
 ): VideoClip | null {
 	const start = Math.max(0, Number.isFinite(startSec) ? startSec : 0);
 	const end = Number.isFinite(endSec) ? Math.max(start, endSec) : start;
@@ -37,6 +49,11 @@ export function makeVideoClip(
 	const clip: VideoClip = { id: id(), startSec: start, endSec: end };
 	const freeze = normalizeFreezeSec(freezeSec);
 	if (freeze > 0) clip.freezeSec = freeze;
+	const dipSec = normalizeDipSec(dip?.sec);
+	if (dipSec > 0) {
+		clip.dipSec = Math.min(dipSec, end - start);
+		if (dip?.to === 'white') clip.dipTo = 'white';
+	}
 	return clip;
 }
 
@@ -45,6 +62,40 @@ export function normalizeFreezeSec(raw: unknown): number {
 	const value = typeof raw === 'number' ? raw : Number(raw);
 	if (!Number.isFinite(value) || value <= 0) return 0;
 	return Math.min(MAX_FREEZE_SEC, value);
+}
+
+/** Tolerant dip length: junk/negative ⇒ 0 (no transition), capped. */
+export function normalizeDipSec(raw: unknown): number {
+	const value = typeof raw === 'number' ? raw : Number(raw);
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	return Math.min(MAX_DIP_SEC, value);
+}
+
+/** The transition this clip opens with (0 = a hard cut). */
+export function clipDipSec(clip: VideoClip): number {
+	return normalizeDipSec(clip.dipSec);
+}
+
+export function clipDipColor(clip: VideoClip): DipColor {
+	return clip.dipTo === 'white' ? 'white' : 'black';
+}
+
+/**
+ * How much of the dip colour still covers the frame at `sourceSec` (0–1).
+ * 1 at the clip's first frame, easing to 0 when the dip ends — so the export
+ * and the stage preview agree on the same ramp.
+ */
+export function dipCoverageAt(
+	clip: { startSec: number; dipSec?: number },
+	sourceSec: number
+): number {
+	const dipSec = normalizeDipSec(clip.dipSec);
+	if (dipSec <= 0) return 0;
+	const elapsed = Math.max(0, sourceSec - clip.startSec);
+	if (elapsed >= dipSec) return 0;
+	const linear = 1 - elapsed / dipSec;
+	// Ease-out: the picture arrives faster than a straight ramp reads on screen.
+	return Math.min(1, Math.max(0, linear * linear));
 }
 
 /** The hold this clip adds to the export clock. */
@@ -183,15 +234,33 @@ const MIN_EXPORT_WINDOW_SEC = 0.05;
 export function clipExportWindows(
 	clips: VideoClip[],
 	durationSec: number
-): Array<{ startSec: number; endSec: number; freezeSec?: number }> {
+): Array<{
+	startSec: number;
+	endSec: number;
+	freezeSec?: number;
+	dipSec?: number;
+	dipTo?: DipColor;
+}> {
 	const limit = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : Infinity;
-	const windows: Array<{ startSec: number; endSec: number; freezeSec?: number }> = [];
+	const windows: Array<{
+		startSec: number;
+		endSec: number;
+		freezeSec?: number;
+		dipSec?: number;
+		dipTo?: DipColor;
+	}> = [];
 	for (const clip of clips) {
 		const startSec = Math.max(0, Math.min(clip.startSec, limit));
 		const endSec = Math.min(clip.endSec, limit);
 		if (endSec - startSec < MIN_EXPORT_WINDOW_SEC) continue;
 		const freezeSec = clipFreezeSec(clip);
-		windows.push(freezeSec > 0 ? { startSec, endSec, freezeSec } : { startSec, endSec });
+		const dipSec = clipDipSec(clip);
+		windows.push({
+			startSec,
+			endSec,
+			...(freezeSec > 0 ? { freezeSec } : {}),
+			...(dipSec > 0 ? { dipSec, dipTo: clipDipColor(clip) } : {})
+		});
 	}
 	return windows;
 }

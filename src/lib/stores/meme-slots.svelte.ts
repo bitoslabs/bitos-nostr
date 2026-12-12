@@ -188,7 +188,10 @@ function parseSlotClips(raw: unknown): { clips?: VideoClip[]; expertTimeline?: t
 	for (const item of raw.slice(0, 32)) {
 		if (!item || typeof item !== 'object') continue;
 		const row = item as Record<string, unknown>;
-		const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec));
+		const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec), {
+			sec: row.dipSec,
+			to: row.dipTo
+		});
 		if (!clip) continue;
 		if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
 		clips.push(clip);

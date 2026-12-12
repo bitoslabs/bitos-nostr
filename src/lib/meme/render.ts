@@ -21,6 +21,7 @@ import { memeLookCss } from './look';
 import { fxTransformAt } from './fx';
 import { paintFxFrame, type FrameFxWindow } from './fx-track';
 import { rateAt, type SpeedWindow } from './speed-track';
+import { dipCoverageAt } from './video-clips';
 import { paintDrawingGroups, type DrawingGroup } from './drawing';
 
 /** Paints an animated layer frame into (x,y) — one scratch canvas per use. */
@@ -108,7 +109,13 @@ export interface VideoRenderOptions extends RenderOptions {
 	 * pauses across each seek (no stale frames muxed), and source time stays
 	 * the clock for overlays/FX/zooms/ramps.
 	 */
-	clipWindows?: Array<{ startSec: number; endSec: number; freezeSec?: number }>;
+	clipWindows?: Array<{
+		startSec: number;
+		endSec: number;
+		freezeSec?: number;
+		dipSec?: number;
+		dipTo?: 'black' | 'white';
+	}>;
 	/** Playback rate for the export pass (0.5–2; audio pitch follows). */
 	playbackRate?: number;
 	/**
@@ -550,6 +557,30 @@ function pickVideoMimeType(): string {
 	return '';
 }
 
+/**
+ * Does this browser let us PUSH frames into a canvas capture stream?
+ * `captureStream(0)` + `track.requestFrame()` makes the recorder take exactly
+ * the frames we paint — the only way a held frame (freeze) survives, because
+ * timed capture skips frames whose pixels did not change.
+ */
+export function supportsManualFrames(): boolean {
+	if (typeof HTMLCanvasElement === 'undefined') return false;
+	if (typeof HTMLCanvasElement.prototype.captureStream !== 'function') return false;
+	try {
+		const probe = document.createElement('canvas');
+		probe.width = 1;
+		probe.height = 1;
+		const stream = probe.captureStream(0);
+		const track = stream.getVideoTracks()[0] as
+			(MediaStreamTrack & { requestFrame?: () => void }) | undefined;
+		const supported = typeof track?.requestFrame === 'function';
+		stream.getTracks().forEach((item) => item.stop());
+		return supported;
+	} catch {
+		return false;
+	}
+}
+
 export function canRenderVideoMeme(): boolean {
 	return (
 		typeof MediaRecorder !== 'undefined' &&
@@ -607,21 +638,33 @@ export async function grabVideoFrame(
 /** Source windows a clip-sequence export can actually play (ordered, clamped
  *  to the media length, slivers dropped). */
 export function sequenceWindows(
-	windows: Array<{ startSec: number; endSec: number; freezeSec?: number }> | undefined,
+	windows: VideoRenderOptions['clipWindows'],
 	durationSec: number
-): Array<{ startSec: number; endSec: number; freezeSec?: number }> | null {
+): VideoRenderOptions['clipWindows'] | null {
 	if (!windows?.length) return null;
 	const limit = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : Infinity;
-	const out: Array<{ startSec: number; endSec: number; freezeSec?: number }> = [];
+	const out = [];
 	for (const win of windows) {
 		const startSec = Math.max(0, Math.min(win.startSec, limit));
 		const endSec = Math.min(win.endSec, limit);
 		if (endSec - startSec < 0.05) continue;
-		// The hold must survive sanitizing — dropping it here made a frozen clip
-		// export at its plain window length (the file was silently 2s short).
+		// The hold and the transition must survive sanitizing — dropping the hold
+		// here made a frozen clip export at its plain window length (silently 2s
+		// short), and the same shape carries the dip.
 		const freezeSec =
 			Number.isFinite(win.freezeSec) && (win.freezeSec ?? 0) > 0 ? win.freezeSec : undefined;
-		out.push(freezeSec ? { startSec, endSec, freezeSec } : { startSec, endSec });
+		const dipSec =
+			Number.isFinite(win.dipSec) && (win.dipSec ?? 0) > 0
+				? Math.min(win.dipSec!, endSec - startSec)
+				: undefined;
+		out.push({
+			startSec,
+			endSec,
+			...(freezeSec ? { freezeSec } : {}),
+			...(dipSec
+				? { dipSec, dipTo: win.dipTo === 'white' ? ('white' as const) : ('black' as const) }
+				: {})
+		});
 	}
 	return out.length ? out : null;
 }
@@ -784,7 +827,21 @@ export async function renderVideoMeme(
 	const wasVolume = source.volume;
 	source.muted = false;
 	source.volume = 1;
-	const stream = canvas.captureStream(options.fps ?? 30);
+	// Manual frame pushing when the browser supports it: repainting identical
+	// pixels still submits a frame, so a freeze hold is really in the file and a
+	// throttled tab produces fewer (identical) frames instead of no hold at all.
+	const manualFrames = supportsManualFrames();
+	const stream = canvas.captureStream(manualFrames ? 0 : (options.fps ?? 30));
+	const frameTrack = manualFrames
+		? (stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined)
+		: undefined;
+	const pumpFrame = () => {
+		try {
+			frameTrack?.requestFrame?.();
+		} catch {
+			/* stream already ended — nothing to push */
+		}
+	};
 	// Assemble the ENTIRE audio plan BEFORE constructing the recorder — tracks
 	// added to a stream after `new MediaRecorder(stream)` are never recorded
 	// (the cue-meme "sound missing from the export" bug).
@@ -937,6 +994,23 @@ export async function renderVideoMeme(
 				deterministic: true
 			});
 		}
+		// Transition: dip to the chosen colour over the clip's first moments.
+		// Painted last so nothing (captions, stickers) punches through it.
+		if (sequence) {
+			const win = sequence[Math.min(seqIndex, sequence.length - 1)]!;
+			if (win.dipSec) {
+				const coverage = dipCoverageAt(win, source.currentTime);
+				if (coverage > 0) {
+					ctx.save();
+					ctx.globalAlpha = coverage;
+					ctx.fillStyle = win.dipTo === 'white' ? '#ffffff' : '#000000';
+					ctx.fillRect(0, 0, canvas.width, canvas.height);
+					ctx.restore();
+				}
+			}
+		}
+		// Manual capture: this exact frame goes to the encoder (no dedupe).
+		pumpFrame();
 	};
 	const paint = () => {
 		drawFrame();
