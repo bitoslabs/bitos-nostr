@@ -180,3 +180,20 @@ export function ensureKaraokeWindow(
 	}
 	return patch;
 }
+
+/**
+ * Copy one caption's look onto EVERY other caption — the "make them all match"
+ * action. Placement, text and timing stay per-caption (each keeps where and
+ * when it appears); only the appearance travels. A karaoke source hands each
+ * untimed target a window, same as a preset would.
+ */
+export function applyStyleToAll(overlays: MemeTextOverlay[], sourceId: string): MemeTextOverlay[] {
+	const source = overlays.find((overlay) => overlay.id === sourceId);
+	if (!source) return overlays;
+	const style = captionStyleOf(source);
+	return overlays.map((overlay) => {
+		if (overlay.id === sourceId) return overlay;
+		// Fresh copy per target: `ensureKaraokeWindow` writes into the patch.
+		return { ...overlay, ...ensureKaraokeWindow(overlay, { ...style }) };
+	});
+}

@@ -313,9 +313,14 @@
 			// stays a required destination for the resumed publish.
 			replicaExpected = !!draft.upload.mirrors?.length;
 		}
+		// Keep the notice short: the raw stored filename can be 80+ chars, which
+		// pushed the banner text across the whole page on the full-page surface.
+		const draftName = draft.file?.name ?? '';
+		const shortName =
+			draftName.length > 26 ? `${draftName.slice(0, 12)}…${draftName.slice(-10)}` : draftName;
 		draftRestored = draft.file
-			? `Restored your last draft — re-pick “${draft.file.name}” to publish, or start fresh`
-			: 'Restored your last draft';
+			? `Last draft restored — re-pick “${shortName}” to publish`
+			: 'Last draft restored';
 	});
 
 	// PUB-010: autosave the edit state; queued writes avoid re-encoding storms.
@@ -414,6 +419,8 @@
 		}
 		if (busy) return;
 		confirmDiscard = false;
+		// The recovery banner asked for this re-pick; it is answered now.
+		draftRestored = null;
 		// PUB-007: probe before anything is accepted or uploaded. Limits
 		// (duration, megapixels, decode health) reject unsuitable files with
 		// actionable copy instead of failing later inside the reel pipeline.
@@ -900,9 +907,9 @@
 				}}
 	>
 		<div
-			class="bitz-studio-panel flex max-h-full w-full flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-2xl shadow-black/40 {full
+			class="bitz-studio-panel flex max-h-full w-full flex-col overflow-hidden bg-[var(--ui-bg)] text-[var(--ui-text)] {full
 				? 'h-full'
-				: 'sm:h-[min(780px,92vh)] sm:max-w-3xl sm:rounded-2xl sm:border sm:border-[var(--ui-border-muted)]'}"
+				: 'shadow-2xl shadow-black/40 sm:h-[min(780px,92vh)] sm:max-w-3xl sm:rounded-2xl sm:border sm:border-[var(--ui-border-muted)]'}"
 			aria-busy={busy}
 		>
 			{#if !full}
@@ -911,7 +918,7 @@
 					class="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--ui-border-muted)] px-4"
 				>
 					<span
-						class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/12 text-warm-500"
+						class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/12 text-[var(--tone-warning-text)]"
 					>
 						<Icon name="i-lucide-circle-play" class="size-5" />
 					</span>
@@ -919,7 +926,7 @@
 						<h2 class="text-[15px] leading-tight font-bold text-[var(--ui-text-highlighted)]">
 							Create a bitz
 						</h2>
-						<p class="truncate text-[11px] text-[var(--ui-text-dimmed)]">
+						<p class="truncate text-[11px] text-[var(--ui-text-muted)]">
 							{kindInfo
 								? `${kindInfo.label} · kind ${kindInfo.kind} · ${kindInfo.nip}`
 								: 'Short-form video or picture for the Bitz feed'}
@@ -941,11 +948,14 @@
 				{#if draftRestored}
 					<!-- PUB-010: crash/refresh recovery banner -->
 					<div
-						class="mx-4 mt-3 flex items-start justify-between gap-2 rounded-xl border border-warm-500/40 bg-warm-500/10 p-2.5"
+						class="mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-[900px] items-start justify-between gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-2.5"
 						role="status"
 					>
-						<p class="flex items-center gap-2 text-[12px] font-semibold text-warm-500">
-							<Icon name="i-lucide-history" class="size-4 shrink-0" />
+						<p class="flex items-center gap-2 text-[12px] font-semibold text-[var(--ui-text)]">
+							<Icon
+								name="i-lucide-history"
+								class="size-4 shrink-0 text-[var(--tone-warning-text)]"
+							/>
 							{draftRestored}
 						</p>
 						<button
@@ -960,7 +970,9 @@
 				{/if}
 				{#if !file}
 					<!-- Empty state: drag & drop picker -->
-					<div class="flex h-full min-h-[420px] flex-col items-center justify-center p-6">
+					<div
+						class="mx-auto flex h-full min-h-[420px] w-full max-w-[900px] flex-col items-center justify-center p-6"
+					>
 						<div
 							role="button"
 							tabindex="0"
@@ -983,7 +995,7 @@
 							ondrop={onDrop}
 						>
 							<span
-								class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-warm-500 transition group-hover:scale-105"
+								class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-[var(--tone-warning-text)] transition group-hover:scale-105"
 							>
 								<Icon name="i-lucide-clapperboard" class="size-8" />
 							</span>
@@ -1009,25 +1021,27 @@
 											e.stopPropagation();
 											cameraInput?.click();
 										}}
-										class="inline-flex items-center gap-1.5 rounded-full border border-warm-500/50 bg-warm-500/10 px-4 py-2 text-[12.5px] font-bold text-warm-500 transition active:scale-95"
+										class="inline-flex items-center gap-1.5 rounded-full border border-warm-500/50 bg-warm-500/10 px-4 py-2 text-[12.5px] font-bold text-[var(--tone-warning-text)] transition active:scale-95"
 									>
 										<Icon name="i-lucide-video" class="size-4" />
 										Record
 									</button>
 								{/if}
 							</div>
-							<p class="flex items-center gap-1 text-[11px] text-[var(--ui-text-dimmed)]">
+							<p class="flex items-center gap-1 text-[11px] text-[var(--ui-text-muted)]">
 								<Icon name="i-lucide-globe" class="size-3.5" />
 								Publishes a standard Nostr media event — playable in every Nostr app
 							</p>
 						</div>
 					</div>
 				{:else}
-					<div class="grid gap-4 p-4 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)] sm:gap-5 sm:p-5">
+					<div
+						class="mx-auto grid w-full max-w-[900px] gap-4 p-4 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)] sm:gap-5 sm:p-5"
+					>
 						<!-- 9:16 WYSIWYG stage -->
 						<div class="mx-auto w-full max-w-[300px] sm:mx-0 sm:max-w-[260px]">
 							<p
-								class="mb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+								class="mb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 							>
 								Preview — plays like this in Bitz
 							</p>
@@ -1167,7 +1181,7 @@
 							<div class="mt-2 flex flex-wrap items-center gap-1.5">
 								{#if kindInfo}
 									<span
-										class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-warm-500"
+										class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--tone-warning-text)]"
 									>
 										<Icon name="i-lucide-shape" class="size-3" />
 										kind {kindInfo.kind}
@@ -1210,7 +1224,9 @@
 								</span>
 							</div>
 							{#if oversizeWarn && !uploadError}
-								<p class="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-warm-500">
+								<p
+									class="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--tone-warning-text)]"
+								>
 									<Icon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />
 									Large file — some upload providers may reject it.
 								</p>
@@ -1225,7 +1241,10 @@
 										<p
 											class="flex items-center gap-1.5 text-[11px] font-bold text-[var(--ui-text-muted)]"
 										>
-											<Icon name="i-lucide-scissors" class="size-3.5 text-warm-500" />
+											<Icon
+												name="i-lucide-scissors"
+												class="size-3.5 text-[var(--tone-warning-text)]"
+											/>
 											Trim
 											<span class="font-mono tabular-nums">
 												{formatDuration(trim.inSeconds)}–{formatDuration(trim.outSeconds)}
@@ -1234,7 +1253,7 @@
 										<div class="flex items-center gap-2">
 											<span
 												class="shrink-0 font-mono text-[10px] font-bold tabular-nums {trimValidation?.valid
-													? 'text-[var(--ui-text-dimmed)]'
+													? 'text-[var(--ui-text-muted)]'
 													: 'text-[var(--tone-error-text)]'}"
 											>
 												{formatDuration(trimDuration)}
@@ -1287,7 +1306,7 @@
 									{/if}
 									{#if needsRender && !rendering}
 										<p
-											class="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-warm-500"
+											class="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--tone-warning-text)]"
 										>
 											<Icon name="i-lucide-clapperboard" class="size-3.5 shrink-0" />
 											Publishing renders this cut ({formatDuration(trimDuration)}, up to 720p)
@@ -1295,7 +1314,9 @@
 									{/if}
 									{#if rendering}
 										<div class="mt-1.5">
-											<p class="flex items-center gap-1.5 text-[11px] font-semibold text-warm-500">
+											<p
+												class="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--tone-warning-text)]"
+											>
 												<Icon
 													name="i-lucide-loader-circle"
 													class="size-3.5 shrink-0 animate-spin"
@@ -1315,7 +1336,10 @@
 										<p
 											class="flex items-center gap-1.5 text-[11px] font-bold text-[var(--ui-text-muted)]"
 										>
-											<Icon name="i-lucide-image-play" class="size-3.5 text-warm-500" />
+											<Icon
+												name="i-lucide-image-play"
+												class="size-3.5 text-[var(--tone-warning-text)]"
+											/>
 											Cover frame
 										</p>
 										{#if cover}
@@ -1339,7 +1363,7 @@
 												type="button"
 												onclick={captureCover}
 												disabled={coverUploading || posting}
-												class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2.5 py-1 text-[10.5px] font-bold text-warm-500 transition hover:bg-warm-500/20 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+												class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2.5 py-1 text-[10.5px] font-bold text-[var(--tone-warning-text)] transition hover:bg-warm-500/20 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 											>
 												<Icon
 													name={coverUploading ? 'i-lucide-loader-circle' : 'i-lucide-camera'}
@@ -1362,7 +1386,7 @@
 											class="h-1.5 min-w-0 flex-1 accent-[var(--color-warm-500)]"
 										/>
 										<span
-											class="shrink-0 font-mono text-[10px] font-bold text-[var(--ui-text-dimmed)] tabular-nums"
+											class="shrink-0 font-mono text-[10px] font-bold text-[var(--ui-text-muted)] tabular-nums"
 										>
 											{formatDuration(scrubSeconds)} / {formatDuration(meta.duration)}
 										</span>
@@ -1383,15 +1407,15 @@
 									placeholder="Write a caption… #hashtags and @mentions work"
 									aria-label="Bitz caption"
 									readonly={posting}
-									class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+									class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
 								></textarea>
 								{#if caption.length > SOFT_CAP - 50}
 									<p
 										class="text-right text-[10.5px] font-bold tabular-nums {overHard
 											? 'text-[var(--tone-error-text)]'
 											: overSoft
-												? 'text-warm-500'
-												: 'text-[var(--ui-text-dimmed)]'}"
+												? 'text-[var(--tone-warning-text)]'
+												: 'text-[var(--ui-text-muted)]'}"
 									>
 										{caption.length} / {overSoft ? HARD_CAP : SOFT_CAP}
 									</p>
@@ -1423,7 +1447,7 @@
 									aria-pressed={sensitive}
 									title="Mark as sensitive content"
 									class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold transition {sensitive
-										? 'bg-warm-500/15 text-warm-500'
+										? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
 										: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 								>
 									<Icon name="i-lucide-eye-off" class="size-4" />
@@ -1459,30 +1483,37 @@
 									<Icon name="i-lucide-repeat" class="size-4" />
 									Quote to timeline
 								</button>
-								<span
-									class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)]"
-									title={dualDestination
-										? `Uploads to the BitOS API as the canonical URL plus ${replicaCount} hash-verified Blossom replicas (images and videos under 20 MB) — each becomes a NIP-92 fallback mirror`
-										: 'Uploads to the BitOS API as the single canonical URL'}
-								>
-									<Icon name="i-lucide-cloud-upload" class="size-4 text-primary-500" />
-									{#if dualDestination}
-										BitOS + {replicaCount} Blossom {replicaCount === 1 ? 'replica' : 'replicas'}
-									{:else}
-										BitOS upload
-									{/if}
-								</span>
 							</div>
 
 							{#if showPow}
 								<PowCard bind:pow {mining} progress={powProgress} oncancel={cancelMining} />
 							{/if}
 
-							<p class="flex items-center gap-1.5 text-[11px] text-[var(--ui-text-dimmed)]">
-								<Icon name="i-lucide-globe" class="size-3.5 shrink-0 text-primary-500" />
-								Publishes to {writeRelayCount}
-								{writeRelayCount === 1 ? 'relay' : 'relays'} — your bitz is a standard
-								{kindInfo?.nip ?? 'Nostr'} event any client can play.
+							<!-- Upload destination + relay target in one info line. It used to
+							     sit among the option toggles as a fourth pill, which read as a
+							     setting you could switch. -->
+							<p
+								class="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-[var(--ui-text-muted)]"
+								title={dualDestination
+									? `Uploads to the BitOS API as the canonical URL plus ${replicaCount} hash-verified Blossom replicas (images and videos under 20 MB) — each becomes a NIP-92 fallback mirror`
+									: 'Uploads to the BitOS API as the single canonical URL'}
+							>
+								<Icon
+									name="i-lucide-cloud-upload"
+									class="mt-0.5 size-3.5 shrink-0 text-primary-500"
+								/>
+								<span class="min-w-0">
+									{#if dualDestination}
+										Uploads to BitOS + {replicaCount} Blossom {replicaCount === 1
+											? 'replica'
+											: 'replicas'}
+									{:else}
+										Uploads to BitOS
+									{/if}
+									· publishes to {writeRelayCount}
+									{writeRelayCount === 1 ? 'relay' : 'relays'} as a standard
+									{kindInfo?.nip ?? 'Nostr'} event any client can play.
+								</span>
 							</p>
 						</div>
 					</div>
@@ -1598,7 +1629,7 @@
 					class="surface-card w-full max-w-xs rounded-2xl p-5 text-center shadow-2xl shadow-black/30"
 				>
 					<span
-						class="mx-auto grid size-12 place-items-center rounded-2xl bg-warm-500/12 text-warm-500"
+						class="mx-auto grid size-12 place-items-center rounded-2xl bg-warm-500/12 text-[var(--tone-warning-text)]"
 					>
 						<Icon name="i-lucide-trash-2" class="size-6" />
 					</span>

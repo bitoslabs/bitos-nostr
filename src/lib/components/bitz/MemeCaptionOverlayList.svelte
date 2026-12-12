@@ -13,6 +13,7 @@
 	import { MEME_FX_OPTIONS } from '$lib/meme/fx';
 	import { DEFAULT_KARAOKE_COLOR, KARAOKE_COLORS, suggestedKaraokeWindow } from '$lib/meme/karaoke';
 	import { CAPTION_PRESETS, captionPresetPatch } from '$lib/meme/caption-preset';
+	import { parseStagePercent } from '$lib/meme/stage-nudge';
 
 	let {
 		overlays,
@@ -26,7 +27,8 @@
 		moveOverlay,
 		moveOverlayRow,
 		removeOverlay,
-		onAddClassic
+		onAddClassic,
+		onApplyStyleToAll
 	}: {
 		overlays: MemeTextOverlay[];
 		selectedId: string | null;
@@ -40,6 +42,7 @@
 		moveOverlayRow: (id: string, direction: -1 | 1) => void;
 		removeOverlay: (id: string) => void;
 		onAddClassic: () => void;
+		onApplyStyleToAll: (id: string) => void;
 	} = $props();
 
 	function isCustomCaptionColor(color: string): boolean {
@@ -54,7 +57,7 @@
 			<div
 				class="rounded-xl border px-3 py-2.5 transition {selectedId === overlay.id
 					? 'border-warm-500/50 bg-warm-500/[0.06]'
-					: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]'}"
+					: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)]'}"
 			>
 				<div class="flex items-center gap-2">
 					<span
@@ -187,6 +190,20 @@
 								{preset.label}
 							</button>
 						{/each}
+						<!-- Make every other caption match this one. Placement, text and
+						     timing stay per-caption; only the look travels. -->
+						{#if overlays.length > 1}
+							<button
+								type="button"
+								onclick={() => onApplyStyleToAll(overlay.id)}
+								disabled={busy}
+								title="Give every caption this look"
+								aria-label={`Apply caption ${i + 1} look to all captions`}
+								class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-warm-500 transition hover:bg-warm-500/25"
+							>
+								All
+							</button>
+						{/if}
 						<span class="mx-1 h-4 w-px bg-[var(--ui-border-muted)]"></span>
 						<!-- Colors -->
 						{#each MEME_COLORS as color (color)}
@@ -440,6 +457,51 @@
 									{preset.label}
 								</button>
 							{/each}
+							<!-- Exact placement: the presets cover the three usual slots,
+							     these cover "put it at 42% and leave it there". Percent
+							     input is clamped, junk keeps the current value. -->
+							<label
+								class="ml-1 flex items-center gap-0.5 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+							>
+								X
+								<input
+									type="number"
+									min="0"
+									max="100"
+									step="1"
+									value={Math.round(overlay.x * 100)}
+									onchange={(e) => {
+										const next = parseStagePercent(e.currentTarget.value, overlay.x);
+										patchOverlay(overlay.id, { x: next });
+										// Echo the model back: a clamped "150" must read 100 and
+										// junk must restore the real value instead of a blank box.
+										e.currentTarget.value = String(Math.round(next * 100));
+									}}
+									disabled={busy}
+									aria-label={`Caption ${i + 1} x position`}
+									class="w-10 rounded-md border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-1 py-0.5 text-center font-mono text-[10px] tabular-nums"
+								/>
+							</label>
+							<label
+								class="flex items-center gap-0.5 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+							>
+								Y
+								<input
+									type="number"
+									min="0"
+									max="100"
+									step="1"
+									value={Math.round(overlay.y * 100)}
+									onchange={(e) => {
+										const next = parseStagePercent(e.currentTarget.value, overlay.y);
+										patchOverlay(overlay.id, { y: next });
+										e.currentTarget.value = String(Math.round(next * 100));
+									}}
+									disabled={busy}
+									aria-label={`Caption ${i + 1} y position`}
+									class="w-10 rounded-md border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-1 py-0.5 text-center font-mono text-[10px] tabular-nums"
+								/>
+							</label>
 						</div>
 						{#if timelineActive}
 							<button

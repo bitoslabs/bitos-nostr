@@ -68,7 +68,7 @@
 </script>
 
 <div
-	class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-border-muted)] px-3.5 py-3"
+	class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)] px-3.5 py-3"
 >
 	<div class="flex items-center justify-between gap-2">
 		<p

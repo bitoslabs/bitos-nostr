@@ -72,7 +72,14 @@
 		type DrawingTool
 	} from '$lib/meme/drawing';
 	import type { StudioSoundSeed } from '$lib/stores/studio-handoff.svelte';
-	import { CAPTION_PRESETS, captionPresetPatch } from '$lib/meme/caption-preset';
+	import {
+		CAPTION_PRESETS,
+		applyStyleToAll,
+		captionPresetPatch,
+		captionStyleOf,
+		ensureKaraokeWindow,
+		type CaptionStyle
+	} from '$lib/meme/caption-preset';
 	import {
 		CAPTION_ALIGNS,
 		CAPTION_POSITIONS,
@@ -903,6 +910,8 @@
 	}
 	let editingId = $state<string | null>(page.url.searchParams.get('edit'));
 	const editing = $derived(overlays.find((o) => o.id === editingId) ?? null);
+	/** Copied caption look — survives closing the sheet, like the desktop ⌥⌘C. */
+	let captionStyleClipboard = $state<CaptionStyle | null>(null);
 
 	/** Layer style sheet — second tap on a selected sticker. */
 	let layerEditingId = $state<string | null>(page.url.searchParams.get('layer'));
@@ -5895,6 +5904,46 @@
 						{/if}
 					</div>
 				{/if}
+				<!-- Look clipboard (desktop ⌥⌘C/⌥⌘V parity) + "make them all match".
+				     Only appearance travels; each caption keeps its text, place and
+				     window. -->
+				<div class="mt-1 flex gap-2">
+					<button
+						type="button"
+						onclick={() => {
+							captionStyleClipboard = captionStyleOf(editing);
+							toasts.info('Caption look copied');
+						}}
+						class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
+					>
+						Copy look
+					</button>
+					<button
+						type="button"
+						onclick={() => {
+							if (!captionStyleClipboard) return;
+							patchOverlay(editing.id, ensureKaraokeWindow(editing, { ...captionStyleClipboard }));
+						}}
+						disabled={!captionStyleClipboard}
+						class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98] disabled:opacity-40"
+					>
+						Paste look
+					</button>
+					<button
+						type="button"
+						onclick={() => {
+							const next = applyStyleToAll(overlays, editing.id);
+							if (next === overlays) return;
+							overlays = next;
+							toasts.success('Look applied to every caption');
+						}}
+						disabled={overlays.length < 2}
+						aria-label="Apply this look to all captions"
+						class="flex-1 rounded-full bg-warm-500/15 py-2.5 text-[12px] font-bold text-warm-500 transition active:scale-[0.98] disabled:opacity-40"
+					>
+						All captions
+					</button>
+				</div>
 				<div class="mt-1 flex gap-2">
 					<button
 						type="button"

@@ -81,7 +81,7 @@
 
 {#if lengthOnly}
 	<div
-		class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-border-muted)] px-3.5 py-3"
+		class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)] px-3.5 py-3"
 	>
 		<div class="flex items-center justify-between gap-2">
 			<p
@@ -166,7 +166,7 @@
 	</div>
 {:else}
 	<div
-		class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-border-muted)] px-3.5 py-3"
+		class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)] px-3.5 py-3"
 	>
 		<div class="flex items-center justify-between gap-2">
 			<p
@@ -180,39 +180,47 @@
 			</p>
 		</div>
 		<div class="mt-2 flex flex-wrap items-center gap-1.5">
-			<input
-				type="number"
-				min="0"
-				max={durationSec}
-				step="0.1"
-				value={trimStart.toFixed(1)}
-				oninput={(e) => {
-					const v = Number((e.currentTarget as HTMLInputElement).value);
-					patchTrim({
-						start: Number.isFinite(v) ? Math.min(Math.max(0, v), durationSec) : 0
-					});
-				}}
-				disabled={busy}
-				aria-label="Trim start seconds"
-				class="h-8 w-20 rounded-lg border border-[var(--ui-border-muted)] bg-transparent px-2 text-[11.5px] tabular-nums outline-none focus:border-warm-500"
-			/>
-			<input
-				type="number"
-				min="0"
-				max={durationSec}
-				step="0.1"
-				value={(trimEnd ?? durationSec).toFixed(1)}
-				oninput={(e) => {
-					const raw = (e.currentTarget as HTMLInputElement).value;
-					const v = Number(raw);
-					patchTrim({
-						end: raw !== '' && Number.isFinite(v) && v > 0 ? Math.min(v, durationSec) : null
-					});
-				}}
-				disabled={busy}
-				aria-label="Trim end seconds"
-				class="h-8 w-20 rounded-lg border border-[var(--ui-border-muted)] bg-transparent px-2 text-[11.5px] tabular-nums outline-none focus:border-warm-500"
-			/>
+			<!-- "In · out" markers: two bare numbers side by side read as an
+			     unlabeled mystery pair until you try them. -->
+			<label class="flex items-center gap-1">
+				<span class="text-[10px] font-bold text-[var(--ui-text-dimmed)]">In</span>
+				<input
+					type="number"
+					min="0"
+					max={durationSec}
+					step="0.1"
+					value={trimStart.toFixed(1)}
+					oninput={(e) => {
+						const v = Number((e.currentTarget as HTMLInputElement).value);
+						patchTrim({
+							start: Number.isFinite(v) ? Math.min(Math.max(0, v), durationSec) : 0
+						});
+					}}
+					disabled={busy}
+					aria-label="Trim start seconds"
+					class="h-8 w-18 rounded-lg border border-[var(--ui-border-muted)] bg-transparent px-2 text-[11.5px] tabular-nums outline-none focus:border-warm-500"
+				/>
+			</label>
+			<label class="flex items-center gap-1">
+				<span class="text-[10px] font-bold text-[var(--ui-text-dimmed)]">Out</span>
+				<input
+					type="number"
+					min="0"
+					max={durationSec}
+					step="0.1"
+					value={(trimEnd ?? durationSec).toFixed(1)}
+					oninput={(e) => {
+						const raw = (e.currentTarget as HTMLInputElement).value;
+						const v = Number(raw);
+						patchTrim({
+							end: raw !== '' && Number.isFinite(v) && v > 0 ? Math.min(v, durationSec) : null
+						});
+					}}
+					disabled={busy}
+					aria-label="Trim end seconds"
+					class="h-8 w-18 rounded-lg border border-[var(--ui-border-muted)] bg-transparent px-2 text-[11.5px] tabular-nums outline-none focus:border-warm-500"
+				/>
+			</label>
 			<button
 				type="button"
 				disabled={busy}

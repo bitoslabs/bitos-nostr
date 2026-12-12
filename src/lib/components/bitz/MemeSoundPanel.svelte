@@ -22,6 +22,7 @@
 		busy,
 		timelineActive,
 		includeSourceAudio = $bindable(),
+		sourceAudioGain = $bindable(1),
 		analyzing,
 		suggestions,
 		smartMatches = [],
@@ -52,6 +53,8 @@
 		busy: boolean;
 		timelineActive: boolean;
 		includeSourceAudio: boolean;
+		/** Source-video level in preview and export (0–1). */
+		sourceAudioGain?: number;
 		analyzing: boolean;
 		suggestions: MemeSuggestion[];
 		smartMatches?: SmartResolution[];
@@ -111,7 +114,9 @@
 	}
 </script>
 
-<div class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3.5 py-3">
+<div
+	class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)] px-3.5 py-3"
+>
 	<div class="flex flex-wrap items-center gap-1.5">
 		<p
 			class="mr-auto flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
@@ -178,6 +183,31 @@
 				/>
 				Video audio {includeSourceAudio ? 'on' : 'off'}
 			</button>
+			<!-- The clip's own level lives with the audio controls (it used to sit in
+			     the timeline toolbar, where it read as a clip action). -->
+			<label
+				class="flex items-center gap-1.5 rounded-full bg-[var(--ui-bg-accented)] px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+				title="Source-video volume in preview and export — tap to mute/unmute"
+			>
+				<input
+					aria-label="Source video volume"
+					type="range"
+					min="0"
+					max="1"
+					step="0.05"
+					bind:value={sourceAudioGain}
+					disabled={!includeSourceAudio || busy}
+					class="h-1 w-14 accent-[var(--color-warm-500)] disabled:opacity-40"
+				/>
+				<button
+					type="button"
+					disabled={busy}
+					onclick={() => (includeSourceAudio = !includeSourceAudio)}
+					class="font-mono tabular-nums hover:text-[var(--ui-text)]"
+				>
+					{Math.round(sourceAudioGain * 100)}%
+				</button>
+			</label>
 		{/if}
 		{#if cues.length && overlayCount}
 			<button

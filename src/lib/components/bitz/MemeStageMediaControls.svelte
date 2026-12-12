@@ -86,19 +86,20 @@
 					/>{/if}{/snippet}
 			<GifPicker onpick={onPickGif} />
 		</Popover>
-		<label
-			class="inline-flex cursor-pointer items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold transition {keepLayout
+		<!-- A toggle button, not a bare checkbox: this row is otherwise all
+		     pill buttons, and a 12px checkbox read as an unrelated form field. -->
+		<button
+			type="button"
+			onclick={() => (keepLayout = !keepLayout)}
+			disabled={busy}
+			aria-pressed={keepLayout}
+			class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition disabled:opacity-40 {keepLayout
 				? 'bg-warm-500/15 text-warm-600'
 				: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 			title="Keep captions, image layers and sound cues when the base media changes"
 		>
-			<input
-				type="checkbox"
-				bind:checked={keepLayout}
-				disabled={busy}
-				class="size-3 accent-[var(--color-warm-500)]"
-			/> Keep captions
-		</label>
+			<Icon name="i-lucide-check" class="size-3 {keepLayout ? '' : 'opacity-40'}" /> Keep captions
+		</button>
 		<button
 			type="button"
 			onclick={() => (showUrlForm = !showUrlForm)}

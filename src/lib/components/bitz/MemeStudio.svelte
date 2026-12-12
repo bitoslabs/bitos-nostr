@@ -166,7 +166,13 @@
 	} from '$lib/meme/video-clips';
 	import MemeSoundDialog from '$lib/components/bitz/MemeSoundDialog.svelte';
 	import MemeKaraokeText from '$lib/components/bitz/MemeKaraokeText.svelte';
-	import { captionStyleOf, ensureKaraokeWindow, type CaptionStyle } from '$lib/meme/caption-preset';
+	import {
+		captionStyleOf,
+		ensureKaraokeWindow,
+		applyStyleToAll,
+		type CaptionStyle
+	} from '$lib/meme/caption-preset';
+	import { groupNudgeDelta, nudgeDeltaFor, nudgeLayer, nudgeOverlay } from '$lib/meme/stage-nudge';
 	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import {
 		DEFAULT_ADJUST,
@@ -2226,6 +2232,24 @@
 	}
 
 	/**
+	 * Collapse the expert cut list back into ONE trim window (first start → last
+	 * end). Expert mode used to be a one-way door: the only way out was starting
+	 * over. Deleted inner ranges come back, so this is explicit and undoable.
+	 */
+	function exitExpertTimeline(): void {
+		if (!expertTimeline) return;
+		const starts = videoClips.map((clip) => clip.startSec);
+		const ends = videoClips.map((clip) => clip.endSec);
+		if (starts.length) trimStartSec = Math.min(...starts);
+		if (ends.length) trimEndSec = Math.max(...ends);
+		videoClips = [];
+		selectedClipId = null;
+		expertTimeline = false;
+		clampPlayheadToTrimWindow();
+		toasts.info('Simple timeline — one trim window · ⌘Z restores the clip list');
+	}
+
+	/**
 	 * Tool panels (FX, speed) need a clock. Video gets the expert timeline;
 	 * a static meme gets a 5s length so timing controls stop being a dead end.
 	 */
@@ -2357,7 +2381,6 @@
 	let destinations = $state<Destination[]>(['bitz']);
 	let publishDetailsOpen = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
-	let otherSourceInput = $state<HTMLInputElement | null>(null);
 	let confirmDiscard = $state(false);
 	// ---- format-first start (user request: “select type meme”) --------------------
 	/** Which meme format the creator picked — filters the media chooser so the
@@ -3081,6 +3104,8 @@
 		speedWindows: SpeedWindow[];
 		zoomWindows: typeof zoomWindows;
 		videoClips: VideoClip[];
+		/** Expert vs simple timeline: part of the project, so undo restores it. */
+		expertTimeline: boolean;
 		trimStartSec: number;
 		trimEndSec: number | null;
 		lookId: MemeLookId;
@@ -3115,6 +3140,7 @@
 			speedWindows,
 			zoomWindows,
 			videoClips,
+			expertTimeline,
 			trimStartSec,
 			trimEndSec,
 			lookId,
@@ -3148,6 +3174,7 @@
 		speedWindows = plain.speedWindows;
 		zoomWindows = plain.zoomWindows;
 		videoClips = plain.videoClips;
+		expertTimeline = plain.expertTimeline === true;
 		trimStartSec = plain.trimStartSec;
 		trimEndSec = plain.trimEndSec;
 		lookId = plain.lookId;
@@ -3681,6 +3708,38 @@
 		clearStageSelection();
 	}
 
+	/**
+	 * Move every selected stage object by the same delta. Drawings go through
+	 * `translateDrawingGroup`, which clamps to the frame as a whole, so a
+	 * multi-object nudge can't tear a group apart or push ink off-canvas.
+	 */
+	function nudgeSelection(delta: { dx: number; dy: number }): void {
+		const overlayIds = new Set(
+			selectionRefs.filter((ref) => ref.kind === 'overlay').map((ref) => ref.id)
+		);
+		const layerIds = new Set(
+			selectionRefs.filter((ref) => ref.kind === 'layer').map((ref) => ref.id)
+		);
+		const drawingIds = new Set(
+			selectionRefs.filter((ref) => ref.kind === 'drawing').map((ref) => ref.id)
+		);
+		if (overlayIds.size) {
+			overlays = overlays.map((overlay) =>
+				overlayIds.has(overlay.id) ? nudgeOverlay(overlay, delta) : overlay
+			);
+		}
+		if (layerIds.size) {
+			imageLayers = imageLayers.map((layer) =>
+				layerIds.has(layer.id) ? nudgeLayer(layer, delta) : layer
+			);
+		}
+		if (drawingIds.size) {
+			drawingGroups = drawingGroups.map((group) =>
+				drawingIds.has(group.id) ? translateDrawingGroup(group, delta.dx, delta.dy) : group
+			);
+		}
+	}
+
 	// ---- drag logic (pointer events, works with touch) -----------------------
 	let dragState: { id: string; dx: number; dy: number } | null = null;
 
@@ -4116,23 +4175,12 @@
 
 	function onFileInput(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
-		void acceptFile(input.files?.[0] ?? null);
+		// "Keep captions" is a source-bar toggle, so the plain Replace picker must
+		// honour it — it used to be ignored here while the URL/GIF/queue paths
+		// respected it, which made the checkbox look broken.
+		void acceptFile(input.files?.[0] ?? null, { keepLayout: keepLayoutOnSwap });
 		input.value = '';
 		pickFormat = 'all'; // one scoped pick — later choosers see everything again
-	}
-
-	/** Pick another base image, GIF, or video from the timeline. Unlike a fresh
-	 * start, captions, layers, and cues stay in place so creators can audition
-	 * another source without rebuilding the edit. */
-	function pickOtherTimelineSource(): void {
-		if (busy) return;
-		otherSourceInput?.click();
-	}
-
-	function onOtherSourceInput(e: Event): void {
-		const input = e.currentTarget as HTMLInputElement;
-		void acceptFile(input.files?.[0] ?? null, { keepRemix: true, keepLayout: true });
-		input.value = '';
 	}
 
 	function onVideoMetadata(e: Event) {
@@ -4462,6 +4510,14 @@
 		const overlay = overlays.find((o) => o.id === id);
 		if (!overlay) return;
 		patchOverlay(id, { y: clamp01(overlay.y + dy) });
+	}
+
+	/** Give every caption the look of one caption (the "All" chip). */
+	function applyCaptionLookToAll(id: string): void {
+		const next = applyStyleToAll(overlays, id);
+		if (next === overlays) return;
+		overlays = next;
+		toasts.success('Look applied to every caption');
 	}
 
 	/** Templates APPEND onto existing captions (bug fix: applying one used to
@@ -5891,8 +5947,10 @@
 	}
 
 	/** Studio keyboard layer (both modes): Space = play/pause, ←/→ = nudge the
-	 *  playhead (Shift = 10×), 1–9 = audition + cue the nth synth sound at the
-	 *  playhead, ⌘/Ctrl+Enter = publish. Keys stay inert while typing, while a
+	 *  playhead (Shift = 10×) unless a caption/layer/drawing is selected, where
+	 *  the arrows move THAT object and ⌫ deletes it (Escape deselects),
+	 *  1–9 = audition + cue the nth synth sound at the playhead,
+	 *  ⌘/Ctrl+Enter = publish. Keys stay inert while typing, while a
 	 *  dialog/menu owns the screen, or mid-export. */
 	function handleStudioShortcut(event: KeyboardEvent): void {
 		if (!open || soundDialogOpen || popovers.active) return;
@@ -5957,6 +6015,15 @@
 			return;
 		}
 		if (busy) return;
+		// A multi-selection moves as ONE object, before the per-kind branches
+		// below: otherwise a layer-primary group would nudge only its layer.
+		// ⌥ stays with the layer z-order shortcut, which this helper excludes.
+		const groupDelta = groupNudgeDelta(event.key, event.shiftKey, event.altKey, selectionCount);
+		if (groupDelta) {
+			event.preventDefault();
+			nudgeSelection(groupDelta);
+			return;
+		}
 		// Selected image layer: arrows nudge (Shift = 10×), ⌥/Alt+↑/↓ arranges
 		// z-order, Delete/Backspace removes (mirrors the drawing shortcuts).
 		if (selectedLayerId) {
@@ -6022,6 +6089,33 @@
 			splitDrawingAtPlayhead();
 			return;
 		}
+		// A selected caption owns the arrows and ⌫, exactly like image layers and
+		// drawings: selection beats the playhead, and Escape hands it back.
+		if (selectedId && selectionCount <= 1) {
+			const delta = nudgeDeltaFor(event.key, event.shiftKey);
+			if (delta) {
+				event.preventDefault();
+				const target = overlays.find((overlay) => overlay.id === selectedId);
+				if (target) patchOverlay(selectedId, nudgeOverlay(target, delta));
+				return;
+			}
+			if (event.key === 'Delete' || event.key === 'Backspace') {
+				event.preventDefault();
+				removeOverlay(selectedId);
+				return;
+			}
+		}
+		// Escape clears the stage selection so the arrows go back to the playhead.
+		// The route's own Escape handler honours `defaultPrevented` for this.
+		if (event.key === 'Escape') {
+			if (selectedId || selectedLayerId || selectedDrawingGroupId) {
+				event.preventDefault();
+				selectedId = null;
+				selectedLayerId = null;
+				selectedDrawingGroupId = null;
+				return;
+			}
+		}
 		if (event.key === ' ') {
 			// Space also activates a focused control — leave that to the browser.
 			if (event.target instanceof Element && event.target.closest('button, a, [role="button"]'))
@@ -6083,6 +6177,34 @@
 	}
 
 	onMount(() => {
+		// Toasts are top-anchored app-wide, but a full-page editor owns that band
+		// with its surface tabs: drop notices below the 48px studio header while
+		// this editor is mounted instead of letting them cover the tab bar.
+		document.documentElement.style.setProperty('--toast-top', '3.5rem');
+		/**
+		 * Escape precedence. The studio page also listens for Escape and leaves
+		 * the editor; both listeners sit on `window`, so whichever registered
+		 * first wins — and the page's did. Claiming Escape in the CAPTURE phase
+		 * marks it handled before the page's bubble listener runs, so Escape
+		 * closes the thing the creator is looking at (discard prompt, crop,
+		 * eraser, stage selection) and only leaves the studio when nothing
+		 * owns it. The page honours `defaultPrevented`.
+		 */
+		const claimEscape = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || !open) return;
+			if (
+				confirmDiscard ||
+				croppingLayerId ||
+				erasingLayerId ||
+				selectedId ||
+				selectedLayerId ||
+				selectedDrawingGroupId
+			) {
+				event.preventDefault();
+			}
+		};
+		window.addEventListener('keydown', claimEscape, true);
+
 		// Stage zoom preference (per device) — tolerant parse, snapped to a step.
 		try {
 			const saved = Number(localStorage.getItem(STAGE_ZOOM_KEY));
@@ -6220,6 +6342,8 @@
 		}
 
 		return () => {
+			window.removeEventListener('keydown', claimEscape, true);
+			document.documentElement.style.removeProperty('--toast-top');
 			stopPerformanceRecording();
 			revokePreview();
 			mineController?.abort();
@@ -7082,6 +7206,7 @@
 											: item
 									);
 								}}
+								onExit={exitExpertTimeline}
 							/>
 						{/if}
 						<MemeTimeline
@@ -7170,68 +7295,65 @@
 							onPatchCueLane={moveSfxCueLane}
 							cueMetaFor={cueMeta}
 						/>
-						<!-- Insert-at-playhead actions for the timeline. -->
-						<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-							<MemeTimelineQuickActions
-								{busy}
-								{mediaKind}
-								{timelineActive}
-								{stageSeconds}
-								selectedOverlayId={selectedId}
-								{selectedLayerId}
-								bind:includeSourceAudio
-								bind:sourceAudioGain
-								{expertTimeline}
-								hasSelectedClip={!!selectedClipId}
-								canDeleteClip={videoClips.length > 1}
-								onOtherSource={pickOtherTimelineSource}
-								onEnableExpert={enableExpertTimeline}
-								onSplitVideo={splitVideoClipAtPlayhead}
-								onDeleteClip={removeSelectedVideoClip}
-								onCutVideo={cutVideoAtPlayhead}
-								onSplitSelected={splitSelectedAtPlayhead}
-								onAddCaption={addCaptionAtPlayhead}
-								onAddSound={() => popovers.open(sfxMenuId)}
-								onAutoMeme={() => {
-									// One-tap Auto Meme: analyze (if no cards yet), then open the
-									// Sound Studio where the ladder renders — no hunting for it.
-									if (!suggestionGroups.length) void buildSuggestions();
-									soundDialogOpen = true;
-								}}
-								autoMemeReady={suggestionGroups.length > 0}
-								analyzing={suggestBusy}
-							/>
-							<MemeTimelineImagePicker
-								id={tlImageMenuId}
-								seconds={stageSeconds}
-								busy={layerBusy}
-								bind:url={layerUrl}
-								bind:showUrl={showTlLayerUrlForm}
-								urlBusy={layerUrlBusy}
-								onBrowse={() => {
-									pendingLayerAtMs = stageMediaMs();
-									layerInput?.click();
-									popovers.close();
-								}}
-								onSubmitUrl={() => {
-									void addLayerFromUrl(stageMediaMs());
-									popovers.close();
-								}}
-								onPickGif={(gif) => void addLayerFromGifLib(gif, stageMediaMs())}
-							/>
-							{#if mediaKind === 'video'}
-								<button
-									type="button"
-									onclick={() => void pickPosterAt(currentSourceSec())}
-									disabled={busy || !stageVideo}
-									title="Use the frame at the playhead as the poster/thumbnail"
-									class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)] disabled:opacity-40"
-								>
-									<Icon name="i-lucide-image-up" class="size-3.5" />
-									Poster @ {formatDuration(currentSourceSec())}
-								</button>
-							{/if}
-						</div>
+						<MemeTimelineQuickActions
+							{busy}
+							{mediaKind}
+							{timelineActive}
+							{stageSeconds}
+							selectedOverlayId={selectedId}
+							{selectedLayerId}
+							{expertTimeline}
+							hasSelectedClip={!!selectedClipId}
+							canDeleteClip={videoClips.length > 1}
+							onEnableExpert={enableExpertTimeline}
+							onSplitVideo={splitVideoClipAtPlayhead}
+							onDeleteClip={removeSelectedVideoClip}
+							onCutVideo={cutVideoAtPlayhead}
+							onSplitSelected={splitSelectedAtPlayhead}
+							onAddCaption={addCaptionAtPlayhead}
+							onAddSound={() => popovers.open(sfxMenuId)}
+							onAutoMeme={() => {
+								// One-tap Auto Meme: analyze (if no cards yet), then open the
+								// Sound Studio where the ladder renders — no hunting for it.
+								if (!suggestionGroups.length) void buildSuggestions();
+								soundDialogOpen = true;
+							}}
+							autoMemeReady={suggestionGroups.length > 0}
+							analyzing={suggestBusy}
+						>
+							{#snippet insertExtra()}
+								<MemeTimelineImagePicker
+									id={tlImageMenuId}
+									seconds={stageSeconds}
+									busy={layerBusy}
+									bind:url={layerUrl}
+									bind:showUrl={showTlLayerUrlForm}
+									urlBusy={layerUrlBusy}
+									onBrowse={() => {
+										pendingLayerAtMs = stageMediaMs();
+										layerInput?.click();
+										popovers.close();
+									}}
+									onSubmitUrl={() => {
+										void addLayerFromUrl(stageMediaMs());
+										popovers.close();
+									}}
+									onPickGif={(gif) => void addLayerFromGifLib(gif, stageMediaMs())}
+								/>
+								{#if mediaKind === 'video'}
+									<button
+										type="button"
+										onclick={() => void pickPosterAt(currentSourceSec())}
+										disabled={busy || !stageVideo}
+										title="Use the frame at the playhead as the poster/thumbnail"
+										class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+									>
+										<Icon name="i-lucide-image-up" class="size-3.5" />
+										Poster @ {formatDuration(currentSourceSec())}
+									</button>
+								{/if}
+							{/snippet}
+						</MemeTimelineQuickActions>
 					{/snippet}
 
 					{#snippet toolsPane()}
@@ -7255,16 +7377,20 @@
 									</h2>
 								</div>
 							{:else}
-								<!-- Tool grid: two columns of tiles with live hints. -->
-								<div class="grid shrink-0 grid-cols-2 gap-1.5">
+								<!-- Tool grid: two columns of tiles with live hints. On short
+								     viewports the GRID scrolls and Drafts stays pinned below it, so
+								     the resume surface never scrolls out of reach. -->
+								<div
+									class="grid shrink-0 scrollbar-thin grid-cols-2 gap-1.5 lg:min-h-0 lg:flex-1 lg:content-start lg:overflow-y-auto lg:pr-1"
+								>
 									{#if AI_ENABLED}
 										<button
 											type="button"
 											onclick={() => openTool('ai')}
-											class="group flex flex-col items-start gap-1 rounded-xl border border-warm-500/30 bg-warm-500/10 px-2 py-2 text-left transition hover:border-warm-500/50 hover:bg-warm-500/15 active:scale-[0.98]"
+											class="group flex flex-col items-start gap-0.5 rounded-xl border border-warm-500/30 bg-warm-500/10 px-2 py-1.5 text-left transition hover:border-warm-500/50 hover:bg-warm-500/15 active:scale-[0.98]"
 										>
 											<span
-												class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+												class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 											>
 												<Icon name="i-lucide-sparkles" class="size-4" />
 											</span>
@@ -7279,10 +7405,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('templates')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-layout-template" class="size-4" />
 										</span>
@@ -7297,10 +7423,10 @@
 										type="button"
 										disabled={busy}
 										onclick={() => addOverlay()}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-type" class="size-4" />
 										</span>
@@ -7316,10 +7442,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('stickers')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-smile-plus" class="size-4" />
 										</span>
@@ -7333,10 +7459,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('image')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-image-plus" class="size-4" />
 										</span>
@@ -7350,10 +7476,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('fx')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-wand-sparkles" class="size-4" />
 										</span>
@@ -7371,10 +7497,10 @@
 											? 'Color grades for the base media'
 											: 'This browser cannot preview looks'}
 										onclick={() => openTool('look')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-sparkles" class="size-4" />
 										</span>
@@ -7393,27 +7519,27 @@
 									<button
 										type="button"
 										onclick={() => openTool('speed')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-gauge" class="size-4" />
 										</span>
 										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
-											Speed
+											Speed ramp
 										</span>
 										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
-											{speedWindows.length ? `${speedWindows.length} ramps` : 'slow-mo · speed-up'}
+											{speedWindows.length ? `${speedWindows.length} ramps` : 'ramp inside a clip'}
 										</span>
 									</button>
 									<button
 										type="button"
 										onclick={() => openTool('zoom')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-zoom-in" class="size-4" />
 										</span>
@@ -7429,10 +7555,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('buddy')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-bitcoin" class="size-4" />
 										</span>
@@ -7446,10 +7572,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('draw')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="relative grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="relative grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-pencil-line" class="size-4" />
 											{#if drawActive}
@@ -7468,6 +7594,8 @@
 								</div>
 								<!-- Drafts live under the add-tools: it's the resume surface,
 								     not another thing to add. -->
+								<!-- Drafts is the resume surface: pinned below the scrolling
+								     grid so it never scrolls out of reach. -->
 								<button
 									type="button"
 									onclick={() => openTool('drafts')}
@@ -8214,6 +8342,7 @@
 							{moveOverlayRow}
 							{removeOverlay}
 							onAddClassic={() => applyTemplate(TEMPLATES[0])}
+							onApplyStyleToAll={applyCaptionLookToAll}
 							bind:caption
 							softCaptionLimit={publicSoftCaptionLimit}
 							hardCaptionLimit={publicHardCaptionLimit}
@@ -8256,6 +8385,7 @@
 							menuId={sfxMenuId}
 							{animated}
 							bind:includeSourceAudio
+							bind:sourceAudioGain
 							analyzing={suggestBusy}
 							suggestions={suggestionGroups}
 							{smartMatches}
@@ -8405,14 +8535,12 @@
 
 <MemeStudioInputs
 	bind:fileInput
-	bind:otherSourceInput
 	bind:layerInput
 	bind:queueInput
 	bind:soundInput={soundFileInput}
 	bind:replaceInput={replaceLayerInput}
 	{pickFormat}
 	onFile={onFileInput}
-	onOtherSource={onOtherSourceInput}
 	onLayer={onLayerFileInput}
 	onReplace={onReplaceLayerInput}
 	onQueue={onQueueInput}

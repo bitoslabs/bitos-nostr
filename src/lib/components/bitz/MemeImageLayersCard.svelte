@@ -77,7 +77,7 @@
 </script>
 
 <div
-	class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 py-2.5"
+	class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)] px-3 py-2.5"
 	aria-label="Image layers"
 >
 	<div class="flex items-center justify-between gap-2">

@@ -12,11 +12,15 @@ import { makeOverlay } from '$lib/meme/schema';
  * through the same patch path the chevrons use — this pins that contract and
  * the pressed state the row reads back.
  */
-function setup(y: number) {
-	const overlay = makeOverlay({ text: 'hello', y });
+function setup(y: number, overlays = 1) {
+	const list = Array.from({ length: overlays }, (_, i) =>
+		makeOverlay({ text: i === 0 ? 'hello' : `caption ${i + 1}`, y })
+	);
+	const overlay = list[0]!;
 	const patchOverlay = vi.fn();
+	const onApplyStyleToAll = vi.fn();
 	const screen = render(MemeCaptionOverlayList, {
-		overlays: [overlay],
+		overlays: list,
 		selectedId: overlay.id,
 		timingId: null,
 		fxId: null,
@@ -27,9 +31,10 @@ function setup(y: number) {
 		moveOverlay: vi.fn(),
 		moveOverlayRow: vi.fn(),
 		removeOverlay: vi.fn(),
-		onAddClassic: vi.fn()
+		onAddClassic: vi.fn(),
+		onApplyStyleToAll
 	});
-	return { screen, overlay, patchOverlay };
+	return { screen, overlay, patchOverlay, onApplyStyleToAll };
 }
 
 describe('caption position presets', () => {
@@ -102,5 +107,29 @@ describe('multi-line caption editing', () => {
 		expect(patchOverlay).toHaveBeenCalledWith(expect.any(String), {
 			text: 'when the\nmempool clears'
 		});
+	});
+});
+
+describe('apply-this-look-to-all', () => {
+	it('offers the action only when there is more than one caption', async () => {
+		const single = await setup(0.5, 1);
+		expect(
+			single.screen.getByRole('button', { name: /look to all captions/i }).elements()
+		).toHaveLength(0);
+
+		const pair = await setup(0.5, 2);
+		await expect
+			.element(pair.screen.getByRole('button', { name: /Apply caption 1 look to all captions/i }))
+			.toBeVisible();
+	});
+
+	it('reports the source caption so the shell can copy its look', async () => {
+		const { screen, overlay, onApplyStyleToAll } = await setup(0.5, 2);
+		(
+			screen
+				.getByRole('button', { name: /Apply caption 1 look to all captions/i })
+				.element() as HTMLElement
+		).click();
+		expect(onApplyStyleToAll).toHaveBeenCalledWith(overlay.id);
 	});
 });

@@ -40,6 +40,7 @@
 		moveOverlayRow,
 		removeOverlay,
 		onAddClassic,
+		onApplyStyleToAll,
 		caption = $bindable(''),
 		softCaptionLimit,
 		hardCaptionLimit,
@@ -73,6 +74,7 @@
 		menuId,
 		animated,
 		includeSourceAudio = $bindable(true),
+		sourceAudioGain = $bindable(1),
 		analyzing,
 		suggestions,
 		onOpenSoundStudio,
@@ -143,6 +145,8 @@
 		moveOverlayRow: (id: string, direction: -1 | 1) => void;
 		removeOverlay: (id: string) => void;
 		onAddClassic: () => void;
+		/** Apply one caption's look to every caption (the mobile sheet has it too). */
+		onApplyStyleToAll: (id: string) => void;
 		caption: string;
 		softCaptionLimit: number;
 		hardCaptionLimit: number;
@@ -176,6 +180,7 @@
 		menuId: string;
 		animated: boolean;
 		includeSourceAudio: boolean;
+		sourceAudioGain?: number;
 		analyzing: boolean;
 		suggestions: MemeSuggestion[];
 		onOpenSoundStudio: () => void;
@@ -278,6 +283,7 @@
 		{moveOverlayRow}
 		{removeOverlay}
 		{onAddClassic}
+		{onApplyStyleToAll}
 	/>
 	{#if mediaKind}
 		<MemeArtboardCard
@@ -352,6 +358,7 @@
 			{busy}
 			{timelineActive}
 			bind:includeSourceAudio
+			bind:sourceAudioGain
 			{analyzing}
 			{suggestions}
 			{smartMatches}

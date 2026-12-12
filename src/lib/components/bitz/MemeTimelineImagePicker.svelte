@@ -33,8 +33,8 @@
 	placement="top-start"
 	width="auto"
 	label="Add an image layer at the playhead"
-	triggerClass="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10.5px] font-bold text-emerald-600 transition hover:bg-emerald-500/20 disabled:opacity-40"
-	triggerActiveClass="bg-emerald-500/20"
+	triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+	triggerActiveClass="bg-[var(--ui-bg-muted)] text-[var(--ui-text)]"
 >
 	{#snippet trigger()}
 		<Icon name="i-lucide-image-plus" class="size-3.5" />

@@ -3,6 +3,7 @@ import {
 	CAPTION_PRESETS,
 	CAPTION_STYLE_FIELDS,
 	applyCaptionStyle,
+	applyStyleToAll,
 	captionPresetOf,
 	captionPresetPatch,
 	captionStyleOf
@@ -112,5 +113,44 @@ describe('captionPresetPatch', () => {
 		const patch = captionPresetPatch(captionPresetOf('classic')!, { text: 'one two' });
 		expect(patch.startMs).toBeUndefined();
 		expect(patch.endMs).toBeUndefined();
+	});
+});
+
+describe('applyStyleToAll', () => {
+	it('copies the look onto every other caption and leaves the source alone', () => {
+		const source = makeOverlay({ text: 'source', color: '#22d3ee', size: 0.15, align: 'left' });
+		const other = makeOverlay({ text: 'other', color: '#ffffff', size: 0.06, align: 'right' });
+		const result = applyStyleToAll([source, other], source.id);
+		expect(result[0]).toBe(source);
+		expect(result[1]!.color).toBe('#22d3ee');
+		expect(result[1]!.size).toBe(0.15);
+		expect(result[1]!.align).toBe('left');
+		// Identity, text and placement are per-caption.
+		expect(result[1]!.text).toBe('other');
+		expect(result[1]!.x).toBe(other.x);
+		expect(result[1]!.y).toBe(other.y);
+	});
+
+	it('keeps each target its own timing', () => {
+		const source = makeOverlay({ text: 'a', startMs: 0, endMs: 500 });
+		const timed = makeOverlay({ text: 'b', startMs: 2000, endMs: 4000 });
+		const [first, second] = applyStyleToAll([source, timed], source.id);
+		expect(first!.startMs).toBe(0);
+		expect(second!.startMs).toBe(2000);
+		expect(second!.endMs).toBe(4000);
+	});
+
+	it('gives untimed targets a window when the source is karaoke', () => {
+		const source = makeOverlay({ text: 'one two', karaoke: true, startMs: 0, endMs: 800 });
+		const untimed = makeOverlay({ text: 'three four' });
+		const [, target] = applyStyleToAll([source, untimed], source.id);
+		expect(target!.karaoke).toBe(true);
+		expect(target!.startMs).toBe(0);
+		expect(target!.endMs).toBeGreaterThan(0);
+	});
+
+	it('returns the same list when the source id is unknown', () => {
+		const overlays = [makeOverlay({ text: 'a' })];
+		expect(applyStyleToAll(overlays, 'missing')).toBe(overlays);
 	});
 });

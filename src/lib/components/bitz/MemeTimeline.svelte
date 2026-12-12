@@ -603,7 +603,7 @@
 		<span
 			class="ml-auto hidden text-[9.5px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase sm:inline"
 		>
-			Timeline · drag to scrub · ⌘-wheel zooms · , . step frames
+			Timeline · drag to scrub
 		</span>
 		<!-- Zoom: +/− buttons + readout (click the % to fit). Scroll/pinch covers pointer users. -->
 		<div class="flex items-center gap-0.5 rounded-full bg-[var(--ui-bg-accented)] p-0.5">

@@ -19,7 +19,8 @@
 		onMove,
 		onFreeze,
 		onDip,
-		onDissolve
+		onDissolve,
+		onExit
 	}: {
 		clips: VideoClip[];
 		selectedId: string | null;
@@ -34,6 +35,8 @@
 		onDip?: (clipId: string, dipSec: number, dipTo: 'black' | 'white') => void;
 		/** Set (or clear with 0) the selected clip's cross-dissolve. */
 		onDissolve?: (clipId: string, dissolveSec: number) => void;
+		/** Leave expert mode: collapse the cut list back into one trim window. */
+		onExit?: () => void;
 	} = $props();
 
 	const selected = $derived(clips.find((clip) => clip.id === selectedId) ?? null);
@@ -51,9 +54,21 @@
 <div class="mt-2 rounded-lg border border-violet-500/20 bg-violet-500/5 p-2">
 	<div class="mb-1 flex items-center justify-between gap-2">
 		<p class="text-[10px] font-bold tracking-wider text-violet-700 uppercase">Expert clips</p>
-		<span class="text-[10px] text-[var(--ui-text-dimmed)]">
-			{clips.length} clips · {formatDuration(exportSec)} export · in this order
-		</span>
+		<div class="flex items-center gap-2">
+			<span class="text-[10px] text-[var(--ui-text-dimmed)]">
+				{clips.length} clips · {formatDuration(exportSec)} export · in this order
+			</span>
+			{#if onExit}
+				<button
+					type="button"
+					onclick={onExit}
+					title="Back to a single trim window — clears the clip list (⌘Z restores it)"
+					class="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-violet-500/10 hover:text-violet-600"
+				>
+					Simple
+				</button>
+			{/if}
+		</div>
 	</div>
 	<div class="flex flex-wrap gap-1">
 		{#each clips as clip, index (clip.id)}
