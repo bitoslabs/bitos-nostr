@@ -43,6 +43,15 @@ describe('normalizeOverlay', () => {
 		expect(normalizeOverlay({ text: 'x', flipV: 1 })!.flipV).toBe(false);
 	});
 
+	it('keeps explicit outline/bar colours, drops junk back to auto', () => {
+		const explicit = normalizeOverlay({ text: 'x', strokeColor: '#FDE047', barColor: '#000000' })!;
+		expect(explicit.strokeColor).toBe('#fde047');
+		expect(explicit.barColor).toBe('#000000');
+		const junk = normalizeOverlay({ text: 'x', strokeColor: 'red', barColor: 42 })!;
+		expect(junk.strokeColor).toBeUndefined();
+		expect(junk.barColor).toBeUndefined();
+	});
+
 	it('rejects empty / non-object input', () => {
 		expect(normalizeOverlay(null)).toBeNull();
 		expect(normalizeOverlay(undefined)).toBeNull();

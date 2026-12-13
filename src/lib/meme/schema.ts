@@ -80,10 +80,14 @@ export interface MemeTextOverlay {
 	stroke: boolean;
 	/** Outline thickness as a fraction of the font size (0–0.2). */
 	strokeWidth?: number;
+	/** Outline colour (hex). Missing = auto: the opposite of the text colour. */
+	strokeColor?: string;
 	/** Contrast pill behind each line ("subtitle bar" look). */
 	bar: boolean;
 	/** Opacity of that pill (0–1). */
 	barOpacity?: number;
+	/** Pill colour (hex). Missing = auto: the opposite of the text colour. */
+	barColor?: string;
 	/** Horizontal alignment of the text block around `x`. */
 	align?: CaptionAlign;
 	/** Static rotation in degrees (−180…180, integer). Missing = upright. */
@@ -148,6 +152,21 @@ function cleanColor(raw: unknown, fallback = '#ffffff'): string {
 	return typeof raw === 'string' && COLOR_RE.test(raw.trim()) ? raw.trim() : fallback;
 }
 
+/** `#rrggbb` + alpha → rgba(), for semi-transparent bars/text-shadows. */
+export function withAlpha(hex: string, alpha: number): string {
+	const match = hex.match(/^#([0-9a-f]{6})$/i);
+	if (!match) return `rgba(0,0,0,${alpha})`;
+	const value = parseInt(match[1]!, 16);
+	return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+}
+
+/** Optional colour: a valid hex survives (lowercased), anything else = auto. */
+function optionalColor(raw: unknown): string | undefined {
+	return typeof raw === 'string' && COLOR_RE.test(raw.trim())
+		? raw.trim().toLowerCase()
+		: undefined;
+}
+
 /** Tolerant overlay parser: coerces, clamps and drops unknown fields. */
 export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 	if (!raw || typeof raw !== 'object') return null;
@@ -167,8 +186,10 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		caps: o.caps === undefined ? true : !!o.caps,
 		stroke: o.stroke === undefined ? true : !!o.stroke,
 		strokeWidth: clamp(num(o.strokeWidth, DEFAULT_STROKE_WIDTH), 0, MAX_STROKE_WIDTH),
+		...(optionalColor(o.strokeColor) ? { strokeColor: optionalColor(o.strokeColor) } : {}),
 		bar: o.bar === undefined ? false : !!o.bar,
 		barOpacity: clamp(num(o.barOpacity, DEFAULT_BAR_OPACITY), 0, 1),
+		...(optionalColor(o.barColor) ? { barColor: optionalColor(o.barColor) } : {}),
 		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
 		rotation: clamp(Math.round(num(o.rotation, 0)), -180, 180),
 		flipH: o.flipH === true,

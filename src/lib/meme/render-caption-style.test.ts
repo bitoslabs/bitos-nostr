@@ -221,3 +221,28 @@ describe('paintOverlay mirror', () => {
 		expect(calls.some((c) => c.name === 'scale')).toBe(false);
 	});
 });
+
+describe('paintOverlay colours', () => {
+	it('outline uses the explicit colour, else the text-inversion', () => {
+		const explicit = fakeCtx();
+		paintOverlay(explicit.ctx, sized({ stroke: true, strokeColor: '#fde047' }), canvas);
+		// The fake context records every strokeStyle assignment as a call.
+		// (strokeStyle is a plain property on the fake; read it after painting.)
+		expect((explicit.ctx as unknown as { strokeStyle: string }).strokeStyle).toBe('#fde047');
+
+		const autoWhite = fakeCtx();
+		paintOverlay(autoWhite.ctx, sized({ stroke: true, color: '#ffffff' }), canvas);
+		expect((autoWhite.ctx as unknown as { strokeStyle: string }).strokeStyle).toBe('#000000');
+
+		const autoColour = fakeCtx();
+		paintOverlay(autoColour.ctx, sized({ stroke: true, color: '#fde047' }), canvas);
+		expect((autoColour.ctx as unknown as { strokeStyle: string }).strokeStyle).toBe('#ffffff');
+	});
+
+	it('bar uses the explicit colour at the chosen opacity', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({ bar: true, barColor: '#000000', barOpacity: 0.5 }), canvas);
+		const fill = calls.find((c) => c.name === 'fillStyle' && String(c.args[0]).startsWith('rgba'));
+		expect(fill?.args[0]).toBe('rgba(0,0,0,0.5)');
+	});
+});

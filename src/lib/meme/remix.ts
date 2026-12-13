@@ -103,6 +103,8 @@ interface WireOverlay {
 	bo?: number; // bar opacity ×100, omitted at the default 55
 	al?: 'l' | 'r'; // alignment, omitted at centre
 	ro?: number; // rotation in degrees, omitted at upright
+	sc?: string; // explicit outline colour, omitted at auto
+	bc?: string; // explicit bar colour, omitted at auto
 	fh?: boolean; // mirrored horizontally, omitted at false
 	fv?: boolean; // mirrored vertically, omitted at false
 }
@@ -153,6 +155,8 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.align === 'left') w.al = 'l';
 			else if (ol.align === 'right') w.al = 'r';
 			if (ol.rotation) w.ro = ol.rotation;
+			if (ol.strokeColor) w.sc = ol.strokeColor;
+			if (ol.barColor) w.bc = ol.barColor;
 			if (ol.flipH) w.fh = true;
 			if (ol.flipV) w.fv = true;
 			if (ol.startMs !== undefined && ol.endMs !== undefined) w.w = [ol.startMs, ol.endMs];
@@ -270,6 +274,8 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 					barOpacity: typeof w.bo === 'number' ? w.bo / 100 : undefined,
 					align: w.al === 'l' ? 'left' : w.al === 'r' ? 'right' : undefined,
 					rotation: typeof w.ro === 'number' ? w.ro : undefined,
+					strokeColor: typeof w.sc === 'string' ? w.sc : undefined,
+					barColor: typeof w.bc === 'string' ? w.bc : undefined,
 					flipH: w.fh === true,
 					flipV: w.fv === true,
 					startMs: w.w?.[0],

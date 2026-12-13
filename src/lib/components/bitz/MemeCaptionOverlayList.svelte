@@ -375,6 +375,38 @@
 									{Math.round((overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH) * 500)}%
 								</span>
 							</label>
+							<div
+								class="flex w-full items-center gap-1"
+								role="group"
+								aria-label={`Caption ${i + 1} outline colour`}
+							>
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Edge</span
+								>
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { strokeColor: undefined })}
+									disabled={busy}
+									aria-pressed={!overlay.strokeColor}
+									class="rounded-full px-1.5 py-0.5 text-[9px] font-bold transition {!overlay.strokeColor
+										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+										: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}">Auto</button
+								>
+								{#each MEME_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(overlay.id, { strokeColor: color })}
+										disabled={busy}
+										aria-pressed={overlay.strokeColor === color}
+										aria-label={`outline colour ${color}`}
+										class="size-4 rounded-full border border-black/20 transition hover:scale-110 {overlay.strokeColor ===
+										color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+							</div>
 						{/if}
 						{#if overlay.bar}
 							<label class="flex w-full items-center gap-1.5">
@@ -402,6 +434,38 @@
 									{Math.round((overlay.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%
 								</span>
 							</label>
+							<div
+								class="flex w-full items-center gap-1"
+								role="group"
+								aria-label={`Caption ${i + 1} bar colour`}
+							>
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Fill</span
+								>
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { barColor: undefined })}
+									disabled={busy}
+									aria-pressed={!overlay.barColor}
+									class="rounded-full px-1.5 py-0.5 text-[9px] font-bold transition {!overlay.barColor
+										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+										: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}">Auto</button
+								>
+								{#each MEME_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(overlay.id, { barColor: color })}
+										disabled={busy}
+										aria-pressed={overlay.barColor === color}
+										aria-label={`bar colour ${color}`}
+										class="size-4 rounded-full border border-black/20 transition hover:scale-110 {overlay.barColor ===
+										color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+							</div>
 						{/if}
 						<!-- Karaoke highlight colour. The pacing is derived from the
 						     window, so once it is off (or the window cleared) the row

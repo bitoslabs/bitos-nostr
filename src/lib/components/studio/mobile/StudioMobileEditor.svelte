@@ -90,6 +90,7 @@
 	} from '$lib/meme/caption-preset';
 	import {
 		CAPTION_ALIGNS,
+		withAlpha,
 		CAPTION_POSITIONS,
 		CUSTOM_SOUND_KEY,
 		DEFAULT_BAR_OPACITY,
@@ -4439,6 +4440,7 @@
 		const align = o.align ?? 'center';
 		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
 		const edge = Math.max(0.01, (o.strokeWidth ?? DEFAULT_STROKE_WIDTH) / 2);
+		const outline = o.strokeColor ?? (o.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff');
 		const shadow = o.stroke
 			? `text-shadow:${[
 					[-1, -1],
@@ -4450,13 +4452,16 @@
 					[-1, 0],
 					[1, 0]
 				]
-					.map(([dx, dy]) => `${dx! * edge}em ${dy! * edge}em 0 #000`)
+					.map(([dx, dy]) => `${dx! * edge}em ${dy! * edge}em 0 ${outline}`)
 					.join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
 			: '';
 		const alpha = o.barOpacity ?? DEFAULT_BAR_OPACITY;
-		const bar = o.bar
-			? `background:${o.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`}; border-radius:0.25em; padding:0.08em 0.3em;`
-			: '';
+		const barFill = o.barColor
+			? withAlpha(o.barColor, alpha)
+			: o.color.toLowerCase() === '#ffffff'
+				? `rgba(0,0,0,${alpha})`
+				: `rgba(255,255,255,${alpha})`;
+		const bar = o.bar ? `background:${barFill}; border-radius:0.25em; padding:0.08em 0.3em;` : '';
 		// Motion: the same transform/alpha the export paints (fxTransformAt). A
 		// still image has no clock, so entrances render settled — a pop caption
 		// at t=0 would otherwise be scale-0 and look missing.
@@ -6030,6 +6035,31 @@
 								</span>
 							</label>
 						{/if}
+						<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Outline colour">
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, { strokeColor: undefined })}
+								aria-pressed={!editing.strokeColor}
+								class="rounded-full px-2 py-0.5 text-[10px] font-bold transition {!editing.strokeColor
+									? 'bg-[var(--brand-fill)] text-white'
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+							>
+								Auto
+							</button>
+							{#each MEME_COLORS as color (color)}
+								<button
+									type="button"
+									onclick={() => patchOverlay(editing.id, { strokeColor: color })}
+									aria-pressed={editing.strokeColor === color}
+									aria-label={`Outline colour ${color}`}
+									class="size-5 rounded-full border border-black/20 transition active:scale-90 {editing.strokeColor ===
+									color
+										? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+										: ''}"
+									style={`background:${color}`}
+								></button>
+							{/each}
+						</div>
 						{#if editing.bar}
 							<label class="flex items-center gap-2">
 								<span class="w-16 shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
@@ -6053,6 +6083,31 @@
 									{Math.round((editing.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%
 								</span>
 							</label>
+							<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Bar colour">
+								<button
+									type="button"
+									onclick={() => patchOverlay(editing.id, { barColor: undefined })}
+									aria-pressed={!editing.barColor}
+									class="rounded-full px-2 py-0.5 text-[10px] font-bold transition {!editing.barColor
+										? 'bg-[var(--brand-fill)] text-white'
+										: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+								>
+									Auto
+								</button>
+								{#each MEME_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(editing.id, { barColor: color })}
+										aria-pressed={editing.barColor === color}
+										aria-label={`Bar colour ${color}`}
+										class="size-5 rounded-full border border-black/20 transition active:scale-90 {editing.barColor ===
+										color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+							</div>
 						{/if}
 					</div>
 				{/if}

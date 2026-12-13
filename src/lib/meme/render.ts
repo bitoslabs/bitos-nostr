@@ -12,6 +12,7 @@ import {
 	DEFAULT_BAR_OPACITY,
 	DEFAULT_STROKE_WIDTH,
 	overlayVisibleAt,
+	withAlpha,
 	type MemeFont,
 	type MemeTextOverlay
 } from './schema';
@@ -297,12 +298,13 @@ export function paintOverlay(
 			const metrics = ctx.measureText(line);
 			const padX = px * 0.35;
 			const padY = px * 0.22;
-			// Bar colour follows the text (dark pill for white text, light pill
-			// for colour) at the creator's opacity.
+			// Bar colour: the creator's pick, else auto (dark pill for white
+			// text, light pill for colour) at the creator's opacity.
 			const alpha = overlay.barOpacity ?? DEFAULT_BAR_OPACITY;
 			ctx.save();
-			ctx.fillStyle =
-				overlay.color.toLowerCase() === '#ffffff'
+			ctx.fillStyle = overlay.barColor
+				? withAlpha(overlay.barColor, alpha)
+				: overlay.color.toLowerCase() === '#ffffff'
 					? `rgba(0,0,0,${alpha})`
 					: `rgba(255,255,255,${alpha})`;
 			roundRect(
@@ -318,7 +320,8 @@ export function paintOverlay(
 		}
 		if (overlay.stroke) {
 			ctx.lineWidth = Math.max(2, px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH));
-			ctx.strokeStyle = overlay.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff';
+			ctx.strokeStyle =
+				overlay.strokeColor ?? (overlay.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff');
 			ctx.lineJoin = 'round';
 			ctx.miterLimit = 2;
 			ctx.strokeText(line, centerX, y);

@@ -500,6 +500,25 @@ describe('typography on the wire', () => {
 		expect(back.overlays[0]!.align).toBe('left');
 	});
 
+	it('carries explicit outline/bar colours, omitted at auto', () => {
+		const tinted = makeOverlay({
+			text: 'edge',
+			stroke: true,
+			strokeColor: '#fde047',
+			bar: true,
+			barColor: '#000000'
+		});
+		const encoded = encodeRemixPayload({ overlays: [tinted], sfxCues: [] });
+		expect(encoded).toContain('"sc":"#fde047"');
+		expect(encoded).toContain('"bc":"#000000"');
+		const back = decodeRemixPayload(encoded)!.overlays[0]!;
+		expect(back.strokeColor).toBe('#fde047');
+		expect(back.barColor).toBe('#000000');
+		const auto = encodeRemixPayload({ overlays: [makeOverlay({ text: 'auto' })], sfxCues: [] });
+		expect(auto).not.toContain('"sc"');
+		expect(auto).not.toContain('"bc"');
+	});
+
 	it('carries mirror flags, omitted when unmirrored', () => {
 		const mirrored = makeOverlay({ text: 'backwards', flipH: true });
 		const encoded = encodeRemixPayload({ overlays: [mirrored], sfxCues: [] });

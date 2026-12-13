@@ -87,6 +87,7 @@
 		normalizeOverlay,
 		overlayVisibleAt,
 		makeOverlay,
+		withAlpha,
 		type MemeFont,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
@@ -4001,6 +4002,11 @@
 		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
 		// 8-neighbour offset ring ≈ canvas strokeText (which centres the line).
 		const edge = Math.max(1, (px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH)) / 2);
+		// Outline colour follows the canvas rule: explicit pick, else the
+		// opposite of the text. The DOM used to hard-code black, so a coloured
+		// caption previewed with a black ring and exported with a white one.
+		const outline =
+			overlay.strokeColor ?? (overlay.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff');
 		const shadow = overlay.stroke
 			? `text-shadow:${[
 					[-1, -1],
@@ -4012,11 +4018,17 @@
 					[-1, 0],
 					[1, 0]
 				]
-					.map(([dx, dy]) => `${dx! * edge}px ${dy! * edge}px 0 #000`)
+					.map(([dx, dy]) => `${dx! * edge}px ${dy! * edge}px 0 ${outline}`)
 					.join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
 			: '';
+		const barAlpha = overlay.barOpacity ?? DEFAULT_BAR_OPACITY;
+		const barFill = overlay.barColor
+			? withAlpha(overlay.barColor, barAlpha)
+			: overlay.color.toLowerCase() === '#ffffff'
+				? `rgba(0,0,0,${barAlpha})`
+				: `rgba(255,255,255,${barAlpha})`;
 		const bar = overlay.bar
-			? `background:${overlay.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})` : `rgba(255,255,255,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})`}; border-radius: 0.25em; padding: 0.1em 0.35em;`
+			? `background:${barFill}; border-radius: 0.25em; padding: 0.1em 0.35em;`
 			: '';
 		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
 		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
