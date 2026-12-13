@@ -363,7 +363,11 @@ describe('NIP-31 alt text', () => {
 	it('rides a creator-authored description on a bitz instead of the caption', async () => {
 		const { publish } = await import('./pool');
 		await feed.postBitz(image, { caption: 'gm', alt: 'A cat asleep on a keyboard.' });
-		expect(altTagOf(vi.mocked(publish).mock.calls.at(-1)![0])).toBe('A cat asleep on a keyboard.');
+		const event = vi.mocked(publish).mock.calls.at(-1)![0];
+		expect(altTagOf(event)).toBe('A cat asleep on a keyboard.');
+		// And per-media, so NIP-92 readers (our own feed included) see it.
+		const imeta = event.tags.find((tag) => tag[0] === 'imeta')!;
+		expect(imeta).toContain('alt A cat asleep on a keyboard.');
 	});
 
 	it('keeps the caption fallback for older call sites', async () => {
@@ -378,9 +382,10 @@ describe('NIP-31 alt text', () => {
 			alt: 'A meme image with the text “TOP” and “BOTTOM”.',
 			attachments: [image]
 		});
-		expect(altTagOf(vi.mocked(publish).mock.calls.at(-1)![0])).toBe(
-			'A meme image with the text “TOP” and “BOTTOM”.'
-		);
+		const event = vi.mocked(publish).mock.calls.at(-1)![0];
+		expect(altTagOf(event)).toBe('A meme image with the text “TOP” and “BOTTOM”.');
+		const imeta = event.tags.find((tag) => tag[0] === 'imeta')!;
+		expect(imeta).toContain('alt A meme image with the text “TOP” and “BOTTOM”.');
 	});
 
 	it('still falls back to the note text when no alt is given', async () => {

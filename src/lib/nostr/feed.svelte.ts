@@ -796,6 +796,8 @@ class FeedStore {
 				if (attachment.bytes > 0) imeta.push(`size ${attachment.bytes}`);
 				if (attachment.thumb) imeta.push(`thumb ${attachment.thumb}`);
 				if (attachment.sha256) imeta.push(`x ${attachment.sha256}`);
+				// NIP-92 per-media alt (the note-level tag is also emitted).
+				if (alt) imeta.push(`alt ${alt}`);
 				// NIP-92 `fallback`: hash-verified mirror copies of the same
 				// bytes (BitOS canonical + Blossom replica flow).
 				for (const mirror of attachment.mirrors ?? []) {
@@ -920,6 +922,8 @@ class FeedStore {
 			if (media.bytes > 0) imeta.push(`size ${media.bytes}`);
 			if (options.dim) imeta.push(`dim ${options.dim}`);
 			if (options.thumb) imeta.push(`thumb ${options.thumb}`);
+			// NIP-92 per-media alt (same description as the event-level tag).
+			if (alt) imeta.push(`alt ${alt}`);
 			// NIP-92 `fallback`: hash-verified mirror copies of the same bytes.
 			for (const mirror of media.mirrors ?? []) {
 				if (mirror.url && mirror.url !== url) imeta.push(`fallback ${mirror.url}`);
@@ -966,7 +970,8 @@ class FeedStore {
 					fallback: media.mirrors?.map((mirror) => mirror.url),
 					hash: media.sha256,
 					duration: options.duration,
-					bitrate: options.bitrate
+					bitrate: options.bitrate,
+					alt
 				},
 				sensitive: options.sensitive,
 				// Kinds 21/34235/34236 share the kind-22 event shape; only the
