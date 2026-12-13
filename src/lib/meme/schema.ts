@@ -86,6 +86,8 @@ export interface MemeTextOverlay {
 	barOpacity?: number;
 	/** Horizontal alignment of the text block around `x`. */
 	align?: CaptionAlign;
+	/** Static rotation in degrees (−180…180, integer). Missing = upright. */
+	rotation?: number;
 	/** Visibility window in media time (ms). Missing = always visible. */
 	startMs?: number;
 	endMs?: number;
@@ -165,6 +167,7 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		bar: o.bar === undefined ? false : !!o.bar,
 		barOpacity: clamp(num(o.barOpacity, DEFAULT_BAR_OPACITY), 0, 1),
 		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
+		rotation: clamp(Math.round(num(o.rotation, 0)), -180, 180),
 		startMs: optionalMs(o.startMs),
 		endMs: optionalMs(o.endMs),
 		fx: normalizeMemeFx(o.fx),

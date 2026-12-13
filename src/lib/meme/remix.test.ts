@@ -500,6 +500,18 @@ describe('typography on the wire', () => {
 		expect(back.overlays[0]!.align).toBe('left');
 	});
 
+	it('carries caption rotation, omitted at upright', () => {
+		const tilted = makeOverlay({ text: 'tilted', rotation: -12 });
+		const encoded = encodeRemixPayload({ overlays: [tilted], sfxCues: [] });
+		expect(encoded).toContain('"ro":-12');
+		expect(decodeRemixPayload(encoded)!.overlays[0]!.rotation).toBe(-12);
+		const upright = encodeRemixPayload({
+			overlays: [makeOverlay({ text: 'upright' })],
+			sfxCues: []
+		});
+		expect(upright).not.toContain('"ro"');
+	});
+
 	it('right alignment rides too', () => {
 		const overlay = makeOverlay({ text: 'right', align: 'right' });
 		const back = decodeRemixPayload(encodeRemixPayload({ overlays: [overlay], sfxCues: [] }))!;

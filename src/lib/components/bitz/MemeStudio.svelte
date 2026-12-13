@@ -1966,19 +1966,21 @@
 		// sticker at t=0 is scale-0, which made stickers invisible on image
 		// memes ("the system thinks it's a video"). The export path agrees
 		// (paintAll with no atMs = untransformed).
-		if (!timelineActive) return '';
-		const fx = fxTransformAt(overlay, stageMediaMs());
-		if (fx.scale === 1 && fx.rotate === 0 && fx.dx === 0 && fx.dy === 0 && fx.alpha === 1)
-			return '';
+		const fx = timelineActive ? fxTransformAt(overlay, stageMediaMs()) : null;
 		const parts: string[] = [];
-		const w = stageBox?.clientWidth ?? 0;
-		const h = stageBox?.clientHeight ?? 0;
-		if (fx.dx || fx.dy)
-			parts.push(`translate(${(fx.dx * w).toFixed(2)}px, ${(fx.dy * h).toFixed(2)}px)`);
-		if (fx.rotate) parts.push(`rotate(${((fx.rotate * 180) / Math.PI).toFixed(1)}deg)`);
-		if (fx.scale !== 1) parts.push(`scale(${fx.scale.toFixed(3)})`);
+		if (fx) {
+			const w = stageBox?.clientWidth ?? 0;
+			const h = stageBox?.clientHeight ?? 0;
+			if (fx.dx || fx.dy)
+				parts.push(`translate(${(fx.dx * w).toFixed(2)}px, ${(fx.dy * h).toFixed(2)}px)`);
+			if (fx.scale !== 1) parts.push(`scale(${fx.scale.toFixed(3)})`);
+		}
+		// Static rotation and the fx spin share one rotate() about the block
+		// centre — the same anchor paintOverlay rotates around.
+		const deg = (overlay.rotation ?? 0) + (fx ? (fx.rotate * 180) / Math.PI : 0);
+		if (deg) parts.push(`rotate(${deg.toFixed(1)}deg)`);
 		const transform = parts.length ? `transform:${parts.join(' ')};` : '';
-		const opacity = fx.alpha < 1 ? `opacity:${fx.alpha.toFixed(3)};` : '';
+		const opacity = fx && fx.alpha < 1 ? `opacity:${fx.alpha.toFixed(3)};` : '';
 		return transform + opacity;
 	}
 

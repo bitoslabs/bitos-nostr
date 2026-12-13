@@ -253,6 +253,15 @@ export function paintOverlay(
 	/** Block anchor for a measured line: left edge, centre, or right edge. */
 	const anchorX = (width: number) =>
 		align === 'left' ? centerX : align === 'right' ? centerX - width : centerX - width / 2;
+	// Static rotation, about the same (x, y) anchor the DOM stage transforms
+	// around, so preview and export agree.
+	const staticRotation = ((overlay.rotation ?? 0) * Math.PI) / 180;
+	if (staticRotation) {
+		const centerY = overlay.y * canvas.height;
+		ctx.translate(centerX, centerY);
+		ctx.rotate(staticRotation);
+		ctx.translate(-centerX, -centerY);
+	}
 	let top = overlay.y * canvas.height - (lines.length - 1) * (lineHeight / 2);
 	// Scale down a hair when the wrapped block overflows the canvas.
 	const blockHeight = lines.length * lineHeight;

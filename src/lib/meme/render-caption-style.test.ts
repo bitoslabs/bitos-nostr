@@ -53,7 +53,9 @@ function fakeCtx() {
 		moveTo: record('moveTo'),
 		arcTo: record('arcTo'),
 		fillText: record('fillText'),
-		strokeText: record('strokeText')
+		strokeText: record('strokeText'),
+		translate: record('translate'),
+		rotate: record('rotate')
 	};
 	return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
 }
@@ -178,5 +180,24 @@ describe('paintOverlay karaoke', () => {
 		const { ctx, calls } = fakeCtx();
 		paintOverlay(ctx, karaoke({ stroke: true }), canvas, { atMs: 300 });
 		expect(calls.filter((c) => c.name === 'strokeText').map((c) => c.args[0])).toEqual(['ONE TWO']);
+	});
+});
+
+describe('paintOverlay rotation', () => {
+	it('rotates the block about its anchor (same point the stage uses)', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({ rotation: 30 }), canvas);
+		const rotates = calls.filter((c) => c.name === 'rotate');
+		expect(rotates).toHaveLength(1);
+		expect(rotates[0]!.args[0] as number).toBeCloseTo(Math.PI / 6, 6);
+		const translates = calls.filter((c) => c.name === 'translate');
+		expect(translates[0]!.args.slice(0, 2)).toEqual([500, 500]);
+		expect(translates[1]!.args.slice(0, 2)).toEqual([-500, -500]);
+	});
+
+	it('leaves an upright caption untouched', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({}), canvas);
+		expect(calls.some((c) => c.name === 'rotate')).toBe(false);
 	});
 });

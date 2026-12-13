@@ -27,6 +27,14 @@ describe('normalizeOverlay', () => {
 		expect(o.id).toBeTruthy();
 	});
 
+	it('normalizes rotation: rounds, clamps, defaults upright', () => {
+		expect(normalizeOverlay({ text: 'x' })!.rotation).toBe(0);
+		expect(normalizeOverlay({ text: 'x', rotation: 45.6 })!.rotation).toBe(46);
+		expect(normalizeOverlay({ text: 'x', rotation: -450 })!.rotation).toBe(-180);
+		expect(normalizeOverlay({ text: 'x', rotation: 450 })!.rotation).toBe(180);
+		expect(normalizeOverlay({ text: 'x', rotation: 'sideways' })!.rotation).toBe(0);
+	});
+
 	it('rejects empty / non-object input', () => {
 		expect(normalizeOverlay(null)).toBeNull();
 		expect(normalizeOverlay(undefined)).toBeNull();

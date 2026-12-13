@@ -503,6 +503,46 @@
 								/>
 							</label>
 						</div>
+						<!-- Static rotation: the same anchor (block centre) the canvas
+						     and the DOM stage rotate around, so WYSIWYG holds. -->
+						<div
+							class="flex w-full items-center gap-1.5"
+							role="group"
+							aria-label={`Caption ${i + 1} rotation`}
+						>
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Rotate</span
+							>
+							<input
+								type="range"
+								min="-180"
+								max="180"
+								step="1"
+								value={overlay.rotation ?? 0}
+								oninput={(e) =>
+									patchOverlay(overlay.id, { rotation: Number(e.currentTarget.value) })}
+								disabled={busy}
+								aria-label={`Caption ${i + 1} rotation degrees`}
+								aria-valuetext={`${overlay.rotation ?? 0}°`}
+								class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+							/>
+							<span
+								class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+							>
+								{overlay.rotation ?? 0}°
+							</span>
+							{#if overlay.rotation}
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { rotation: 0 })}
+									disabled={busy}
+									aria-label={`Reset caption ${i + 1} rotation`}
+									class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]"
+								>
+									<Icon name="i-lucide-rotate-ccw" class="size-3" />
+								</button>
+							{/if}
+						</div>
 						{#if timelineActive}
 							<button
 								type="button"
@@ -513,7 +553,7 @@
 								class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {fxId ===
 									overlay.id ||
 								(overlay.fx && overlay.fx !== 'none')
-									? 'bg-primary-500/15 text-primary-600'
+									? 'bg-primary-500/10 text-[var(--ui-link)]'
 									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 							>
 								<Icon name="i-lucide-wand-sparkles" class="size-3" />

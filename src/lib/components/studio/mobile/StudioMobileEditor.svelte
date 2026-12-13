@@ -4461,18 +4461,20 @@
 		// still image has no clock, so entrances render settled — a pop caption
 		// at t=0 would otherwise be scale-0 and look missing.
 		let motion = '';
-		if (timelineActive) {
-			const fx = fxTransformAt(o, Math.round(currentTime * 1000));
-			const parts: string[] = [];
+		const fx = timelineActive ? fxTransformAt(o, Math.round(currentTime * 1000)) : null;
+		const parts: string[] = [];
+		if (fx) {
 			const w = stageEl?.clientWidth ?? 0;
 			const h = stageEl?.clientHeight ?? 0;
 			if (fx.dx || fx.dy)
 				parts.push(`translate(${(fx.dx * w).toFixed(2)}px, ${(fx.dy * h).toFixed(2)}px)`);
-			if (fx.rotate) parts.push(`rotate(${((fx.rotate * 180) / Math.PI).toFixed(1)}deg)`);
 			if (fx.scale !== 1) parts.push(`scale(${fx.scale.toFixed(3)})`);
-			if (parts.length) motion += `transform:${parts.join(' ')};`;
-			if (fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
 		}
+		// Static rotation + fx spin, one rotate() about the block centre.
+		const deg = (o.rotation ?? 0) + (fx ? (fx.rotate * 180) / Math.PI : 0);
+		if (deg) parts.push(`rotate(${deg.toFixed(1)}deg)`);
+		if (parts.length) motion += `transform:${parts.join(' ')};`;
+		if (fx && fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
 		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
 </script>
@@ -5770,6 +5772,57 @@
 								{preset.label}
 							</button>
 						{/each}
+					</div>
+				</div>
+
+				<!-- Static rotation about the block centre (canvas + stage agree). -->
+				<div>
+					<div class="mb-1.5 flex items-baseline justify-between gap-2">
+						<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+							Rotate
+						</p>
+						<span class="font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums">
+							{editing.rotation ?? 0}°
+						</span>
+					</div>
+					<div class="flex items-center gap-2" role="group" aria-label="Caption rotation">
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { rotation: (editing.rotation ?? 0) - 15 })}
+							disabled={(editing.rotation ?? 0) <= -180}
+							aria-label="Rotate 15 degrees counter-clockwise"
+							class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)] transition active:scale-90 disabled:opacity-40"
+						>
+							<Icon name="i-lucide-rotate-ccw" class="size-4" />
+						</button>
+						<input
+							type="range"
+							min="-180"
+							max="180"
+							step="1"
+							value={editing.rotation ?? 0}
+							oninput={(e) => patchOverlay(editing.id, { rotation: Number(e.currentTarget.value) })}
+							aria-label="Caption rotation degrees"
+							class="min-w-0 flex-1 accent-warm-500"
+						/>
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { rotation: (editing.rotation ?? 0) + 15 })}
+							disabled={(editing.rotation ?? 0) >= 180}
+							aria-label="Rotate 15 degrees clockwise"
+							class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)] transition active:scale-90 disabled:opacity-40"
+						>
+							<Icon name="i-lucide-rotate-cw" class="size-4" />
+						</button>
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { rotation: 0 })}
+							disabled={!(editing.rotation ?? 0)}
+							aria-label="Reset caption rotation"
+							class="shrink-0 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ui-text)] transition active:scale-95 disabled:opacity-40"
+						>
+							0°
+						</button>
 					</div>
 				</div>
 
