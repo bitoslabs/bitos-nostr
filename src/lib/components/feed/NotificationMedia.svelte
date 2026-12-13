@@ -50,6 +50,11 @@
 	const visible = $derived(media.slice(0, MAX_VISIBLE));
 	const hiddenCount = $derived(Math.max(0, media.length - visible.length));
 	const fullResUrls = $derived(media.map((item) => item.url));
+	/** NIP-31 event-level description — what a meme note ships when its media
+	 *  has no per-attachment `alt` (the common case for our own posts). */
+	const eventAlt = $derived(tags.find((tag) => tag[0] === 'alt' && !!tag[1]?.trim())?.[1]);
+	const mediaAlt = (item: ImageMeta) => item.alt ?? eventAlt;
+	const fullResAlts = $derived(media.map((item) => mediaAlt(item) ?? ''));
 	const sensitive = $derived(getSensitiveMediaReason(tags, content));
 	const singleVideo = $derived(
 		playSingleVideo && media.length === 1 && media[0]?.kind === 'video' ? media[0] : undefined
@@ -156,7 +161,7 @@
 					class="group relative block w-full overflow-hidden bg-[var(--ui-bg-muted)]"
 					style={aspectStyle(item)}
 					onclick={() => onTileClick(item, i)}
-					aria-label={item.alt ?? (covered ? 'Reveal media' : 'Open media')}
+					aria-label={mediaAlt(item) ?? (covered ? 'Reveal media' : 'Open media')}
 				>
 					<!-- Loading shimmer when there's no blurhash and the image hasn't painted -->
 					{#if !ph && !isLoaded && !isFailed}
@@ -197,7 +202,7 @@
 					{:else if !isFailed}
 						<img
 							src={item.thumb ?? item.url}
-							alt={item.alt ?? 'Notification media'}
+							alt={mediaAlt(item) ?? 'Notification media'}
 							loading="lazy"
 							decoding="async"
 							referrerpolicy="no-referrer"
@@ -296,5 +301,10 @@
 		{/if}
 	{/if}
 
-	<ImageLightbox bind:open={lightboxOpen} images={fullResUrls} bind:index={lightboxIndex} />
+	<ImageLightbox
+		bind:open={lightboxOpen}
+		images={fullResUrls}
+		alts={fullResAlts}
+		bind:index={lightboxIndex}
+	/>
 {/if}

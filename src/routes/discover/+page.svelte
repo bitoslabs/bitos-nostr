@@ -38,6 +38,8 @@
 		content: string;
 		createdAt: number;
 		sensitiveReason: string;
+		/** Accessibility description: imeta alt, else the event's NIP-31 alt. */
+		alt?: string;
 		source?: 'configured' | 'discovery';
 	};
 	type DiscoverCache = {
@@ -467,10 +469,12 @@
 			const media = mediaFromEvent(event);
 			if (media && nextMedia.length < mediaLimit) {
 				const reason = sensitiveMediaReason(event.tags, event.content);
+				const alt = event.tags.find((tag) => tag[0] === 'alt' && !!tag[1]?.trim())?.[1]?.trim();
 				nextMedia.push({
 					id: event.id,
 					url: media.url,
 					kind: media.kind,
+					...(alt ? { alt } : {}),
 					...(media.kind === 'video' && media.fallbacks?.length
 						? { fallbacks: media.fallbacks }
 						: {}),
@@ -1817,5 +1821,6 @@
 <ImageLightbox
 	bind:open={zoomOpen}
 	images={selectedMediaItem && selectedMediaItem.kind === 'image' ? [selectedMediaItem.url] : []}
+	alts={selectedMediaItem ? [selectedMediaItem.alt ?? ''] : []}
 	index={0}
 />
