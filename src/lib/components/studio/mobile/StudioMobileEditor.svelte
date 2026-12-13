@@ -7566,7 +7566,7 @@
 							onclick={() => templateMarketplace.setCategory(cat.id)}
 							class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {templateMarketplace.activeCategory ===
 							cat.id
-								? 'bg-primary-500/25 text-primary-400'
+								? 'bg-[var(--accent-fill)] text-white'
 								: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)]'}"
 						>
 							<Icon name={cat.icon} class="size-3.5" />
@@ -7693,7 +7693,7 @@
 								></span>
 							</span>
 							<span class="text-[11.5px] font-bold">{board.label}</span>
-							<span class="text-center text-[9px] leading-tight text-[var(--ui-text-muted)]"
+							<span class="text-center text-[9px] leading-tight text-[var(--ui-text)]"
 								>{board.hint}</span
 							>
 						</button>

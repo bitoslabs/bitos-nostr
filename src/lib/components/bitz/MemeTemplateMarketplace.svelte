@@ -43,8 +43,8 @@
 					onclick={() => templateMarketplace.setCategory(cat.id)}
 					class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {templateMarketplace.activeCategory ===
 					cat.id
-						? 'bg-primary-500/20 text-primary-600'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-primary-500/10 hover:text-primary-600'}"
+						? 'bg-[var(--accent-fill)] text-white'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-primary-500/10 hover:text-[var(--ui-link)]'}"
 				>
 					<Icon name={cat.icon} class="size-3.5" />
 					{cat.label}

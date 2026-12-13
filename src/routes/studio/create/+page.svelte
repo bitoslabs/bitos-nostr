@@ -198,7 +198,7 @@
 						t.key
 							? t.key === 'meme'
 								? 'bg-warm-500/15 text-[var(--brand-text)]'
-								: 'bg-primary-500/15 text-[var(--tone-info-text)]'
+								: 'bg-primary-500/10 text-[var(--tone-info-text)]'
 							: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 					>
 						<Icon name={t.icon} class="size-4" />
