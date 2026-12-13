@@ -101,6 +101,20 @@ describe('stories.parseSlide', () => {
 		expect(slide?.sensitive).toBe(true);
 	});
 
+	it('falls back to the event-level NIP-31 alt when imeta has none', () => {
+		const now = Math.floor(Date.now() / 1000);
+		const slide = parseSlide(
+			fakeEvent({
+				created_at: now,
+				tags: [
+					['imeta', 'url https://cdn.example.com/pic.png'],
+					['alt', 'A meme image with the text “TOP” and “BOTTOM”.']
+				]
+			})
+		);
+		expect(slide?.alt).toBe('A meme image with the text “TOP” and “BOTTOM”.');
+	});
+
 	it('is not sensitive without a content-warning tag', () => {
 		const slide = parseSlide(
 			fakeEvent({ tags: [['imeta', 'url https://cdn.example.com/pic.png']] })

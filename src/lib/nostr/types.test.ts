@@ -208,3 +208,29 @@ describe('addressable video coordinates (F-016 / ADR-002)', () => {
 		expect(addressKey(NOSTR_KINDS.ADDRESSABLE_VIDEO, pubkey, [['e', 'id']])).toBe('');
 	});
 });
+
+describe('NIP-31 alt on feed notes', () => {
+	const base = {
+		id: '11'.repeat(32),
+		pubkey: '22'.repeat(32),
+		content: '',
+		created_at: 1_700_000_000,
+		tags: [] as string[][]
+	};
+
+	it('carries the event-level description (a meme caption is often empty)', () => {
+		const note = toFeedNote({ ...base, tags: [['alt', '  A cat asleep on a keyboard. ']] });
+		expect(note.alt).toBe('A cat asleep on a keyboard.');
+	});
+
+	it('omits the field when the event has no alt tag', () => {
+		const note = toFeedNote({ ...base, tags: [['t', 'gm']] });
+		expect(note.alt).toBeUndefined();
+		expect('alt' in note).toBe(false);
+	});
+
+	it('clamps a runaway description', () => {
+		const note = toFeedNote({ ...base, tags: [['alt', 'x'.repeat(900)]] });
+		expect(note.alt!.length).toBe(500);
+	});
+});

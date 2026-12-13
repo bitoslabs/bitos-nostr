@@ -197,11 +197,13 @@ function extractImages(ev: Pick<Event, 'content' | 'tags'>): string[] {
 	return urls.slice(0, MAX_STORY_IMAGES);
 }
 
-/** Alt text for the attached image (NIP-92 `alt` line inside `imeta`). */
+/** Alt text for the attached image: NIP-92 `alt` inside `imeta` first, then
+ *  the event-level NIP-31 `alt` other clients (and our own meme studio) ship. */
 function extractAlt(ev: Pick<Event, 'tags'>): string | undefined {
 	const imeta = ev.tags.find((t) => t[0] === 'imeta');
 	const altLine = imeta?.find((seg) => seg.startsWith('alt '));
-	return altLine?.slice(4) || undefined;
+	const eventAlt = ev.tags.find((t) => t[0] === 'alt' && !!t[1]?.trim())?.[1];
+	return altLine?.slice(4)?.trim() || eventAlt?.trim() || undefined;
 }
 
 /** True when the slide carries a content warning (sensitive media). */

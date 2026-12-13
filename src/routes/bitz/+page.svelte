@@ -1678,7 +1678,7 @@
 							{:else}
 								<img
 									src={reel.mediaUrl}
-									alt={captionFor(reel) || 'Bitz picture'}
+									alt={reel.alt || captionFor(reel) || 'Bitz picture'}
 									use:mirrorSrc={{ sources: [reel.mediaUrl, ...(reel.mediaFallbacks ?? [])] }}
 									class="absolute inset-0 size-full object-cover transition group-hover:scale-105 {reelCovered
 										? 'scale-105 blur-2xl saturate-50'
@@ -1864,7 +1864,7 @@
 							{:else}
 								<img
 									src={reel.mediaUrl}
-									alt={reel.content || 'Relay picture note'}
+									alt={reel.alt || reel.content || 'Relay picture note'}
 									use:mirrorSrc={{ sources: [reel.mediaUrl, ...(reel.mediaFallbacks ?? [])] }}
 									onload={(event) => {
 										const image = event.currentTarget as HTMLImageElement;

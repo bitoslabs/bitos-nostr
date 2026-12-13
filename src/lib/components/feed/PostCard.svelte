@@ -60,6 +60,8 @@
 		provider?: string;
 		isGif?: boolean;
 		dim?: { w: number; h: number };
+		/** Per-attachment description (NIP-92 imeta `alt`). */
+		alt?: string;
 	};
 
 	let {
@@ -558,7 +560,8 @@
 				host: hostFromUrl(item.url),
 				fallbacks: item.fallbacks,
 				isGif: item.kind === 'gif',
-				dim: item.dim
+				dim: item.dim,
+				alt: item.alt
 			});
 		}
 
@@ -1237,7 +1240,7 @@
 							>
 								<img
 									src={media.url}
-									alt="Note attachment"
+									alt={media.alt ?? note.alt ?? 'Note attachment'}
 									loading="lazy"
 									referrerpolicy="no-referrer"
 									use:mirrorSrc={{
@@ -1873,7 +1876,7 @@
 			{:else}
 				<img
 					src={selectedViewerMedia.url}
-					alt="Note attachment"
+					alt={selectedViewerMedia.alt ?? note.alt ?? 'Note attachment'}
 					class="mx-auto max-h-[76vh] max-w-full rounded-xl object-contain"
 				/>
 			{/if}

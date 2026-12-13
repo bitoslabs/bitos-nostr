@@ -22,6 +22,11 @@ export function toFeedNote(ev: FeedNoteEvent): FeedNote {
 	const nip22Parent =
 		ev.tags.find((tag) => tag[0] === 'e')?.[1] ?? ev.tags.find((tag) => tag[0] === 'E')?.[1];
 	const nonceTag = ev.tags.find((tag) => tag[0] === 'nonce');
+	// NIP-31 alt: the description a media note ships for screen readers. For a
+	// meme the public caption is often empty (its words are pixels), so this is
+	// the only description a client can render.
+	const altTag = ev.tags.find((tag) => tag[0] === 'alt' && typeof tag[1] === 'string');
+	const alt = altTag?.[1]?.trim().slice(0, 500);
 	const powTarget = Number(nonceTag?.[2]);
 	const options = parsePoll(ev.tags);
 
@@ -32,6 +37,7 @@ export function toFeedNote(ev: FeedNoteEvent): FeedNote {
 		createdAt: ev.created_at,
 		pow: nonceTag && Number.isFinite(powTarget) && powTarget > 0 ? getPow(ev.id) : undefined,
 		tags: ev.tags,
+		...(alt ? { alt } : {}),
 		raw: ev.sig ? (ev as Event) : undefined,
 		replyTo: replyTag?.[1] ?? nip22Parent,
 		reactions: [],
