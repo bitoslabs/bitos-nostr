@@ -309,21 +309,33 @@
 								K
 							</button>
 						{/if}
-						<!-- Size slider -->
-						<input
-							type="range"
-							min="3"
-							max="22"
-							step="1"
-							value={Math.round(overlay.size * 100)}
-							oninput={(e) =>
-								patchOverlay(overlay.id, {
-									size: Number((e.currentTarget as HTMLInputElement).value) / 100
-								})}
-							disabled={busy}
-							aria-label={`Caption ${i + 1} size`}
-							class="h-1.5 min-w-16 flex-1 accent-[var(--color-warm-500)]"
-						/>
+						<!-- Size slider — labelled with a readout like every other knob
+						     (it was the one bare input in the row). -->
+						<label class="flex w-full items-center gap-1.5">
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Size</span
+							>
+							<input
+								type="range"
+								min="3"
+								max="22"
+								step="1"
+								value={Math.round(overlay.size * 100)}
+								oninput={(e) =>
+									patchOverlay(overlay.id, {
+										size: Number((e.currentTarget as HTMLInputElement).value) / 100
+									})}
+								disabled={busy}
+								aria-label={`Caption ${i + 1} size`}
+								aria-valuetext={`${Math.round(overlay.size * 100)}%`}
+								class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+							/>
+							<span
+								class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+							>
+								{Math.round(overlay.size * 100)}%
+							</span>
+						</label>
 						<!-- Line spacing: multi-line captions were locked to 1.12×. -->
 						<label class="flex w-full items-center gap-1.5">
 							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
