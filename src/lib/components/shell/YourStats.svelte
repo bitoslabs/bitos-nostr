@@ -19,15 +19,21 @@
 		</div>
 		<div>
 			<div class="text-[11px] tracking-wider text-[var(--ui-text-muted)] uppercase">Followers</div>
-			<div class="mt-0.5 font-mono text-lg text-[var(--tone-success-text)]">{formatCompact(followers)}</div>
+			<div class="mt-0.5 font-mono text-lg text-[var(--tone-success-text)]">
+				{formatCompact(followers)}
+			</div>
 		</div>
 		<div>
 			<div class="text-[11px] tracking-wider text-[var(--ui-text-muted)] uppercase">Sats sent</div>
-			<div class="mt-0.5 font-mono text-lg text-[var(--tone-warning-text)]">{formatCompact(satsSent)}</div>
+			<div class="mt-0.5 font-mono text-lg text-[var(--tone-warning-text)]">
+				{formatCompact(satsSent)}
+			</div>
 		</div>
 		<div>
 			<div class="text-[11px] tracking-wider text-[var(--ui-text-muted)] uppercase">Sats recv</div>
-			<div class="mt-0.5 font-mono text-lg text-[var(--ui-color-primary-500)]">{formatCompact(satsRecv)}</div>
+			<div class="mt-0.5 font-mono text-lg text-[var(--ui-color-primary-500)]">
+				{formatCompact(satsRecv)}
+			</div>
 		</div>
 	</div>
 </WidgetCard>

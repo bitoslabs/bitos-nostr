@@ -524,7 +524,7 @@
 										/>
 										{#if multiple && isSelected}
 											<span
-												class="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-primary-500 text-[10px] font-bold text-white"
+												class="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-[var(--accent-fill)] text-[10px] font-bold text-white"
 												>{selectionOrder(item.id)}</span
 											>
 										{/if}
@@ -594,7 +594,7 @@
 							<!-- Numbered checkmark — shows both state and pick order. -->
 							<span
 								class="absolute top-1.5 left-1.5 grid size-5 place-items-center rounded-full text-[10px] font-extrabold transition {isSelected
-									? 'bg-primary-500 text-white'
+									? 'bg-[var(--accent-fill)] text-white'
 									: 'bg-black/45 text-transparent ring-1 ring-white/70 backdrop-blur-sm'}"
 							>
 								<Icon name="i-lucide-check" class="size-3" />
@@ -665,7 +665,7 @@
 				type="button"
 				onclick={confirmSelection}
 				disabled={!selected.size}
-				class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary-500 px-3.5 text-[12px] font-bold text-white transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40"
+				class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-3.5 text-[12px] font-bold text-white transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40"
 			>
 				<Icon name="i-lucide-plus" class="size-3.5" />
 				Add{selected.size ? ` ${selected.size}` : ''}

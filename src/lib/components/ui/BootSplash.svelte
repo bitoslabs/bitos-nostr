@@ -87,7 +87,7 @@
 					<span class="pow-boot-seg" style="animation-delay:{i * 0.12}s"></span>
 				{/each}
 			</div>
-			<p class="font-mono text-[11px] text-[var(--ui-text-dimmed)]">{status}</p>
+			<p class="font-mono text-[11px] text-[var(--ui-text-muted)]">{status}</p>
 		</div>
 	</div>
 </div>

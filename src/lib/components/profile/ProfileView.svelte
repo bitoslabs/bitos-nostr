@@ -613,7 +613,7 @@
 					{#if isMe}
 						<a
 							href="/settings"
-							class="inline-flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md transition hover:bg-black/50"
+							class="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md transition hover:bg-black/70"
 						>
 							<Icon name="i-lucide-camera" class="size-3.5" /> Edit cover
 						</a>
@@ -687,7 +687,7 @@
 				{#if isMe}
 					<a
 						href="/settings"
-						class="focus-brand inline-flex h-10 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+						class="focus-brand inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 					>
 						<Icon name="i-lucide-pencil" class="size-4" />
 						Edit profile
@@ -699,7 +699,7 @@
 						disabled={followPending || contacts.loading}
 						class="focus-brand inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-bold shadow-[var(--glow-primary)] transition disabled:cursor-not-allowed disabled:opacity-60 {isFollowing
 							? 'border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] text-[var(--ui-text)] shadow-none hover:border-primary-500 hover:text-primary-500'
-							: 'bg-primary-500 text-white hover:bg-primary-600'}"
+							: 'bg-[var(--accent-fill)] text-white hover:bg-primary-600'}"
 					>
 						<Icon
 							name={followPending
@@ -808,7 +808,7 @@
 					</div>
 					<a
 						href="/settings"
-						class="focus-brand inline-flex items-center gap-1.5 rounded-full bg-primary-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-primary-600"
+						class="focus-brand inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-primary-600"
 					>
 						Finish
 						<Icon name="i-lucide-arrow-right" class="size-3.5" />
@@ -934,7 +934,7 @@
 							disabled={followPending || contacts.loading}
 							class="focus-brand inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-bold transition disabled:opacity-60 {isFollowing
 								? 'border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)]'
-								: 'bg-primary-500 text-white'}"
+								: 'bg-[var(--accent-fill)] text-white'}"
 						>
 							{isFollowing ? 'Following' : 'Follow'}
 						</button>
@@ -956,7 +956,7 @@
 							{label}
 							<span
 								class="text-[11px] tabular-nums {activeTab === tab
-									? 'text-primary-500'
+									? 'text-[var(--ui-link)]'
 									: 'text-[var(--ui-text-muted)]'}">{tabCounts.get(tab as Tab) ?? 0}</span
 							>
 						</button>
@@ -1148,7 +1148,7 @@
 				{#if isMe && (activeTab === 'posts' || activeTab === 'replies')}
 					<a
 						href="/"
-						class="inline-flex h-9 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+						class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 					>
 						<Icon name="i-lucide-plus" class="size-4" />
 						Create a note
@@ -1159,7 +1159,7 @@
 						type="button"
 						onclick={loadMoreNotes}
 						disabled={loadingMore}
-						class="inline-flex h-9 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
+						class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
 					>
 						<Icon
 							name={loadingMore ? 'i-lucide-loader-circle' : 'i-lucide-refresh-cw'}

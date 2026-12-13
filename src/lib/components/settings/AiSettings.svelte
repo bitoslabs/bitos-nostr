@@ -204,7 +204,7 @@
 					type="button"
 					onclick={enable}
 					disabled={!AI_ENABLED}
-					class="rounded-lg bg-warm-500 px-2.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+					class="rounded-lg bg-[var(--brand-fill)] px-2.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 				>
 					Allow
 				</button>
@@ -348,7 +348,7 @@
 					type="button"
 					onclick={saveKey}
 					disabled={!keyDraft.trim()}
-					class="rounded-lg bg-warm-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+					class="rounded-lg bg-[var(--brand-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 				>
 					Save key
 				</button>
@@ -435,7 +435,7 @@
 							type="button"
 							onclick={() => void aiBilling.claimGift(gift.id)}
 							disabled={aiBilling.claimingGiftId !== null}
-							class="shrink-0 rounded-lg bg-warm-500 px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+							class="shrink-0 rounded-lg bg-[var(--brand-fill)] px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 						>
 							{aiBilling.claimingGiftId === gift.id ? 'Claiming…' : 'Claim'}
 						</button>
@@ -542,7 +542,7 @@
 		type="button"
 		onclick={addMcpServer}
 		disabled={!mcpUrl.trim()}
-		class="mt-2 rounded-lg bg-primary-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:opacity-90 disabled:opacity-40"
+		class="mt-2 rounded-lg bg-[var(--accent-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:opacity-90 disabled:opacity-40"
 	>
 		Add & connect
 	</button>
@@ -688,7 +688,7 @@
 
 <SectionCard class="border-primary-500/20 bg-primary-500/5" bodyClass="p-4">
 	<div class="flex items-start gap-3">
-		<Icon name="i-lucide-clipboard-check" class="mt-0.5 size-[18px] text-primary-500" />
+		<Icon name="i-lucide-clipboard-check" class="mt-0.5 size-[18px] text-[var(--ui-link)]" />
 		<div>
 			<h3 class="text-[14px] font-bold">What ships next</h3>
 			<p class="mt-1 text-[12px] text-[var(--ui-text-muted)]">

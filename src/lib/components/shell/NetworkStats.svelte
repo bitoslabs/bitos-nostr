@@ -10,17 +10,19 @@
 	} as const;
 
 	/** Explore right-rail network-scale stats 2×2 grid. */
-	let {
-		stats = [] as Stat[]
-	}: { stats?: Stat[] } = $props();
+	let { stats = [] as Stat[] }: { stats?: Stat[] } = $props();
 </script>
 
 <WidgetCard title="Network Stats">
 	<div class="grid grid-cols-2 gap-3 p-3.5">
 		{#each stats as s (s.label)}
 			<div>
-				<div class="text-[11px] tracking-wider text-[var(--ui-text-muted)] uppercase">{s.label}</div>
-				<div class="mt-0.5 font-mono text-xl {toneClass[s.tone ?? 'default']}">{formatCompact(s.value)}</div>
+				<div class="text-[11px] tracking-wider text-[var(--ui-text-muted)] uppercase">
+					{s.label}
+				</div>
+				<div class="mt-0.5 font-mono text-xl {toneClass[s.tone ?? 'default']}">
+					{formatCompact(s.value)}
+				</div>
 			</div>
 		{/each}
 	</div>

@@ -461,7 +461,8 @@
 					></span>
 				{/if}
 				{#if totalUnread}
-					<span class="rounded-full bg-primary-500 px-1.5 py-0.5 text-[10px] font-bold text-white"
+					<span
+						class="rounded-full bg-[var(--accent-fill)] px-1.5 py-0.5 text-[10px] font-bold text-white"
 						>{totalUnread}</span
 					>
 				{/if}
@@ -558,7 +559,7 @@
 						</span>
 						{#if group.unread}
 							<span
-								class="grid min-w-5 place-items-center rounded-full bg-primary-500 px-1.5 text-[10px] font-bold text-white"
+								class="grid min-w-5 place-items-center rounded-full bg-[var(--accent-fill)] px-1.5 text-[10px] font-bold text-white"
 								>{group.unread}</span
 							>
 						{/if}
@@ -678,7 +679,7 @@
 						>
 							<div
 								class="overflow-hidden rounded-2xl px-3.5 py-2 {message.mine
-									? 'bg-primary-500 text-white'
+									? 'bg-[var(--accent-fill)] text-white'
 									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text)]'}"
 							>
 								{#if !message.mine}
@@ -903,7 +904,7 @@
 						onclick={send}
 						disabled={(!draft.trim() && !attachment) || sending || uploading}
 						aria-label="Send community message"
-						class="grid size-10 shrink-0 place-items-center rounded-full bg-primary-500 text-white transition hover:bg-primary-600 active:scale-95 disabled:opacity-40"
+						class="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white transition hover:bg-primary-600 active:scale-95 disabled:opacity-40"
 					>
 						<Icon
 							name={sending ? 'i-lucide-loader-circle' : 'i-lucide-send'}
@@ -1007,8 +1008,7 @@
 									{listing.about ?? listing.id.slice(0, 20)}
 								</p>
 							</div>
-							<span class="shrink-0 text-[11px] font-bold text-[var(--ui-text-muted)]">Joined</span
-							>
+							<span class="shrink-0 text-[11px] font-bold text-[var(--ui-text-muted)]">Joined</span>
 						</div>
 					{:else}
 						<div

@@ -56,6 +56,7 @@
 	import { fetchSourceFile, MAX_SOURCE_BYTES } from '$lib/meme/source-fetch';
 	import { memeTemplates } from '$lib/stores/meme-templates.svelte';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
+	import { normalizeAltText, suggestAltText } from '$lib/meme/alt-text';
 	import {
 		sourceMonoPcm,
 		cueTrackMonoPcm as cueTrackMonoPcmModule,
@@ -2442,6 +2443,24 @@
 	// nostr:npub entities at publish (same as the feed Composer).
 	let captionMentions = $state<TrackedMention[]>([]);
 	let sensitive = $state(false);
+	// NIP-31 alt text (screen readers). The burned-in captions are pixels, so
+	// this is the only description assistive tech receives. Empty = publish the
+	// live suggestion (derived below) instead of nothing.
+	let altText = $state('');
+	/**
+	 * Live NIP-31 description draft. Quotes the burned-in captions (they are
+	 * pixels — a screen reader cannot read them) plus the exported length for a
+	 * video, so even an untouched publish ships a real description.
+	 */
+	const altSuggestion = $derived(
+		suggestAltText({
+			caption,
+			lines: overlays.map((overlay) => overlay.text),
+			mediaKind,
+			durationSec: publicVideoDurationSec,
+			motion: mediaKind === 'image' && (exportSettings.stillMotion !== 'none' || sfxCues.length > 0)
+		})
+	);
 	// Remix rights (S-013, §17.3): advisory license stamped on every bitz
 	// publish. Default CC-BY — derivatives allowed with credit.
 	let license = $state<RemixLicense>('CC-BY-4.0');
@@ -4040,6 +4059,7 @@
 		timingId = null;
 		caption = '';
 		captionMentions = [];
+		altText = '';
 		sensitive = false;
 		confirmDiscard = false;
 		showTemplateSave = false;
@@ -4720,6 +4740,7 @@
 			imageLayers,
 			drawingGroups,
 			caption,
+			altText,
 			sensitive,
 			destination: destinations[0] ?? 'bitz',
 			destinations,
@@ -4786,6 +4807,7 @@
 			speedWindows = normalizeSpeedWindows(slot.speedWindows);
 			zoomWindows = normalizeZoomWindows(slot.zoomWindows);
 			caption = slot.caption;
+			altText = slot.altText ?? '';
 			sensitive = slot.sensitive;
 			destinations = slot.destinations?.length ? [...slot.destinations] : [slot.destination];
 			lookId = memeLookOf(slot.lookId);
@@ -5691,6 +5713,10 @@
 			},
 			{
 				caption,
+				// NIP-31: the creator's own description, else the derived one —
+				// never the (usually blank) caption, which describes nothing when
+				// the words are part of the picture.
+				alt: normalizeAltText(altText) ?? altSuggestion,
 				sensitive,
 				portrait,
 				duration: durationSec,
@@ -5737,7 +5763,7 @@
 		const asVideo = mediaKind === 'video' || (mediaKind === 'image' && sfxCues.length > 0);
 		const thumb = await posterThumbUrl();
 		return stories.publish(caption, asVideo ? undefined : [uploaded.url], undefined, {
-			alt: caption.slice(0, 200) || undefined,
+			alt: normalizeAltText(altText) ?? altSuggestion,
 			sensitive,
 			video: asVideo
 				? {
@@ -5760,6 +5786,7 @@
 		// clients can show the creator-selected video poster before decoding it.
 		const thumb = await posterThumbUrl();
 		return feed.post(caption, {
+			alt: normalizeAltText(altText) ?? altSuggestion,
 			sensitive,
 			attachments: [
 				{
@@ -6400,6 +6427,7 @@
 						? draft.selectedId
 						: (overlays[0]?.id ?? null);
 				caption = draft.caption;
+				altText = normalizeAltText(draft.altText) ?? '';
 				sensitive = draft.sensitive;
 				destinations = draft.destinations?.length ? [...draft.destinations] : [draft.destination];
 				lookId = memeLookOf(draft.lookId);
@@ -6444,6 +6472,7 @@
 		// Track every editable field…
 		void overlays;
 		void caption;
+		void altText;
 		void sensitive;
 		void destinations;
 		void selectedId;
@@ -6474,6 +6503,7 @@
 			trimEndSec,
 			playbackRate,
 			caption,
+			altText,
 			sensitive,
 			destinations,
 			selectedId,
@@ -6501,6 +6531,7 @@
 					media,
 					overlays: snapshot.overlays,
 					caption: snapshot.caption,
+					altText: normalizeAltText(snapshot.altText),
 					sensitive: snapshot.sensitive,
 					destination: snapshot.destinations[0] ?? 'bitz',
 					destinations: snapshot.destinations,
@@ -6797,7 +6828,7 @@
 													type="button"
 													onclick={stopLayerErase}
 													title="Leave the eraser (Esc)"
-													class="rounded-full bg-warm-500 px-2 py-0.5 text-[9.5px] font-bold text-white transition hover:bg-warm-600"
+													class="rounded-full bg-[var(--brand-fill)] px-2 py-0.5 text-[9.5px] font-bold text-white transition hover:bg-warm-600"
 												>
 													Done
 												</button>
@@ -7781,7 +7812,7 @@
 										onclick={() => (drawActive = !drawActive)}
 										aria-pressed={drawActive}
 										class="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-[12.5px] font-bold transition active:scale-[0.99] disabled:opacity-40 {drawActive
-											? 'bg-warm-500 text-white'
+											? 'bg-[var(--brand-fill)] text-white'
 											: 'border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text)] hover:border-warm-500/40'}"
 									>
 										<Icon name="i-lucide-pencil-line" class="size-4" />
@@ -7822,7 +7853,7 @@
 												type="button"
 												disabled={!recordingCapabilities?.pointer}
 												onclick={beginPerformanceCountdown}
-												class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
+												class="mt-2 w-full rounded-full bg-[var(--brand-fill)] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
 												>Start drawing take</button
 											>
 											<button
@@ -7832,7 +7863,7 @@
 													recordingPreflightOpen = false;
 													soundDialogOpen = true;
 												}}
-												class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
+												class="mt-2 w-full rounded-full bg-[var(--brand-fill)] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
 												>Continue to microphone</button
 											>
 										</div>
@@ -7883,7 +7914,7 @@
 												<button
 													type="button"
 													onclick={() => (performanceReviewId = null)}
-													class="rounded-full bg-warm-500 px-2 py-1 text-[9px] font-bold text-white"
+													class="rounded-full bg-[var(--brand-fill)] px-2 py-1 text-[9px] font-bold text-white"
 													>Keep</button
 												>
 												<button
@@ -8684,6 +8715,8 @@
 	bind:destinations
 	bind:caption
 	bind:mentions={captionMentions}
+	bind:altText
+	{altSuggestion}
 	bind:open={publishDetailsOpen}
 	bind:sensitive
 	bind:showPow

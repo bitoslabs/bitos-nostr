@@ -55,7 +55,7 @@
 		title="{bits} bits of Proof-of-Work{id ? ` — ${id.slice(0, 10)}…` : ''}"
 	>
 		<svg
-			class="size-2.5 shrink-0 text-[var(--ui-color-primary-500)]"
+			class="size-2.5 shrink-0 text-[var(--ui-link)]"
 			viewBox="0 0 24 24"
 			fill="currentColor"
 			aria-hidden="true"
@@ -70,9 +70,7 @@
 				<span class={on ? 'is-filled' : ''}></span>
 			{/each}
 		</span>
-		<span
-			class="font-mono text-[9.5px] leading-none font-semibold text-[var(--ui-color-primary-500)]"
-		>
+		<span class="font-mono text-[9.5px] leading-none font-semibold text-[var(--ui-link)]">
 			{bits}
 		</span>
 	</span>
@@ -88,7 +86,7 @@
 		title="{bits} bits of Proof-of-Work"
 	>
 		<svg
-			class="size-3 shrink-0 text-[var(--ui-color-primary-500)]"
+			class="size-3 shrink-0 text-[var(--ui-link)]"
 			viewBox="0 0 24 24"
 			fill="currentColor"
 			aria-hidden="true"
@@ -109,7 +107,7 @@
 			{/each}
 		</span>
 		{#if showLabel}
-			<span class="font-mono text-[11px] font-semibold text-[var(--ui-color-primary-500)]">
+			<span class="font-mono text-[11px] font-semibold text-[var(--ui-link)]">
 				{bits}<span class="text-[var(--ui-text-muted)]">b</span>
 			</span>
 		{/if}

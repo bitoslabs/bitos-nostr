@@ -82,6 +82,12 @@ function applyAccent(accent: AccentKey) {
 	if (darkLink) root.style.setProperty('--ui-link-dark', darkLink);
 	const activeLink = root.classList.contains('dark') ? darkLink : lightLink;
 	if (activeLink) root.style.setProperty('--ui-link', activeLink);
+
+	// White text sits ON the accent for primary buttons; the 500 step of a
+	// light accent fails there (orange measured 2.8:1), so the same helper
+	// picks a fill the white copy can live with.
+	const accentFill = readableAccentColor(scale, '#ffffff');
+	if (accentFill) root.style.setProperty('--accent-fill', accentFill);
 }
 
 function applyNeutral(neutral: NeutralKey) {

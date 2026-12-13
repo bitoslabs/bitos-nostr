@@ -442,9 +442,10 @@
 	function streamSource(node: HTMLMediaElement, stream: MediaStream | null) {
 		function attach(next: MediaStream | null) {
 			node.srcObject = next;
-			if (next) void node.play().catch(() => {
-				/* Autoplay may wait for the user's first interaction. */
-			});
+			if (next)
+				void node.play().catch(() => {
+					/* Autoplay may wait for the user's first interaction. */
+				});
 		}
 		attach(stream);
 		return {
@@ -3055,7 +3056,7 @@
 					<button
 						type="button"
 						onclick={() => (showNew = true)}
-						class="grid size-10 place-items-center rounded-xl bg-primary-500 text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 hover:bg-primary-600 active:scale-95"
+						class="grid size-10 place-items-center rounded-xl bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 hover:bg-primary-600 active:scale-95"
 						aria-label="New chat"
 					>
 						<Icon name="i-lucide-square-pen" class="size-4" />
@@ -3079,7 +3080,9 @@
 						{#if tab.i}<Icon name={tab.i} class="size-3.5 shrink-0" />{/if}
 						{tab.l}
 						{#if tab.n}
-							<span class="rounded-full bg-primary-500 px-1.5 py-0.5 text-[10px] text-white">
+							<span
+								class="rounded-full bg-[var(--accent-fill)] px-1.5 py-0.5 text-[10px] text-white"
+							>
 								{tab.n}
 							</span>
 						{/if}
@@ -3103,7 +3106,7 @@
 						{#if conversation.kind === 'group'}
 							<div class="relative shrink-0">
 								<div
-									class="grid size-12 place-items-center mask-squircle bg-primary-500 text-sm font-bold text-white shadow-[var(--glow-primary)]"
+									class="grid size-12 place-items-center mask-squircle bg-[var(--accent-fill)] text-sm font-bold text-white shadow-[var(--glow-primary)]"
 								>
 									{conversation.initials}
 								</div>
@@ -3154,7 +3157,7 @@
 								</p>
 								{#if conversation.unread}
 									<span
-										class="ml-2 grid size-5 shrink-0 place-items-center rounded-full bg-primary-500 text-[10px] font-bold text-white"
+										class="ml-2 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-[10px] font-bold text-white"
 									>
 										{conversation.unread}
 									</span>
@@ -3240,7 +3243,7 @@
 						{#if active.kind === 'group'}
 							<div class="relative shrink-0">
 								<div
-									class="grid size-11 place-items-center mask-squircle bg-primary-500 font-bold text-white shadow-[var(--glow-primary)]"
+									class="grid size-11 place-items-center mask-squircle bg-[var(--accent-fill)] font-bold text-white shadow-[var(--glow-primary)]"
 								>
 									{active.initials}
 								</div>
@@ -3384,7 +3387,7 @@
 												</a>
 											{:else}
 												<div
-													class="mt-auto grid size-8 shrink-0 place-items-center rounded-xl bg-primary-500 text-xs font-bold text-white"
+													class="mt-auto grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--accent-fill)] text-xs font-bold text-white"
 												>
 													{msg.initials}
 												</div>
@@ -3437,7 +3440,7 @@
 														<div
 															class="grid size-10 shrink-0 place-items-center rounded-xl {msg.mine
 																? 'bg-white/20 text-white'
-																: 'bg-primary-500 text-white'}"
+																: 'bg-[var(--accent-fill)] text-white'}"
 														>
 															<Icon
 																name={msg.content.toLowerCase().includes('video')
@@ -3461,7 +3464,7 @@
 													<div class="flex min-w-[240px] items-center gap-3">
 														<button
 															type="button"
-															class="grid size-9 shrink-0 place-items-center rounded-full bg-primary-500 text-white"
+															class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white"
 															aria-label="Play voice note"
 														>
 															<Icon name="i-lucide-play" class="ml-0.5 size-3.5" />
@@ -3590,7 +3593,7 @@
 														<div
 															class="grid size-10 shrink-0 place-items-center rounded-xl {msg.mine
 																? 'bg-white/20 text-white'
-																: 'bg-primary-500 text-white'}"
+																: 'bg-[var(--accent-fill)] text-white'}"
 														>
 															<Icon name="i-lucide-users" class="size-5" />
 														</div>
@@ -3639,7 +3642,7 @@
 														<div
 															class="grid size-10 shrink-0 place-items-center rounded-xl {msg.mine
 																? 'bg-white/20 text-white'
-																: 'bg-primary-500 text-white'}"
+																: 'bg-[var(--accent-fill)] text-white'}"
 														>
 															<Icon name="i-lucide-message-square" class="size-5" />
 														</div>
@@ -3687,7 +3690,7 @@
 														<div
 															class="grid size-10 shrink-0 place-items-center rounded-xl {msg.mine
 																? 'bg-white/20 text-white'
-																: 'bg-primary-500 text-white'}"
+																: 'bg-[var(--accent-fill)] text-white'}"
 														>
 															<Icon
 																name={callSignal.kind === 'video'
@@ -3825,19 +3828,19 @@
 													? 'text-white/60'
 													: 'text-[var(--ui-text-muted)]'}"
 											>
-														{#if isSecureDm(msg)}
+												{#if isSecureDm(msg)}
 													<span
 														class="inline-flex items-center text-emerald-200 dark:text-emerald-300"
 														title="Secure DM"
 													>
 														<Icon name="i-lucide-shield-check" class="size-3" />
 													</span>
-														{/if}
-														{#if msg.delivery === 'pending'}
-															<span>Sending…</span>
-														{:else if msg.delivery === 'failed'}
-															<span class="text-red-300">Failed</span>
-														{/if}
+												{/if}
+												{#if msg.delivery === 'pending'}
+													<span>Sending…</span>
+												{:else if msg.delivery === 'failed'}
+													<span class="text-red-300">Failed</span>
+												{/if}
 												{new Date(msg.createdAt * 1000).toLocaleTimeString(undefined, {
 													hour: '2-digit',
 													minute: '2-digit'
@@ -3974,7 +3977,7 @@
 							type="button"
 							onclick={send}
 							disabled={!canSend}
-							class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-500 text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
+							class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
 							aria-label="Send"
 						>
 							<Icon name="i-lucide-send" class="size-4" />
@@ -3989,7 +3992,7 @@
 				<div class="border-b border-[var(--ui-border-muted)] px-6 pt-8 pb-5 text-center">
 					{#if active.kind === 'group'}
 						<div
-							class="mx-auto mb-3 grid size-20 place-items-center rounded-3xl bg-primary-500 font-display text-2xl font-extrabold text-white shadow-[var(--glow-primary)]"
+							class="mx-auto mb-3 grid size-20 place-items-center rounded-3xl bg-[var(--accent-fill)] font-display text-2xl font-extrabold text-white shadow-[var(--glow-primary)]"
 						>
 							{active.initials}
 						</div>
@@ -4123,7 +4126,7 @@
 											</a>
 										{:else}
 											<div
-												class="grid size-9 place-items-center mask-squircle bg-primary-500 text-xs font-bold text-white"
+												class="grid size-9 place-items-center mask-squircle bg-[var(--accent-fill)] text-xs font-bold text-white"
 											>
 												{member.initials}
 											</div>
@@ -4316,7 +4319,7 @@
 		<div class="flex items-center gap-3">
 			{#if active.kind === 'group'}
 				<div
-					class="grid size-[52px] place-items-center mask-squircle bg-primary-500 font-bold text-white"
+					class="grid size-[52px] place-items-center mask-squircle bg-[var(--accent-fill)] font-bold text-white"
 				>
 					{active.initials}
 				</div>
@@ -4472,7 +4475,7 @@
 								</a>
 							{:else}
 								<div
-									class="grid size-8 shrink-0 place-items-center mask-squircle bg-primary-500 text-[11px] font-bold text-white"
+									class="grid size-8 shrink-0 place-items-center mask-squircle bg-[var(--accent-fill)] text-[11px] font-bold text-white"
 								>
 									{member.initials}
 								</div>
@@ -4626,7 +4629,7 @@
 						<span class="call-ring call-ring--2"></span>
 						<span class="call-ring call-ring--3"></span>
 						<div
-							class="grid size-14 place-items-center rounded-full bg-primary-500 text-white shadow-[var(--glow-primary)]"
+							class="grid size-14 place-items-center rounded-full bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)]"
 						>
 							<Icon name="i-lucide-mic" class="size-6" />
 						</div>
@@ -4862,7 +4865,9 @@
 											data-call-output
 											autoplay
 											playsinline
-											class="size-full {callVideoFit === 'contain' ? 'object-contain' : 'object-cover'}"
+											class="size-full {callVideoFit === 'contain'
+												? 'object-contain'
+												: 'object-cover'}"
 										></video>
 										<div
 											class="absolute right-2 bottom-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur"
@@ -4912,7 +4917,9 @@
 								autoplay
 								muted
 								playsinline
-								class="aspect-video w-28 {callVideoFit === 'contain' ? 'object-contain' : 'object-cover'}"
+								class="aspect-video w-28 {callVideoFit === 'contain'
+									? 'object-contain'
+									: 'object-cover'}"
 							></video>
 							<span
 								class="pointer-events-none absolute bottom-1 left-1.5 flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[9px] font-semibold text-white"
@@ -4937,13 +4944,13 @@
 											/>
 										{:else}
 											<div
-												class="relative grid size-24 place-items-center mask-squircle bg-primary-500 text-3xl font-bold text-white shadow-[var(--glow-primary)]"
+												class="relative grid size-24 place-items-center mask-squircle bg-[var(--accent-fill)] text-3xl font-bold text-white shadow-[var(--glow-primary)]"
 											>
 												{active?.initials ?? 'GC'}
 											</div>
 										{/if}
 										<span
-											class="absolute -bottom-1 left-1/2 grid size-7 -translate-x-1/2 place-items-center rounded-full bg-primary-500 text-white ring-4 ring-black/30"
+											class="absolute -bottom-1 left-1/2 grid size-7 -translate-x-1/2 place-items-center rounded-full bg-[var(--accent-fill)] text-white ring-4 ring-black/30"
 										>
 											<Icon name="i-lucide-phone" class="size-3.5" />
 										</span>
@@ -5116,7 +5123,7 @@
 								aria-label={screenSharing ? 'Stop screen sharing' : 'Share screen'}
 								onclick={toggleScreenShare}
 								class="call-orb size-12 {screenSharing
-									? 'bg-primary-500 text-white shadow-[var(--glow-primary)]'
+									? 'bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)]'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--interactive-hover-bg)]'}"
 							>
 								<Icon
@@ -5130,7 +5137,7 @@
 								aria-label={backgroundBlurred ? 'Disable background blur' : 'Blur background'}
 								onclick={toggleBackgroundBlur}
 								class="call-orb size-12 {backgroundBlurred
-									? 'bg-primary-500 text-white shadow-[var(--glow-primary)]'
+									? 'bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)]'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--interactive-hover-bg)]'}"
 							>
 								<Icon
@@ -5144,10 +5151,13 @@
 								aria-label={callVideoFit === 'contain' ? 'Fill video stage' : 'Show full video'}
 								onclick={toggleCallVideoFit}
 								class="call-orb size-12 {callVideoFit === 'contain'
-									? 'bg-primary-500 text-white shadow-[var(--glow-primary)]'
+									? 'bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)]'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--interactive-hover-bg)]'}"
 							>
-								<Icon name={callVideoFit === 'contain' ? 'i-lucide-scan' : 'i-lucide-crop'} class="size-5" />
+								<Icon
+									name={callVideoFit === 'contain' ? 'i-lucide-scan' : 'i-lucide-crop'}
+									class="size-5"
+								/>
 							</button>
 							<button
 								type="button"
@@ -5170,7 +5180,7 @@
 										: 'Picture-in-picture'}
 									onclick={togglePictureInPicture}
 									class="call-orb size-12 {callPictureInPicture
-										? 'bg-primary-500 text-white shadow-[var(--glow-primary)]'
+										? 'bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)]'
 										: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--interactive-hover-bg)]'}"
 								>
 									<Icon name="i-lucide-picture-in-picture-2" class="size-5" />
@@ -5294,7 +5304,9 @@
 		class="call-slide-up fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-2xl border border-[var(--ui-border)] bg-[var(--surface-bg)] px-4 py-3 shadow-[var(--shadow-pop)] transition hover:-translate-y-0.5"
 		role="status"
 	>
-		<div class="relative grid size-9 place-items-center rounded-xl bg-primary-500 text-white">
+		<div
+			class="relative grid size-9 place-items-center rounded-xl bg-[var(--accent-fill)] text-white"
+		>
 			<Icon name={activeCall === 'video' ? 'i-lucide-video' : 'i-lucide-phone'} class="size-4" />
 			<span
 				class="absolute -top-1 -right-1 size-2.5 rounded-full bg-emerald-400 ring-2 ring-[var(--surface-bg)] {callState ===

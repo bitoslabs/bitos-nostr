@@ -216,7 +216,7 @@
 				<button
 					type="button"
 					onclick={() => (revealKey = !revealKey)}
-					class="flex items-center gap-1 text-[11px] font-medium text-primary-500"
+					class="flex items-center gap-1 text-[11px] font-medium text-[var(--ui-link)]"
 				>
 					<Icon name={revealKey ? 'i-lucide-eye-off' : 'i-lucide-eye'} class="size-3.5" />{revealKey
 						? 'Hide'
@@ -343,7 +343,7 @@
 							type="button"
 							onclick={() => testRelay(r.url)}
 							disabled={!!testingRelays[r.url]}
-							class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold text-primary-500 transition hover:bg-primary-500/10 disabled:opacity-60"
+							class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold text-[var(--ui-link)] transition hover:bg-primary-500/10 disabled:opacity-60"
 						>
 							<Icon
 								name={testingRelays[r.url] ? 'i-lucide-loader-circle' : 'i-lucide-wifi'}
@@ -354,8 +354,8 @@
 							type="button"
 							onclick={() => makePrimaryRelay(r.url)}
 							class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold transition {r.primary
-								? 'bg-primary-500/10 text-primary-600'
-								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500'}"
+								? 'bg-primary-500/10 text-[var(--ui-link)]'
+								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-link)]'}"
 							title={r.primary ? 'Primary relay' : 'Set as primary relay'}
 							aria-label={r.primary ? `Primary relay ${r.url}` : `Set ${r.url} as primary relay`}
 						>
@@ -366,22 +366,22 @@
 							type="button"
 							onclick={() => relays.toggle(r.url, 'read')}
 							class="rounded-md px-1.5 py-1 text-[10.5px] font-semibold transition {r.read
-								? 'text-primary-500'
+								? 'text-[var(--ui-link)]'
 								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}">R</button
 						>
 						<button
 							type="button"
 							onclick={() => relays.toggle(r.url, 'write')}
 							class="rounded-md px-1.5 py-1 text-[10.5px] font-semibold transition {r.write
-								? 'text-primary-500'
+								? 'text-[var(--ui-link)]'
 								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}">W</button
 						>
 						<button
 							type="button"
 							onclick={() => makeWritePrimaryRelay(r.url)}
 							class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold transition {r.writePrimary
-								? 'bg-primary-500/10 text-primary-600'
-								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500'}"
+								? 'bg-primary-500/10 text-[var(--ui-link)]'
+								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-link)]'}"
 							title={r.writePrimary ? 'Preferred write relay' : 'Set as preferred write relay'}
 							aria-label={r.writePrimary
 								? `Preferred write relay ${r.url}`
@@ -396,7 +396,7 @@
 						<button
 							type="button"
 							onclick={() => relays.remove(r.url)}
-							class="grid size-7 place-items-center rounded-md text-[var(--ui-text-dimmed)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
+							class="grid size-7 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
 						>
 							<Icon name="i-lucide-trash-2" class="size-4" />
 						</button>
@@ -482,7 +482,7 @@
 					<button
 						type="button"
 						onclick={() => addRecommended(rec.url)}
-						class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-[10.5px] font-semibold text-primary-500 transition hover:bg-primary-500/10"
+						class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-[10.5px] font-semibold text-[var(--ui-link)] transition hover:bg-primary-500/10"
 					>
 						<Icon name="i-lucide-plus" class="size-3.5" />Add
 					</button>
@@ -499,7 +499,7 @@
 				class="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition {recPage ===
 				0
 					? 'cursor-not-allowed text-[var(--ui-text-muted)]'
-					: 'text-primary-500 hover:bg-primary-500/10'}"
+					: 'text-[var(--ui-link)] hover:bg-primary-500/10'}"
 			>
 				<Icon name="i-lucide-chevron-left" class="size-3.5" />Prev
 			</button>
@@ -525,7 +525,7 @@
 				class="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition {recPage >=
 				recTotalPages - 1
 					? 'cursor-not-allowed text-[var(--ui-text-muted)]'
-					: 'text-primary-500 hover:bg-primary-500/10'}"
+					: 'text-[var(--ui-link)] hover:bg-primary-500/10'}"
 			>
 				Next<Icon name="i-lucide-chevron-right" class="size-3.5" />
 			</button>

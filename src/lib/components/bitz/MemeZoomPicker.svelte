@@ -70,7 +70,7 @@
 			type="button"
 			disabled={!timelineActive || busy || atCap}
 			onclick={onAdd}
-			class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
+			class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-fill)] text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
 			title={atCap ? `Zoom punches cap out at ${MAX_ZOOM_WINDOWS}` : undefined}
 		>
 			<Icon name="i-lucide-plus" class="size-4" />

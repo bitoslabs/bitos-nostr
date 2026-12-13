@@ -12,7 +12,7 @@
 
 	const toneClass: Record<Tone, string> = {
 		default: 'text-[var(--ui-text)]',
-		accent: 'text-[var(--ui-color-primary-500)]',
+		accent: 'text-[var(--ui-link)]',
 		success: 'text-[var(--tone-success-text)]',
 		warm: 'text-[var(--tone-warning-text)]',
 		info: 'text-[var(--tone-info-text)]'
@@ -41,7 +41,7 @@
 
 <div
 	class={cn(
-		'stat-tile border border-[var(--ui-border-muted)] rounded-[var(--ui-radius)] bg-[color-mix(in_oklab,var(--surface-bg)_65%,transparent)] p-3.5 transition-colors',
+		'stat-tile rounded-[var(--ui-radius)] border border-[var(--ui-border-muted)] bg-[color-mix(in_oklab,var(--surface-bg)_65%,transparent)] p-3.5 transition-colors',
 		center && 'text-center',
 		cls
 	)}
@@ -65,10 +65,6 @@
 
 <style>
 	.stat-tile:hover {
-		border-color: color-mix(
-			in oklab,
-			var(--ui-color-primary-500) 30%,
-			var(--ui-border-accented)
-		);
+		border-color: color-mix(in oklab, var(--ui-color-primary-500) 30%, var(--ui-border-accented));
 	}
 </style>

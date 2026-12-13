@@ -93,7 +93,7 @@
 			>
 				<span
 					class="relative flex w-full max-w-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-[10.5px] font-semibold transition-colors {active
-						? 'text-primary-600 dark:text-primary-300'
+						? 'text-[var(--ui-link)]'
 						: 'text-[var(--ui-text-muted)]'}"
 				>
 					<span class="relative">
@@ -105,7 +105,7 @@
 						/>
 						{#if (tab.badge && unread > 0) || (tab.notifications && notificationUnread > 0)}
 							<span
-								class="absolute -top-1 -right-2 z-20 grid min-w-[1.2rem] place-items-center rounded-full bg-warm-500 px-1 py-[1px] text-[9px] leading-none font-extrabold text-white shadow-[var(--glow-primary)] ring-2 ring-[var(--surface-bg)]"
+								class="absolute -top-1 -right-2 z-20 grid min-w-[1.2rem] place-items-center rounded-full bg-[var(--brand-fill)] px-1 py-[1px] text-[9px] leading-none font-extrabold text-white shadow-[var(--glow-primary)] ring-2 ring-[var(--surface-bg)]"
 								>{tab.notifications
 									? notificationUnread > 9
 										? '9+'
@@ -131,7 +131,7 @@
 		>
 			<span
 				class="relative flex w-full max-w-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-[10.5px] font-semibold transition-colors {youActive
-					? 'text-primary-600 dark:text-primary-300'
+					? 'text-[var(--ui-link)]'
 					: 'text-[var(--ui-text-muted)]'}"
 			>
 				<span

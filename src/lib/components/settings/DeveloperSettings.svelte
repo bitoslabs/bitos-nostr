@@ -146,9 +146,7 @@
 		<p class="text-[12px] text-[var(--ui-text-muted)]">
 			Base URL <code class="font-mono text-[var(--ui-text)]">{baseUrl}</code>
 		</p>
-		<Button size="sm" color="primary" icon="i-lucide-plus" onclick={openCreate}>
-			Create key
-		</Button>
+		<Button size="sm" color="primary" icon="i-lucide-plus" onclick={openCreate}>Create key</Button>
 	</div>
 
 	{#if loading}
@@ -162,9 +160,7 @@
 			<Button size="sm" variant="ghost" onclick={load}>Retry</Button>
 		</div>
 	{:else if keys.length === 0}
-		<div
-			class="rounded-xl border border-dashed border-[var(--ui-border)] px-4 py-8 text-center"
-		>
+		<div class="rounded-xl border border-dashed border-[var(--ui-border)] px-4 py-8 text-center">
 			<Icon name="i-lucide-key-round" class="mx-auto size-6 text-[var(--ui-text-muted)]" />
 			<p class="mt-2 text-[13px] font-semibold">No API keys yet</p>
 			<p class="mt-0.5 text-[12px] text-[var(--ui-text-muted)]">
@@ -176,7 +172,7 @@
 			{#each keys as key (key.id)}
 				<div class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
 					<span
-						class="hex-clip mt-0.5 grid size-8 shrink-0 place-items-center bg-primary-500/10 text-primary-500"
+						class="hex-clip mt-0.5 grid size-8 shrink-0 place-items-center bg-primary-500/10 text-[var(--ui-link)]"
 					>
 						<Icon name="i-lucide-key-round" class="size-4" />
 					</span>
@@ -276,10 +272,13 @@
 		<div
 			class="flex items-start gap-2.5 rounded-xl border border-[color-mix(in_oklab,var(--tone-warning-text)_35%,transparent)] bg-[color-mix(in_oklab,var(--tone-warning-text)_8%,transparent)] p-3"
 		>
-			<Icon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-[var(--tone-warning-text)]" />
+			<Icon
+				name="i-lucide-triangle-alert"
+				class="mt-0.5 size-4 shrink-0 text-[var(--tone-warning-text)]"
+			/>
 			<p class="text-[12px] leading-snug">
-				This is the only time the full key is shown. Copy it now; if you lose it, revoke the key
-				and create a new one.
+				This is the only time the full key is shown. Copy it now; if you lose it, revoke the key and
+				create a new one.
 			</p>
 		</div>
 

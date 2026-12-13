@@ -149,7 +149,10 @@ const TEXT_PAIRS: Array<[string, string]> = [
 	['--ui-text-muted', '--ui-bg'],
 	['--ui-text-muted', '--ui-bg-muted'],
 	['--ui-text-muted', '--ui-bg-elevated'],
-	['--ui-text-muted', '--ui-bg-accented']
+	['--ui-text-muted', '--ui-bg-accented'],
+	// Coral as text (brand labels) — the 600 fill step measured 3.3 on white.
+	['--brand-text', '--ui-bg'],
+	['--brand-text', '--ui-bg-muted']
 ];
 const TONE_PAIRS: Array<[string, string]> = [
 	['--tone-error-text', '--tone-error-bg'],
@@ -164,19 +167,13 @@ const TONE_PAIRS: Array<[string, string]> = [
  * They are recorded with their measured ratio so the test still blocks any NEW
  * regression, and so the debt is visible in one place instead of in a chat.
  *
- * `muted on accented` cannot be fixed in the palette: clearing 4.5 there needs
- * the light accented surface at #f5f9fe (nearly white, so the quiet-active step
- * disappears) and the dark one at #0b1322 (darker than the page itself). The
- * remaining fix is a USAGE rule — an emphasised (accented) row takes
- * `--ui-text`, not the muted tier — which is a component sweep, not a token.
+ * Empty since 2026-12-13: the last pair (`muted on accented`, 4.24/4.27) was
+ * closed by moving the muted tier itself — light `#626f7e` measures 4.56 there,
+ * dark `#80808b` measures 4.51 — instead of lightening the accented surface.
  */
 const KNOWN_GAPS: Record<'light' | 'dark', Record<string, number>> = {
-	light: {
-		'--ui-text-muted on --ui-bg-accented': 4.24
-	},
-	dark: {
-		'--ui-text-muted on --ui-bg-accented': 4.27
-	}
+	light: {},
+	dark: {}
 };
 
 describe('palette parsing', () => {

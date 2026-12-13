@@ -193,7 +193,7 @@
 							type="button"
 							onclick={() => preferences.setRounded(r.key)}
 							class="border p-3 text-left transition {preferences.state.rounded === r.key
-								? 'border-primary-500 bg-primary-500/10 text-primary-500'
+								? 'border-primary-500 bg-primary-500/10 text-[var(--ui-link)]'
 								: 'border-[var(--ui-border)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}"
 							style="border-radius:{r.radius}"
 						>
@@ -217,7 +217,7 @@
 							type="button"
 							onclick={() => preferences.setDensity(d.key)}
 							class="rounded-xl border p-4 text-left transition {preferences.state.density === d.key
-								? 'border-primary-500 bg-primary-500/10 text-primary-500'
+								? 'border-primary-500 bg-primary-500/10 text-[var(--ui-link)]'
 								: 'border-[var(--ui-border)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}"
 						>
 							<div class="mb-3 space-y-1.5">
@@ -269,7 +269,7 @@
 					onclick={() => preferences.setFontSize(f.key)}
 					class="flex-1 rounded-lg border px-3 py-2 text-[13px] font-medium transition {preferences
 						.state.fontSize === f.key
-						? 'border-primary-500 bg-primary-500/10 text-primary-500'
+						? 'border-primary-500 bg-primary-500/10 text-[var(--ui-link)]'
 						: 'border-[var(--ui-border)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}"
 					>{f.label}</button
 				>

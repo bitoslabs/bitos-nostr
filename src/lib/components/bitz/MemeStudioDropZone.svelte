@@ -69,7 +69,7 @@
 		</p>
 	</div>
 	<span
-		class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-warm-500 px-4 py-2 text-[12.5px] font-bold text-white transition group-hover:brightness-110 active:scale-95"
+		class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-fill)] px-4 py-2 text-[12.5px] font-bold text-white transition group-hover:brightness-110 active:scale-95"
 	>
 		<Icon name="i-lucide-upload" class="size-4" />
 		Choose media

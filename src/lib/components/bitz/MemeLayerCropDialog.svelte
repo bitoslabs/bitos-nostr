@@ -228,7 +228,7 @@
 					class="h-6 rounded-full px-2 text-[10.5px] font-bold transition {(preset.ratio === null &&
 						lockAspect === null) ||
 					lockAspect === preset.ratio
-						? 'bg-warm-500 text-white'
+						? 'bg-[var(--brand-fill)] text-white'
 						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 				>
 					{preset.label}
@@ -289,7 +289,7 @@
 					onApply(
 						draft.w >= 1 && draft.h >= 1 && draft.x <= 0 && draft.y <= 0 ? undefined : { ...draft }
 					)}
-				class="h-9 flex-1 rounded-full bg-warm-500 text-[13px] font-bold text-white transition hover:brightness-110"
+				class="h-9 flex-1 rounded-full bg-[var(--brand-fill)] text-[13px] font-bold text-white transition hover:brightness-110"
 			>
 				<Icon name="i-lucide-check" class="mr-1 inline size-3.5" />
 				Apply crop

@@ -91,7 +91,7 @@
 				title={ab.hint}
 				class="h-7 rounded-full px-2.5 font-mono text-[11px] font-bold tabular-nums transition {artboardId ===
 				ab.id
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				{ab.label}
@@ -105,7 +105,7 @@
 			title="Set a custom output size"
 			class="h-7 rounded-full px-2.5 font-mono text-[11px] font-bold transition {artboardId ===
 			'custom'
-				? 'bg-warm-500 text-white'
+				? 'bg-[var(--brand-fill)] text-white'
 				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 		>
 			Custom

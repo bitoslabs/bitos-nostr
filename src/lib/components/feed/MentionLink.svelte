@@ -55,12 +55,12 @@
 </script>
 
 <a
-	href={href}
+	{href}
 	class={cls
 		? cls
 		: isProfile
-			? 'font-bold text-primary-500 transition hover:text-primary-600 hover:underline'
-			: 'font-semibold text-accent-500 transition hover:text-accent-600 hover:underline'}
+			? 'font-bold text-[var(--ui-link)] transition hover:underline'
+			: 'font-semibold text-[var(--ui-link)] transition hover:underline'}
 >
 	{#if isProfile}@{/if}{label}
 </a>

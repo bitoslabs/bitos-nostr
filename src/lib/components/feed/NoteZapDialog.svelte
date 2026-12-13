@@ -67,8 +67,12 @@
 	let sentRecordId = $state('');
 	let zapRequestEvent = $state<import('nostr-tools/pure').Event | null>(null);
 	let invoiceCreatedAt = 0;
-	let zapContext: { sats: number; recipient: string; targetEventId: string; comment: string } | null =
-		null;
+	let zapContext: {
+		sats: number;
+		recipient: string;
+		targetEventId: string;
+		comment: string;
+	} | null = null;
 	let nowSec = $state(Math.floor(Date.now() / 1000));
 	let dialogActive = true;
 	let stopReceipt: (() => void) | undefined;
@@ -209,7 +213,7 @@
 		paying = false;
 	}
 
-/** Record a successfully-sent zap into the local wallet ledger. */
+	/** Record a successfully-sent zap into the local wallet ledger. */
 	function recordSentFor(sats: number) {
 		wallet.recordSent({
 			id: sentRecordId || `${eventId}:${sats}:${Date.now()}`,
@@ -321,7 +325,12 @@
 			isZap = !!outcome.zapRequest;
 			zapRequestEvent = outcome.zapRequest;
 			invoiceCreatedAt = Math.floor(Date.now() / 1000);
-			zapContext = { sats, recipient: recipientPubkey, targetEventId: eventId, comment: zapComment };
+			zapContext = {
+				sats,
+				recipient: recipientPubkey,
+				targetEventId: eventId,
+				comment: zapComment
+			};
 			if (zapRequestEvent) {
 				pendingZaps.track({
 					requestId: zapRequestEvent.id,
@@ -545,14 +554,14 @@
 								type="button"
 								onclick={() => selectZapWallet('webln')}
 								class="rounded px-2 py-1 {wallet.provider === 'webln'
-									? 'bg-primary-500 text-white'
+									? 'bg-[var(--accent-fill)] text-white'
 									: 'text-[var(--ui-text-muted)]'}">Browser wallet</button
 							>
 							<button
 								type="button"
 								onclick={() => selectZapWallet('nwc')}
 								class="rounded px-2 py-1 {wallet.provider === 'nwc'
-									? 'bg-primary-500 text-white'
+									? 'bg-[var(--accent-fill)] text-white'
 									: 'text-[var(--ui-text-muted)]'}">Custom wallet</button
 							>
 						</div>
@@ -568,7 +577,7 @@
 							type="button"
 							onclick={payWithWallet}
 							disabled={paying || expired}
-							class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-primary-500 px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-primary-600 disabled:opacity-60"
+							class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-fill)] px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-primary-600 disabled:opacity-60"
 						>
 							<Icon
 								name={paying ? 'i-lucide-loader-circle' : 'i-lucide-wallet'}
@@ -579,7 +588,7 @@
 					<a
 						href={`lightning:${invoice}`}
 						title="Open this invoice in another Lightning wallet"
-						class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-warm-500 px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-warm-600"
+						class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-warm-600"
 					>
 						<Icon name="i-lucide-scan-line" class="size-3.5" />Open wallet
 					</a>
@@ -790,7 +799,7 @@
 				type="button"
 				onclick={createInvoice}
 				disabled={loading}
-				class="inline-flex items-center gap-1.5 rounded-lg bg-warm-500 px-4 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-60"
+				class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-4 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-60"
 			>
 				<Icon
 					name={loading ? 'i-lucide-loader-circle' : 'i-lucide-zap'}

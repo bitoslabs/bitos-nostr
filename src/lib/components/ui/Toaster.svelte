@@ -40,7 +40,7 @@
 						t.action?.run();
 						toasts.dismiss(t.id);
 					}}
-					class="pointer-events-auto shrink-0 self-center rounded-full bg-primary-500 px-3 py-1 text-[12px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
+					class="pointer-events-auto shrink-0 self-center rounded-full bg-[var(--accent-fill)] px-3 py-1 text-[12px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
 				>
 					{t.action.label}
 				</button>
@@ -48,7 +48,7 @@
 			<button
 				type="button"
 				onclick={() => toasts.dismiss(t.id)}
-				class="pointer-events-auto shrink-0 rounded-md p-0.5 text-[var(--ui-text-dimmed)] transition-colors hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
+				class="pointer-events-auto shrink-0 rounded-md p-0.5 text-[var(--ui-text-muted)] transition-colors hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
 				aria-label="Dismiss"
 			>
 				<Icon name="i-lucide-x" class="size-4" />

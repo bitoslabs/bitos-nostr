@@ -17,20 +17,24 @@
 	}: { content: string; variant?: 'muted' | 'overlay'; class?: string } = $props();
 
 	const tokens = $derived(parseContent(content));
+	// The muted variant renders ON a page surface, so hashtags/mentions/links
+	// are text and need the calibrated link step — `text-primary-600` measured
+	// 3.5:1 on white. The overlay variant sits on dark media and keeps the
+	// bright steps.
 	const tagClass = $derived(
 		variant === 'overlay'
 			? 'font-bold text-primary-400 transition hover:text-primary-300 hover:underline'
-			: 'font-bold text-primary-600 transition hover:text-primary-500 hover:underline'
+			: 'font-bold text-[var(--ui-link)] transition hover:underline'
 	);
 	const linkClass = $derived(
 		variant === 'overlay'
 			? 'font-semibold text-accent-400 transition hover:text-accent-300 hover:underline'
-			: 'font-semibold text-accent-600 transition hover:text-accent-500 hover:underline'
+			: 'font-semibold text-[var(--ui-link)] transition hover:underline'
 	);
 	const mentionClass = $derived(
 		variant === 'overlay'
 			? 'font-bold text-primary-400 transition hover:text-primary-300 hover:underline'
-			: 'font-bold text-primary-600 transition hover:text-primary-500 hover:underline'
+			: 'font-bold text-[var(--ui-link)] transition hover:underline'
 	);
 </script>
 

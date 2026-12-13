@@ -424,7 +424,7 @@
 					onclick={() => setTrendRange('day')}
 					aria-pressed={trendRange === 'day'}
 					class="rounded px-1.5 py-1 font-mono text-[10px] transition {trendRange === 'day'
-						? 'bg-primary-500/10 text-primary-600'
+						? 'bg-primary-500/10 text-[var(--ui-link)]'
 						: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}">24h</button
 				>
 				<button
@@ -432,7 +432,7 @@
 					onclick={() => setTrendRange('week')}
 					aria-pressed={trendRange === 'week'}
 					class="rounded px-1.5 py-1 font-mono text-[10px] transition {trendRange === 'week'
-						? 'bg-primary-500/10 text-primary-600'
+						? 'bg-primary-500/10 text-[var(--ui-link)]'
 						: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}">7d</button
 				>
 				<button
@@ -468,9 +468,7 @@
 									class="size-3.5 text-[var(--tone-success-text)]"
 								/>
 							</div>
-							<p
-								class="mt-1 truncate text-[15px] font-extrabold text-[var(--ui-color-primary-500)]"
-							>
+							<p class="mt-1 truncate text-[15px] font-extrabold text-[var(--ui-link)]">
 								#{trend.tag}
 							</p>
 							<p class="mt-1 font-mono text-[10.5px] text-[var(--ui-text-muted)]">
@@ -488,7 +486,7 @@
 										toasts.success(`Following #${trend.tag} — its notes now appear in your feeds`);
 									else toasts.info(`Unfollowed #${trend.tag}`);
 								}}
-								class="grid size-6 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-primary-500/10 hover:text-primary-600"
+								class="grid size-6 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-primary-500/10 hover:text-[var(--ui-link)]"
 								aria-label={hashtagFollows.has(trend.tag)
 									? `Unfollow #${trend.tag}`
 									: `Follow #${trend.tag}`}
@@ -546,7 +544,7 @@
 									><Avatar pubkey={person.pubkey} {name} picture={profile?.picture} size={34} /></a
 								><a
 									href={`/profile/${person.pubkey}`}
-									class="min-w-0 transition hover:text-primary-600"
+									class="min-w-0 transition hover:text-[var(--ui-link)]"
 								>
 									<p class="flex items-center gap-1 text-[12px] font-bold">
 										<span class="truncate hover:underline">{name}</span>
@@ -571,7 +569,7 @@
 								<button
 									type="button"
 									onclick={() => toggleFollow(person.pubkey)}
-									class="rounded-full bg-primary-500 px-2.5 py-1 text-[10px] font-bold text-[var(--ui-text-inverted)] transition hover:bg-primary-600"
+									class="rounded-full bg-[var(--accent-fill)] px-2.5 py-1 text-[10px] font-bold text-white transition hover:brightness-95"
 									>Follow</button
 								>
 							</div>

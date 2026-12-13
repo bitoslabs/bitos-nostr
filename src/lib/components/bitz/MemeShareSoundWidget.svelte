@@ -183,7 +183,7 @@
 					/>
 				{:else}
 					<span
-						class="grid size-8 shrink-0 place-items-center rounded-full bg-primary-500 text-white"
+						class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white"
 						><Icon name="i-lucide-user" class="size-4" /></span
 					>
 				{/if}
@@ -274,7 +274,7 @@
 						onclick={() => void soundIO.preview(selectedSound)}
 						aria-label={`Play ${selectedSound.label}`}
 						title="Preview sound"
-						class="grid size-9 shrink-0 place-items-center rounded-full bg-primary-500 text-white transition hover:brightness-110"
+						class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white transition hover:brightness-110"
 					>
 						<Icon name="i-lucide-play" class="size-4" />
 					</button>
@@ -440,7 +440,7 @@
 				type="button"
 				disabled={!canPublish}
 				onclick={() => void publish()}
-				class="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary-500 px-5 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+				class="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-5 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 			>
 				<Icon
 					name={busy ? 'i-lucide-loader-circle' : 'i-lucide-send'}

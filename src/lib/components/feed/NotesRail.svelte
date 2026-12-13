@@ -34,7 +34,9 @@
 </script>
 
 {#if noteAuthors.length}
-	<div class="mb-4 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-3 py-2.5">
+	<div
+		class="mb-4 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-3 py-2.5"
+	>
 		<div
 			class="mb-2 flex items-center justify-between gap-3 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 		>
@@ -42,11 +44,13 @@
 				<Icon name="i-lucide-sticky-note" class="size-3.5 text-accent-500" />
 				Notes
 			</span>
-			<span class="text-[10px] tracking-normal text-[var(--ui-text-dimmed)]">
+			<span class="text-[10px] tracking-normal text-[var(--ui-text-muted)]">
 				{noteAuthors.length}
 			</span>
 		</div>
-		<div class="flex [scrollbar-width:none] gap-2.5 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden">
+		<div
+			class="flex [scrollbar-width:none] gap-2.5 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden"
+		>
 			{#each noteAuthors as author (author.pubkey)}
 				{@const name = nameFor(author.pubkey)}
 				{@const profile = profiles.get(author.pubkey)}
@@ -54,7 +58,7 @@
 				<button
 					type="button"
 					onclick={() => (viewing = author)}
-					class="group relative flex min-w-[170px] max-w-[220px] shrink-0 items-center gap-2.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2.5 py-2 text-left transition hover:border-primary-500/35 hover:bg-primary-500/5 {author.hasUnseen
+					class="group relative flex max-w-[220px] min-w-[170px] shrink-0 items-center gap-2.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2.5 py-2 text-left transition hover:border-primary-500/35 hover:bg-primary-500/5 {author.hasUnseen
 						? 'border-primary-500/25 bg-primary-500/10'
 						: ''}"
 				>

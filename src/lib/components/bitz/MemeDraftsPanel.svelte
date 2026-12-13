@@ -117,7 +117,7 @@
 			onclick={() => void onSave()}
 			disabled={busy || !dirty}
 			title={currentSlotId ? 'Update the current draft' : 'Save this work as a draft'}
-			class="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-warm-500 px-2.5 text-[11.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+			class="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--brand-fill)] px-2.5 text-[11.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
 		>
 			<Icon name="i-lucide-save" class="size-3.5" />
 			{currentSlotId ? 'Update' : 'Save'}

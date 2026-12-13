@@ -138,3 +138,49 @@ export function bestTextOn(background: string): string {
 export function avatarInkForHue(hue: number, saturation = 70, lightness = 50): string {
 	return bestTextOn(hslToHex(hue, saturation, lightness));
 }
+
+/** HSL hue of a hex colour (0–360), used to prove a nudge kept identity. */
+export function hslHueOf(hex: string): number | null {
+	const rgb = channels(hex);
+	if (!rgb) return null;
+	const [r, g, b] = rgb.map((value) => value / 255) as [number, number, number];
+	const max = Math.max(r, g, b);
+	const min = Math.min(r, g, b);
+	const delta = max - min;
+	if (delta === 0) return 0;
+	let hue: number;
+	if (max === r) hue = ((g - b) / delta) % 6;
+	else if (max === g) hue = (b - r) / delta + 2;
+	else hue = (r - g) / delta + 4;
+	hue *= 60;
+	return hue < 0 ? hue + 360 : hue;
+}
+
+export interface AvatarTone {
+	background: string;
+	ink: string;
+	ratio: number;
+}
+
+/**
+ * A legible generated avatar.
+ *
+ * `hsl(hue 70% 50%)` is the identity colour, but for a few hues the better of
+ * white / near-black ink still lands under 4.5:1 as normal-size initials (the
+ * lime and some magenta hues measured ~4.4). Nudge LIGHTNESS — keeping hue and
+ * saturation so the person's colour survives — until the chosen ink clears AA,
+ * preferring the smallest nudge.
+ */
+export function avatarToneForHue(hue: number, saturation = 70, lightness = 50): AvatarTone {
+	const steps = [0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30, 36, -36];
+	let best: AvatarTone | null = null;
+	for (const delta of steps) {
+		const l = Math.min(92, Math.max(18, lightness + delta));
+		const background = hslToHex(hue, saturation, l);
+		const ink = bestTextOn(background);
+		const ratio = contrastRatio(ink, background) ?? 0;
+		if (!best || ratio > best.ratio) best = { background, ink, ratio };
+		if (ratio >= LINK_CONTRAST_MIN) return { background, ink, ratio };
+	}
+	return best!;
+}

@@ -271,7 +271,7 @@
 >
 	<header class="flex h-14 shrink-0 items-center justify-between px-4">
 		<h2 class="text-[16px] font-extrabold text-[var(--ui-text-highlighted)]">
-			Comments <span class="ml-1 text-[var(--ui-text-dimmed)]">{activeComments.length}</span>
+			Comments <span class="ml-1 text-[var(--ui-text-muted)]">{activeComments.length}</span>
 		</h2>
 		<div class="flex items-center gap-1">
 			<button
@@ -394,14 +394,14 @@
 										{/if}
 										<a
 											href={`/note/${comment.id}?from=bitz`}
-											class="ml-auto shrink-0 text-[10.5px] font-semibold text-[var(--ui-text-dimmed)] hover:text-primary-500"
+											class="ml-auto shrink-0 text-[10.5px] font-semibold text-[var(--ui-text-muted)] hover:text-primary-500"
 										>
 											{timeAgo(comment.createdAt)}
 										</a>
 									</div>
 									<CommentBody content={comment.content} tags={comment.tags} compact />
 									<div
-										class="mt-1 flex items-center gap-3 text-[11px] font-bold text-[var(--ui-text-dimmed)]"
+										class="mt-1 flex items-center gap-3 text-[11px] font-bold text-[var(--ui-text-muted)]"
 									>
 										<button
 											type="button"

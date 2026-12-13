@@ -7,6 +7,7 @@
 	import MemePostCaption from './MemePostCaption.svelte';
 	import type { PowProgress } from '$lib/nostr/feed.svelte';
 	import { SPLIT_ROLES, TOTAL_BASIS_POINTS, validateSplits, type SplitRow } from '$lib/meme/splits';
+	import { ALT_MAX_CHARS } from '$lib/meme/alt-text';
 	import type { RemixLicense } from '$lib/meme/remix';
 	import {
 		DESTINATIONS,
@@ -21,6 +22,8 @@
 		destinations = $bindable<MemeDestination[]>(['bitz']),
 		caption = $bindable(''),
 		mentions = $bindable<TrackedMention[]>([]),
+		altText = $bindable(''),
+		altSuggestion = '',
 		open = $bindable(false),
 		sensitive = $bindable(),
 		showPow = $bindable(),
@@ -48,6 +51,10 @@
 		destinations: MemeDestination[];
 		caption: string;
 		mentions?: TrackedMention[];
+		/** NIP-31 description; empty = publish `altSuggestion`. */
+		altText: string;
+		/** Derived description of what is actually in the meme. */
+		altSuggestion?: string;
 		open: boolean;
 		sensitive: boolean;
 		showPow: boolean;
@@ -146,27 +153,37 @@
 					class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/60 p-3.5"
 				>
 					<p
-						class="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide text-primary-600"
+						class="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide text-[var(--ui-link)]"
 					>
 						<Icon name="i-lucide-eye" class="size-3.5" />PUBLIC POST PREVIEW
 					</p>
 					<div class="mt-2.5 flex gap-2">
 						<span
-							class="grid size-8 shrink-0 place-items-center rounded-full bg-primary-500 text-white"
+							class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white"
 							><Icon name="i-lucide-user" class="size-4" /></span
 						>
 						<div>
 							<p class="text-[12px] font-bold">You</p>
-							<p class="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap">
-								{#if caption.trim()}<RichText content={caption.trim()} />{:else}No public
-									description — the meme will be posted without a caption.{/if}
-							</p>
+							{#if caption.trim()}
+								<!-- pre-wrap rides RichText's own span: putting it on the
+								     paragraph lets the template's newline + indentation
+								     render as a leading gap. -->
+								<p class="mt-1 text-[13px] leading-relaxed">
+									<RichText content={caption.trim()} class="whitespace-pre-wrap" />
+								</p>
+							{:else}
+								<!-- One text node: `whitespace-pre-wrap` used to preserve the
+								     template's newline + indentation as a huge gap. -->
+								<p class="mt-1 text-[13px] leading-relaxed text-[var(--ui-text-muted)]">
+									No public description — the meme will be posted without a caption.
+								</p>
+							{/if}
 							<div class="mt-2 flex flex-wrap gap-1.5">
 								{#each destinations as id (id)}<span
-										class="rounded-full bg-primary-500/10 px-2 py-0.5 text-[10px] font-bold text-primary-600"
+										class="rounded-full bg-primary-500/10 px-2 py-0.5 text-[10px] font-bold text-[var(--ui-link)]"
 										>{DESTINATIONS.find((item) => item.id === id)?.label}</span
 									>{/each}{#if sensitive}<span
-										class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-warm-600"
+										class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-[var(--tone-warning-text)]"
 										>Sensitive</span
 									>{/if}
 							</div>
@@ -222,6 +239,42 @@
 					</div>
 				</section>
 				<section>
+					<div class="flex items-baseline justify-between gap-2">
+						<h3 class="text-[12px] font-bold">Alt text</h3>
+						<span class="font-mono text-[10px] text-[var(--ui-text-muted)]"
+							>{altText.length}/{ALT_MAX_CHARS}</span
+						>
+					</div>
+					<p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">
+						Describes the meme for screen readers and clients that hide media. Your burned-in
+						captions are part of the picture, so this is the only description assistive tech
+						receives.
+					</p>
+					<textarea
+						bind:value={altText}
+						maxlength={ALT_MAX_CHARS}
+						rows="2"
+						disabled={busy}
+						placeholder={altSuggestion}
+						aria-label="Alt text (screen reader description)"
+						class="mt-2 w-full resize-none rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 py-2 text-[12px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)] focus:border-[var(--ui-link)] disabled:opacity-60"
+					></textarea>
+					<div class="mt-1.5 flex items-center justify-between gap-2">
+						<span class="text-[10.5px] text-[var(--ui-text-muted)]">
+							{altText.trim()
+								? 'Rides the publish as a NIP-31 tag.'
+								: 'Left empty, the suggestion above is published.'}
+						</span>
+						<button
+							type="button"
+							onclick={() => (altText = altSuggestion)}
+							disabled={busy || !altSuggestion || altText.trim() === altSuggestion}
+							class="shrink-0 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] disabled:opacity-40"
+							>Use suggestion</button
+						>
+					</div>
+				</section>
+				<section>
 					<h3 class="text-[12px] font-bold">Publish to</h3>
 					<div class="mt-2 grid gap-2 sm:grid-cols-3">
 						{#each DESTINATIONS as option (option.id)}<button
@@ -233,7 +286,7 @@
 								)
 									? 'border-primary-500 bg-primary-500/10'
 									: 'border-[var(--ui-border-muted)] hover:bg-[var(--ui-bg-muted)]'}"
-								><Icon name={option.icon} class="size-4 text-primary-500" /><span
+								><Icon name={option.icon} class="size-4 text-[var(--ui-link)]" /><span
 									class="min-w-0 flex-1"
 									><span class="block text-[12px] font-bold">{option.label}</span><span
 										class="block text-[10px] text-[var(--ui-text-muted)]">{option.hint}</span
@@ -243,7 +296,7 @@
 										? 'i-lucide-check-circle-2'
 										: 'i-lucide-circle'}
 									class="size-4 {destinations.includes(option.id)
-										? 'text-primary-500'
+										? 'text-[var(--ui-link)]'
 										: 'text-[var(--ui-text-muted)]'}"
 								/></button
 							>{/each}
@@ -266,7 +319,7 @@
 									? 'This mode is not available for the current media'
 									: option.hint}
 								class="rounded-xl border p-2.5 text-left transition {exportFormat === option.id
-									? 'border-primary-500 bg-primary-500/10 text-primary-600'
+									? 'border-primary-500 bg-primary-500/10 text-[var(--ui-link)]'
 									: 'border-[var(--ui-border-muted)]'} disabled:cursor-not-allowed disabled:opacity-40"
 								><span class="block text-[12px] font-bold">{option.label}</span><span
 									class="mt-0.5 block text-[10px] text-[var(--ui-text-muted)]">{option.hint}</span
@@ -280,7 +333,7 @@
 						onclick={() => (sensitive = !sensitive)}
 						aria-pressed={sensitive}
 						class="flex items-start gap-2 rounded-xl border p-3 text-left {sensitive
-							? 'border-warm-500 bg-warm-500/10 text-warm-600'
+							? 'border-warm-500 bg-warm-500/10 text-[var(--tone-warning-text)]'
 							: 'border-[var(--ui-border-muted)]'}"
 						><Icon name="i-lucide-eye-off" class="mt-0.5 size-4" /><span
 							><span class="block text-[12px] font-bold">Sensitive content</span><span
@@ -316,7 +369,7 @@
 								? `PoW on · ${pow} bits · mines ${powEstimateLabel(pow)} at publish`
 								: 'Mine anti-spam proof of work before publishing'}
 							class="rounded-full px-3 py-1.5 text-[11px] font-bold {showPow
-								? 'bg-primary-500/10 text-primary-600'
+								? 'bg-primary-500/10 text-[var(--ui-link)]'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 							><Icon name="i-lucide-gem" class="mr-1 inline size-3.5" />Rare meme / PoW{#if showPow && pow > 0}<span
 									class="ml-1 font-mono">· {pow} bits</span
@@ -327,7 +380,7 @@
 							disabled={busy}
 							aria-pressed={aiAssisted}
 							class="rounded-full px-3 py-1.5 text-[11px] font-bold {aiAssisted
-								? 'bg-primary-500/10 text-primary-600'
+								? 'bg-primary-500/10 text-[var(--ui-link)]'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 							><Icon name="i-lucide-sparkles" class="mr-1 inline size-3.5" />AI-assisted</button
 						><button
@@ -336,7 +389,7 @@
 							disabled={busy}
 							aria-pressed={splitsOpen}
 							class="rounded-full px-3 py-1.5 text-[11px] font-bold {splitsOpen
-								? 'bg-primary-500/10 text-primary-600'
+								? 'bg-primary-500/10 text-[var(--ui-link)]'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 							><Icon name="i-lucide-git-fork" class="mr-1 inline size-3.5" />Splits {splitRows.length
 								? `(${splitRows.length})`
@@ -383,7 +436,7 @@
 								type="button"
 								onclick={addSplitRow}
 								disabled={busy}
-								class="text-[11px] font-bold text-primary-600">+ Add split</button
+								class="text-[11px] font-bold text-[var(--ui-link)]">+ Add split</button
 							>
 							<p class="text-[10.5px] font-bold text-[var(--ui-text-muted)]">
 								{splitTotal.toLocaleString()} / {TOTAL_BASIS_POINTS.toLocaleString()} bps {#if splitRows.length > 0 && !splitCheck.ok}·
@@ -403,7 +456,7 @@
 				class="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--ui-border-muted)] p-4 sm:px-5"
 			>
 				<p class="flex min-w-0 items-center gap-1.5 text-[10.5px] text-[var(--ui-text-muted)]">
-					<Icon name="i-lucide-globe" class="size-3.5 shrink-0 text-primary-500" />Public to {writeRelayCount}
+					<Icon name="i-lucide-globe" class="size-3.5 shrink-0 text-[var(--ui-link)]" />Public to {writeRelayCount}
 					{writeRelayCount === 1 ? 'relay' : 'relays'} · {noteOnly
 						? 'kind 1 note'
 						: (kindNip ?? 'Nostr')}
@@ -425,7 +478,7 @@
 						title={showPow && pow > 0
 							? `Mines ${pow} bits (${powEstimateLabel(pow)}) before publishing`
 							: undefined}
-						class="rounded-full bg-warm-500 px-4 py-2 text-[12px] font-bold text-white disabled:opacity-40"
+						class="rounded-full bg-[var(--brand-fill)] px-4 py-2 text-[12px] font-bold text-white disabled:opacity-40"
 						><Icon
 							name={phase === 'mining' ? 'i-lucide-pickaxe' : 'i-lucide-send'}
 							class="mr-1 inline size-3.5"

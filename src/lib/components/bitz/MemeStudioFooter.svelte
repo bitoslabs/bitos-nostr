@@ -146,7 +146,7 @@
 							aria-pressed={exportSettings.fps === fps}
 							class="h-7 rounded-lg font-mono text-[11px] font-bold transition {exportSettings.fps ===
 							fps
-								? 'bg-warm-500 text-white'
+								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{fps} fps
@@ -167,7 +167,7 @@
 							title="{option.mbps} Mbps"
 							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.quality ===
 							option.id
-								? 'bg-warm-500 text-white'
+								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{option.label}
@@ -187,7 +187,7 @@
 							aria-pressed={exportSettings.imageQuality === option.id}
 							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.imageQuality ===
 							option.id
-								? 'bg-warm-500 text-white'
+								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{option.label}
@@ -208,7 +208,7 @@
 							title={motion.hint}
 							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.stillMotion ===
 							motion.id
-								? 'bg-warm-500 text-white'
+								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{motion.label}
@@ -247,7 +247,7 @@
 				onclick={onPublish}
 				disabled={!canPost || busy}
 				title={publishActionLabel}
-				class="inline-flex h-9 items-center gap-2 rounded-full bg-warm-500 px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-5"
+				class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--brand-fill)] px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-5"
 			>
 				{#if busy}
 					<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
@@ -262,7 +262,7 @@
 			<a
 				href="/welcome"
 				title="Publishing needs a Nostr key — the export still works"
-				class="inline-flex h-9 items-center gap-2 rounded-full bg-warm-500 px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 sm:px-5"
+				class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--brand-fill)] px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 sm:px-5"
 			>
 				<Icon name="i-lucide-log-in" class="size-4" />
 				Sign in to publish

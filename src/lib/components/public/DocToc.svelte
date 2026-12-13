@@ -114,7 +114,7 @@
 					<HexMark size={16} />
 					{label}
 				</span>
-				<Icon name="i-lucide-chevron-down" class="size-4 text-[var(--ui-text-dimmed)]" />
+				<Icon name="i-lucide-chevron-down" class="size-4 text-[var(--ui-text-muted)]" />
 			</summary>
 			<ul class="border-t border-[var(--ui-border-muted)] px-4 py-2.5">
 				{#each headings as heading (heading.id)}
@@ -124,7 +124,7 @@
 							onclick={(event) => jump(event, heading.id)}
 							class="flex items-start gap-2.5 py-1.5 pr-2 text-[12.5px] transition {activeId ===
 							heading.id
-								? 'font-semibold text-primary-500'
+								? 'font-semibold text-[var(--ui-link)]'
 								: 'font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{@render cell(activeId === heading.id)}
@@ -136,7 +136,7 @@
 		</details>
 	{:else}
 		<nav aria-label={label} class="hidden lg:block">
-			<p class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-dimmed)] uppercase">
+			<p class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-muted)] uppercase">
 				{label}
 			</p>
 			<ul class="mt-3 space-y-0.5">
@@ -147,7 +147,7 @@
 							onclick={(event) => jump(event, heading.id)}
 							class="flex items-start gap-2.5 py-1.5 pr-2 text-[12.5px] leading-snug transition {activeId ===
 							heading.id
-								? 'font-semibold text-primary-500'
+								? 'font-semibold text-[var(--ui-link)]'
 								: 'font-medium text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{@render cell(activeId === heading.id)}

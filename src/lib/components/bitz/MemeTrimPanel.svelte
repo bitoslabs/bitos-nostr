@@ -105,7 +105,7 @@
 					? "Export runs the GIF's own duration"
 					: 'Export runs the sound track\u2019s length'}
 				class="h-7 rounded-full px-2.5 text-[11px] font-bold transition {lengthSec === null
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				Full
@@ -119,7 +119,7 @@
 					title={`Export a ${n}s video${variant === 'gif' ? ' — the GIF loops to fill it' : ''}`}
 					class="h-7 rounded-full px-2.5 text-[11px] font-bold tabular-nums transition {lengthSec ===
 					n
-						? 'bg-warm-500 text-white'
+						? 'bg-[var(--brand-fill)] text-white'
 						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 				>
 					{n}s
@@ -286,7 +286,7 @@
 					class="h-7 rounded-full px-2.5 text-[11px] font-bold tabular-nums transition {Math.abs(
 						trimDurationSec - n
 					) < 0.05
-						? 'bg-warm-500 text-white'
+						? 'bg-[var(--brand-fill)] text-white'
 						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 				>
 					{n}s

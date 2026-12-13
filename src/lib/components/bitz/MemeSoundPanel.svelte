@@ -145,7 +145,7 @@
 			disabled={busy}
 			onclick={onOpenStudio}
 			title="Browse, preview and add sounds at the playhead"
-			class="flex items-center gap-1 rounded-full bg-warm-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:brightness-110 disabled:opacity-40"
+			class="flex items-center gap-1 rounded-full bg-[var(--brand-fill)] px-2.5 py-1 text-[11px] font-bold text-white transition hover:brightness-110 disabled:opacity-40"
 		>
 			<Icon name="i-lucide-music-plus" class="size-3.5" />
 			Add sound

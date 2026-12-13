@@ -106,7 +106,7 @@
 					</button>
 					<div class="min-w-0 flex-1">
 						<p
-							class="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-warm-600 uppercase"
+							class="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-[var(--brand-text)] uppercase"
 						>
 							<Icon name="i-lucide-pencil-line" class="size-3.5" />
 							Continue creating
@@ -114,7 +114,7 @@
 						<button
 							type="button"
 							onclick={() => resumeSlot(newestSlot.id)}
-							class="mt-0.5 block max-w-full truncate text-left text-[16px] font-bold text-[var(--ui-text-highlighted)] transition hover:text-warm-600"
+							class="mt-0.5 block max-w-full truncate text-left text-[16px] font-bold text-[var(--ui-text-highlighted)] transition hover:text-[var(--brand-text)]"
 							title="Resume “{newestSlot.label}” in the Meme Studio"
 						>
 							{newestSlot.label}
@@ -127,7 +127,7 @@
 						<button
 							type="button"
 							onclick={() => resumeSlot(newestSlot.id)}
-							class="inline-flex h-9 items-center gap-1.5 rounded-full bg-warm-500 px-4 text-[13px] font-bold text-white transition hover:brightness-110 active:scale-95"
+							class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--brand-fill)] px-4 text-[13px] font-bold text-white transition hover:brightness-110 active:scale-95"
 						>
 							<Icon name="i-lucide-play" class="size-4" />
 							Resume
@@ -164,7 +164,7 @@
 					<span class="mt-0.5 block text-[12px] leading-snug text-[var(--ui-text-muted)]">
 						Quick camera-roll clip or picture straight to the Bitz feed — trim, cover frame, done.
 					</span>
-					<span class="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-primary-600">
+					<span class="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-[var(--ui-link)]">
 						Open
 						<Icon
 							name="i-lucide-arrow-right"
@@ -179,7 +179,7 @@
 				class="group flex items-start gap-3 rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/50 p-4 text-left transition hover:border-warm-500/40 hover:bg-warm-500/10"
 			>
 				<span
-					class="grid size-11 shrink-0 place-items-center rounded-xl bg-warm-500/15 text-warm-600"
+					class="grid size-11 shrink-0 place-items-center rounded-xl bg-warm-500/15 text-[var(--brand-text)]"
 				>
 					<Icon name="i-lucide-laugh" class="size-5" />
 				</span>
@@ -189,7 +189,9 @@
 						Captioned pictures, videos &amp; GIFs — sounds, looks, trim, batch queue. Publishes as a
 						bitz, story or note.
 					</span>
-					<span class="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-warm-600">
+					<span
+						class="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-[var(--brand-text)]"
+					>
 						Open
 						<Icon
 							name="i-lucide-arrow-right"
@@ -236,7 +238,7 @@
 							<button
 								type="button"
 								onclick={() => resumeSlot(slot.id)}
-								class="block w-full truncate text-left text-[13.5px] font-bold transition hover:text-warm-600"
+								class="block w-full truncate text-left text-[13.5px] font-bold transition hover:text-[var(--brand-text)]"
 								title="Resume this draft in the Meme Studio"
 							>
 								{slot.label}

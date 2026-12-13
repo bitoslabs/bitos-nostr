@@ -207,7 +207,7 @@
 		<button
 			type="button"
 			onclick={() => copy(qrTitle === 'Lightning QR' ? lightning : qrValue, qrCopyLabel)}
-			class="inline-flex items-center gap-2 rounded-lg bg-primary-500 px-3 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
+			class="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-fill)] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
 		>
 			<Icon name="i-lucide-copy" class="size-4" />
 			Copy to clipboard

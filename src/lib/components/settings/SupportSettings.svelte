@@ -23,7 +23,7 @@
 	const helpCards = [
 		{
 			i: 'i-lucide-circle-help',
-			c: 'text-primary-500',
+			c: 'text-[var(--ui-link)]',
 			t: 'Help Center',
 			d: 'Browse guides and FAQs'
 		},
@@ -61,7 +61,7 @@
 			label: 'About BitOS',
 			href: '/about',
 			icon: 'i-lucide-info',
-			color: 'text-primary-500',
+			color: 'text-[var(--ui-link)]',
 			external: false,
 			hint: 'What is Nostr?'
 		},
@@ -217,7 +217,7 @@
 
 	<!-- Hero -->
 	<div
-		class="relative mb-5 overflow-hidden rounded-2xl bg-primary-500 p-6 text-white shadow-[var(--glow-primary)]"
+		class="relative mb-5 overflow-hidden rounded-2xl bg-[var(--accent-fill)] p-6 text-white shadow-[var(--glow-primary)]"
 	>
 		<div
 			class="pointer-events-none absolute -top-12 -right-10 size-40 rounded-full bg-white/15 blur-2xl"

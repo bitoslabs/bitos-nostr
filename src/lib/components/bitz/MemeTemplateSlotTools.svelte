@@ -113,7 +113,7 @@
 		onclick={() => (templatesOpen = true)}
 		disabled={busy}
 		title="Browse all templates by category"
-		class="flex h-10 w-full items-center gap-2 rounded-xl bg-warm-500 px-3 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
+		class="flex h-10 w-full items-center gap-2 rounded-xl bg-[var(--brand-fill)] px-3 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
 	>
 		<Icon name="i-lucide-layout-template" class="size-4" />
 		<span class="flex-1 text-left">Browse templates</span>
@@ -164,7 +164,7 @@
 				type="button"
 				onclick={saveCurrentTemplate}
 				disabled={busy || !overlays.length}
-				class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500 text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+				class="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-fill)] text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
 				aria-label="Save template"
 			>
 				<Icon name="i-lucide-check" class="size-4" />
@@ -432,7 +432,7 @@
 				type="button"
 				onclick={shareWithListing}
 				disabled={!!listingBusyId}
-				class="flex items-center gap-1 rounded-full bg-primary-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
+				class="flex items-center gap-1 rounded-full bg-[var(--accent-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
 			>
 				<Icon
 					name={listingBusyId ? 'i-lucide-loader-circle' : 'i-lucide-zap'}

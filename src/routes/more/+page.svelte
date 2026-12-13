@@ -196,7 +196,7 @@
 						{shortKey(me.npub, 12, 8)}
 					</span>
 					<span
-						class="mt-1 block text-[12px] font-medium text-primary-500 opacity-80 transition group-hover:opacity-100"
+						class="mt-1 block text-[12px] font-medium text-[var(--ui-text-muted)] transition group-hover:text-[var(--ui-link)]"
 					>
 						View profile
 					</span>
@@ -279,10 +279,7 @@
 							Send value to anyone on the network
 						</span>
 					</span>
-					<Icon
-						name="i-lucide-chevron-right"
-						class="size-4 shrink-0 text-[var(--ui-text-muted)]"
-					/>
+					<Icon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 				{/if}
 			</a>
 
@@ -433,7 +430,7 @@
 				</p>
 				<a
 					href="/welcome"
-					class="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-primary-500 px-6 py-2.5 text-[13.5px] font-bold text-white shadow-[var(--glow-primary)] transition hover:-translate-y-0.5 hover:brightness-110"
+					class="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent-fill)] px-6 py-2.5 text-[13.5px] font-bold text-white shadow-[var(--glow-primary)] transition hover:-translate-y-0.5 hover:brightness-110"
 				>
 					<Icon name="i-lucide-key-round" class="size-4" />
 					Create or import a key

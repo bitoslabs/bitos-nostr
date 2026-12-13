@@ -286,12 +286,15 @@
 				<button
 					type="button"
 					onclick={logout}
-					class="settings-nav-item w-full text-primary-500 hover:bg-primary-500/5"
+					class="settings-nav-item w-full text-[var(--ui-link)] hover:bg-primary-500/5"
 				>
 					<Icon name="i-lucide-log-out" class="size-[18px] shrink-0" /><span>Log out</span>
 				</button>
 			{:else}
-				<a href="/welcome" class="settings-nav-item w-full text-primary-500 hover:bg-primary-500/5">
+				<a
+					href="/welcome"
+					class="settings-nav-item w-full text-[var(--ui-link)] hover:bg-primary-500/5"
+				>
 					<Icon name="i-lucide-log-in" class="size-[18px] shrink-0" /><span>Sign in</span>
 				</a>
 				<p class="mt-2 px-3.5 text-[11.5px] leading-relaxed text-[var(--ui-text-muted)]">
@@ -307,7 +310,7 @@
 			<div class={iosNavBar}>
 				<a
 					href="/"
-					class="-ml-1 grid size-8 shrink-0 place-items-center text-primary-500 transition hover:opacity-70"
+					class="-ml-1 grid size-8 shrink-0 place-items-center text-[var(--ui-link)] transition hover:opacity-70"
 					aria-label="Back to home"
 				>
 					<Icon name="i-lucide-chevron-left" class="size-6" />
@@ -396,7 +399,7 @@
 							{#if me}
 								<button
 									type="button"
-									class="w-full py-2 text-[16px] font-medium text-[#FF3B30] transition active:bg-[var(--interactive-hover-bg)]"
+									class="w-full py-2 text-[16px] font-medium text-[var(--tone-error-text)] transition active:bg-[var(--interactive-hover-bg)]"
 									onclick={logout}
 								>
 									Log Out
@@ -404,7 +407,7 @@
 							{:else}
 								<a
 									href="/welcome"
-									class="w-full py-2 text-center text-[16px] font-medium text-primary-500 transition active:bg-[var(--interactive-hover-bg)]"
+									class="w-full py-2 text-center text-[16px] font-medium text-[var(--ui-link)] transition active:bg-[var(--interactive-hover-bg)]"
 								>
 									Sign in to unlock everything
 								</a>
@@ -422,7 +425,7 @@
 		<div class="{iosNavBar} sm:hidden">
 			<a
 				href="/settings"
-				class="flex items-center gap-0.5 text-primary-500 transition hover:opacity-70"
+				class="flex items-center gap-0.5 text-[var(--ui-link)] transition hover:opacity-70"
 				aria-label="Back to settings"
 			>
 				<Icon name="i-lucide-chevron-left" class="size-6" />
@@ -471,7 +474,7 @@
 								<img src={editingPicture} alt="avatar preview" class="size-16 object-cover" />
 							{:else}
 								<div
-									class="hex-clip grid size-16 place-items-center bg-warm-500 font-bold text-white"
+									class="hex-clip grid size-16 place-items-center bg-[var(--brand-fill)] font-bold text-white"
 								>
 									{(editingDisplayName || editingUsername || 'Y').slice(0, 2).toUpperCase()}
 								</div>
@@ -559,7 +562,7 @@
 										)}"
 										onclick={() => avatarInput?.click()}
 										disabled={uploadingMedia !== null}
-										class="grid size-6 place-items-center rounded-md text-[var(--ui-text-dimmed)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500 disabled:opacity-50"
+										class="grid size-6 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-link)] disabled:opacity-50"
 									>
 										<Icon
 											name={uploadingMedia === 'avatar'
@@ -593,7 +596,7 @@
 										)}"
 										onclick={() => bannerInput?.click()}
 										disabled={uploadingMedia !== null}
-										class="grid size-6 place-items-center rounded-md text-[var(--ui-text-dimmed)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500 disabled:opacity-50"
+										class="grid size-6 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-link)] disabled:opacity-50"
 									>
 										<Icon
 											name={uploadingMedia === 'banner'
@@ -688,7 +691,7 @@
 								</div>
 								{#if account.active}
 									<span
-										class="rounded-full bg-primary-500/10 px-2 py-1 text-[11px] font-bold text-primary-600"
+										class="rounded-full bg-primary-500/10 px-2 py-1 text-[11px] font-bold text-[var(--ui-link)]"
 									>
 										Active
 									</span>
@@ -779,7 +782,7 @@
 							class="flex items-center justify-between rounded-xl p-3 transition hover:bg-primary-500/5"
 						>
 							<div>
-								<p class="text-[13px] font-semibold text-primary-500">Log out (remove key)</p>
+								<p class="text-[13px] font-semibold text-[var(--ui-link)]">Log out (remove key)</p>
 								<p class="text-[11px] text-[var(--ui-text-muted)]">
 									Permanently removes your identity from this device
 								</p>

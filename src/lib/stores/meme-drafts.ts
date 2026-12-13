@@ -38,6 +38,8 @@ export interface MemeDraftData {
 	/** Overlay positions/text — the expensive-to-recreate part. */
 	overlays: unknown[];
 	caption: string;
+	/** Creator-authored NIP-31 description; absent in older drafts. */
+	altText?: string;
 	sensitive: boolean;
 	destination: 'bitz' | 'story' | 'note';
 	/** Multiple public destinations; older drafts use the singular destination. */

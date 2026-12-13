@@ -540,7 +540,7 @@
 					aria-activedescendant={mention && filteredMentions.length
 						? `composer-mention-option-${mentionIndex}`
 						: undefined}
-					class="min-h-[56px] border-transparent bg-transparent px-1 py-1.5 text-[15px] leading-relaxed placeholder:text-[var(--ui-text-dimmed)] focus:border-transparent"
+					class="min-h-[56px] border-transparent bg-transparent px-1 py-1.5 text-[15px] leading-relaxed placeholder:text-[var(--ui-text-muted)] focus:border-transparent"
 				/>
 				{#if mention && filteredMentions.length}
 					<div
@@ -576,14 +576,14 @@
 									<span class="block truncate text-[12.5px] font-bold text-[var(--ui-text)]"
 										>{candidate.name}</span
 									>
-									<span class="block truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]"
+									<span class="block truncate font-mono text-[10px] text-[var(--ui-text-muted)]"
 										>{shortKey(candidate.npub, 10, 6)}</span
 									>
 								</span>
 								{#if i === mentionIndex}
 									<Icon
 										name="i-lucide-corner-down-left"
-										class="size-3.5 text-[var(--ui-text-dimmed)]"
+										class="size-3.5 text-[var(--ui-text-muted)]"
 									/>
 								{/if}
 							</button>
@@ -630,7 +630,7 @@
 											name={p.error ? 'i-lucide-triangle-alert' : 'i-lucide-file'}
 											class="mx-auto size-6 {p.error
 												? 'text-[var(--tone-error-text)]'
-												: 'text-[var(--ui-text-dimmed)]'}"
+												: 'text-[var(--ui-text-muted)]'}"
 										/>
 									</div>
 								{/if}
@@ -645,7 +645,7 @@
 											<button
 												type="button"
 												onclick={() => retryUpload(p)}
-												class="flex flex-1 items-center justify-center gap-1 rounded-full bg-primary-500 px-2 py-1 text-[10px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
+												class="flex flex-1 items-center justify-center gap-1 rounded-full bg-[var(--accent-fill)] px-2 py-1 text-[10px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
 											>
 												<Icon name="i-lucide-rotate-ccw" class="size-3" />
 												Retry
@@ -739,7 +739,7 @@
 										<div>
 											<Icon
 												name="i-lucide-file"
-												class="mx-auto size-6 text-[var(--ui-text-dimmed)]"
+												class="mx-auto size-6 text-[var(--ui-text-muted)]"
 											/>
 											<p class="mt-1 text-[10px] break-all text-[var(--ui-text-muted)]">
 												{humanBytes(a.bytes)}
@@ -776,7 +776,7 @@
 							)}…
 						</span>
 						{#if pendingUploads.length > 1}
-							<span class="shrink-0 text-[10px] font-medium text-[var(--ui-text-dimmed)]">
+							<span class="shrink-0 text-[10px] font-medium text-[var(--ui-text-muted)]">
 								{pendingUploads.length - uploadStats.active} done
 							</span>
 						{/if}
@@ -921,7 +921,7 @@
 					/>
 					{#if showPow && pow > 0}
 						<span
-							class="absolute -top-0.5 -right-1 rounded-full bg-primary-500 px-1 py-px font-mono text-[8.5px] leading-none font-bold text-white"
+							class="absolute -top-0.5 -right-1 rounded-full bg-[var(--accent-fill)] px-1 py-px font-mono text-[8.5px] leading-none font-bold text-white"
 							aria-hidden="true">{pow}</span
 						>
 					{/if}
@@ -972,7 +972,7 @@
 						>
 							<div class="min-w-0">
 								<div>{provider.label}</div>
-								<div class="text-[11px] font-medium text-[var(--ui-text-dimmed)]">
+								<div class="text-[11px] font-medium text-[var(--ui-text-muted)]">
 									{media.isConfigured(provider.id)
 										? provider.description
 										: 'Configure this provider in Settings first'}
@@ -1023,7 +1023,7 @@
 					title={showPow && pow > 0
 						? `Mine ${pow} bits (${powEstimateLabel(pow)}), then post — Ctrl+Enter`
 						: 'Post (Ctrl+Enter)'}
-					class="flex items-center gap-1.5 rounded-full bg-primary-500 px-5 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:bg-primary-600 hover:shadow-[0_4px_18px_rgba(47,149,246,0.35)] active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+					class="flex items-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-5 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:bg-primary-600 hover:shadow-[0_4px_18px_rgba(47,149,246,0.35)] active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 				>
 					<Icon
 						name={posting

@@ -157,7 +157,7 @@
 					aria-pressed={lookId === look.id}
 					class="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold transition {lookId ===
 					look.id
-						? 'bg-warm-500 text-white'
+						? 'bg-[var(--brand-fill)] text-white'
 						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					{look.label}

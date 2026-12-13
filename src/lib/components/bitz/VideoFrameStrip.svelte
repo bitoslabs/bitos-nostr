@@ -129,7 +129,7 @@
 			>
 				<Icon
 					name="i-lucide-image"
-					class="size-3.5 rounded-full bg-warm-500 p-0.5 text-white shadow"
+					class="size-3.5 rounded-full bg-[var(--brand-fill)] p-0.5 text-white shadow"
 				/>
 			</button>
 		{/if}

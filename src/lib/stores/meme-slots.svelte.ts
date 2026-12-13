@@ -21,6 +21,7 @@ import { normalizeSpeedWindows, type SpeedWindow } from '$lib/meme/speed-track';
 import { memeLookIntensityOf } from '$lib/meme/look';
 import { normalizeAdjust, type MemeAdjust } from '$lib/meme/media-filter';
 import { normalizeBedGain } from '$lib/meme/music-bed';
+import { normalizeAltText } from '$lib/meme/alt-text';
 import { makeVideoClip, type VideoClip } from '$lib/meme/video-clips';
 
 export const MEME_SLOTS_KEY = 'bitos:meme-slots';
@@ -54,6 +55,9 @@ export interface MemeSlot {
 	/** Draw & Record layers are part of the editable work-in-progress. */
 	drawingGroups: DrawingGroup[];
 	caption: string;
+	/** Creator-authored NIP-31 description (screen readers). Optional: older
+	 *  slots predate it and fall back to the suggestion at publish. */
+	altText?: string;
 	sensitive: boolean;
 	destination: 'bitz' | 'story' | 'note';
 	destinations?: Array<'bitz' | 'story' | 'note'>;
@@ -160,6 +164,7 @@ function parseSlot(raw: unknown): MemeSlot | null {
 			.filter((l): l is MemeImageOverlay => l !== null),
 		drawingGroups: normalizeDrawingGroups(s.drawingGroups),
 		caption: typeof s.caption === 'string' ? s.caption.slice(0, 2000) : '',
+		...(normalizeAltText(s.altText) ? { altText: normalizeAltText(s.altText) } : {}),
 		sensitive: s.sensitive === true,
 		destination,
 		destinations: destinations.length ? [...new Set(destinations)] : [destination],

@@ -63,7 +63,7 @@
 
 {#if loading && !reels.length}
 	<div
-		class="flex items-center justify-center gap-2 py-10 text-[13px] font-semibold text-[var(--ui-text-dimmed)]"
+		class="flex items-center justify-center gap-2 py-10 text-[13px] font-semibold text-[var(--ui-text-muted)]"
 	>
 		<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
 		Loading bitz…
@@ -73,7 +73,7 @@
 		class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--ui-border-accented)] bg-[var(--ui-bg-muted)] px-4 py-12 text-center"
 	>
 		<span
-			class="grid size-11 place-items-center rounded-2xl bg-[var(--surface-bg)] text-[var(--ui-text-dimmed)] ring-1 ring-[var(--ui-border-muted)]"
+			class="grid size-11 place-items-center rounded-2xl bg-[var(--surface-bg)] text-[var(--ui-text-muted)] ring-1 ring-[var(--ui-border-muted)]"
 		>
 			<Icon name="i-lucide-clapperboard" class="size-5" />
 		</span>

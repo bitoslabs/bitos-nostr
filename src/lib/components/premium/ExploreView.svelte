@@ -27,18 +27,21 @@
 	}
 </script>
 
-<PageHeader title="Explore" {tabs} activeTab={activeTab} onTabChange={(k) => (activeTab = k)}>
+<PageHeader title="Explore" {tabs} {activeTab} onTabChange={(k) => (activeTab = k)}>
 	{#snippet actions()}{/snippet}
 </PageHeader>
 
 <!-- Search -->
 <div class="border-b border-[var(--ui-border-muted)] p-3.5 px-4">
 	<label class="relative block">
-		<Icon name="i-lucide-search" class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--ui-text-dimmed)]" />
+		<Icon
+			name="i-lucide-search"
+			class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
+		/>
 		<input
 			type="search"
 			placeholder="Search npubs, events, hashtags, relays…"
-			class="w-full rounded-full border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] py-2.5 pr-4 pl-11 text-sm text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-color-primary-500)] focus:bg-[color-mix(in_oklab,var(--ui-color-primary-500)_8%,transparent)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--ui-color-primary-500)_20%,transparent)]"
+			class="w-full rounded-full border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] py-2.5 pr-4 pl-11 text-sm text-[var(--ui-text)] transition outline-none focus:border-[var(--ui-color-primary-500)] focus:bg-[color-mix(in_oklab,var(--ui-color-primary-500)_8%,transparent)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--ui-color-primary-500)_20%,transparent)]"
 		/>
 	</label>
 </div>
@@ -65,10 +68,14 @@
 
 <!-- Global feed -->
 <div class="border-t border-[var(--ui-border-muted)]">
-	<div class="flex items-center justify-between border-b border-[var(--ui-border-muted)] p-3.5 px-4">
+	<div
+		class="flex items-center justify-between border-b border-[var(--ui-border-muted)] p-3.5 px-4"
+	>
 		<div>
 			<h2 class="text-base font-bold tracking-tight">Global Feed</h2>
-			<div class="mt-0.5 text-xs text-[var(--ui-text-muted)]">Every kind:1 event from connected relays</div>
+			<div class="mt-0.5 text-xs text-[var(--ui-text-muted)]">
+				Every kind:1 event from connected relays
+			</div>
 		</div>
 		<LivePill label="Live · 312 ev/min" tone="success" />
 	</div>

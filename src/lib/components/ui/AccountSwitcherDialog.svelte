@@ -158,7 +158,7 @@
 								<AccountIdentityBadges profile={myProfile} showLightning={false} />
 							</span>
 							<span
-								class="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--ui-text-dimmed)]"
+								class="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--ui-text-muted)]"
 							>
 								<span class="truncate font-mono">{shortKey(me.pk, 8, 5)}</span>
 								<span>·</span>
@@ -166,7 +166,7 @@
 							</span>
 						</span>
 						<span
-							class="flex shrink-0 items-center gap-1 rounded-full bg-primary-500/10 px-2 py-1 text-[10.5px] font-bold text-primary-600 uppercase dark:text-primary-400"
+							class="flex shrink-0 items-center gap-1 rounded-full bg-primary-500/8 px-2 py-1 text-[10.5px] font-bold text-[var(--ui-link)] uppercase"
 						>
 							<Icon name="i-lucide-check" class="size-3" />
 							Active
@@ -175,9 +175,7 @@
 				{/if}
 
 				{#if others.length > 0}
-					<p
-						class="px-1.5 pt-3 pb-1 text-[10.5px] font-bold text-[var(--ui-text-dimmed)] uppercase"
-					>
+					<p class="px-1.5 pt-3 pb-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] uppercase">
 						Switch to
 					</p>
 					{#each others as account, i (account.pk)}
@@ -207,7 +205,7 @@
 									</span>
 									<!-- Meta line, feed-style: npub · last-used. -->
 									<span
-										class="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--ui-text-dimmed)]"
+										class="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--ui-text-muted)]"
 									>
 										<span class="truncate font-mono">{shortKey(account.npub, 8, 5)}</span>
 										<span>·</span>
@@ -223,13 +221,13 @@
 								</span>
 								<Icon
 									name="i-lucide-arrow-right-left"
-									class="size-4 shrink-0 text-[var(--ui-text-dimmed)] transition group-hover:text-primary-500"
+									class="size-4 shrink-0 text-[var(--ui-text-muted)] transition group-hover:text-[var(--ui-link)]"
 								/>
 							</button>
 							<button
 								type="button"
 								onclick={() => removeAccount(account.pk, accountName(account))}
-								class="focus-brand mr-2 grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-dimmed)] opacity-0 transition group-hover:opacity-100 hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)] focus-visible:opacity-100"
+								class="focus-brand mr-2 grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-muted)] opacity-0 transition group-hover:opacity-100 hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)] focus-visible:opacity-100"
 								aria-label="Remove {accountName(account)} from this device"
 								title="Remove from this device"
 							>
@@ -242,7 +240,7 @@
 					<div
 						class="mt-3 rounded-xl border border-dashed border-[var(--ui-border-muted)] p-4 text-center"
 					>
-						<Icon name="i-lucide-user-plus" class="mx-auto size-5 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-user-plus" class="mx-auto size-5 text-[var(--ui-text-muted)]" />
 						<p class="mt-2 text-[12.5px] leading-relaxed text-[var(--ui-text-muted)]">
 							Only one account on this device so far. Add another to switch instantly — feeds,
 							chats, and settings stay separate.
@@ -265,7 +263,7 @@
 				<a
 					href="/welcome"
 					onclick={accountSwitcher.close}
-					class="focus-brand inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-500 px-3.5 text-[13px] font-semibold text-white shadow-[var(--glow-primary)] transition-colors hover:bg-primary-600"
+					class="focus-brand inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-fill)] px-3.5 text-[13px] font-semibold text-white shadow-[var(--glow-primary)] transition-colors hover:bg-primary-600"
 				>
 					<Icon name="i-lucide-user-plus" class="size-4" />
 					Add account

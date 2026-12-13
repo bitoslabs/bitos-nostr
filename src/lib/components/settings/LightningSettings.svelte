@@ -77,14 +77,14 @@
 						type="button"
 						onclick={() => selectProvider('webln')}
 						class="rounded-md px-2.5 py-1 {wallet.provider === 'webln'
-							? 'bg-primary-500 text-white'
+							? 'bg-[var(--accent-fill)] text-white'
 							: 'text-[var(--ui-text-muted)]'}">WebLN</button
 					>
 					<button
 						type="button"
 						onclick={() => selectProvider('nwc')}
 						class="rounded-md px-2.5 py-1 {wallet.provider === 'nwc'
-							? 'bg-primary-500 text-white'
+							? 'bg-[var(--accent-fill)] text-white'
 							: 'text-[var(--ui-text-muted)]'}">Custom NWC</button
 					>
 				</div>
@@ -113,7 +113,7 @@
 		<button
 			type="button"
 			onclick={() => wallet.refreshBalance()}
-			class="mt-3 inline-flex items-center gap-1.5 text-[12px] font-bold text-primary-500 transition hover:opacity-80"
+			class="mt-3 inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:opacity-80"
 		>
 			<Icon name="i-lucide-refresh-ccw" class="size-3.5" /> Refresh balance
 		</button>
@@ -134,14 +134,14 @@
 				<div class="text-[13px] leading-relaxed text-[var(--ui-text-muted)]">
 					No Lightning wallet detected. Install
 					<a
-						class="font-semibold text-primary-500 hover:underline"
+						class="font-semibold text-[var(--ui-link)] hover:underline"
 						href="https://getalby.com"
 						target="_blank"
 						rel="noreferrer">Alby</a
 					>
 					or another
 					<a
-						class="font-semibold text-primary-500 hover:underline"
+						class="font-semibold text-[var(--ui-link)] hover:underline"
 						href="https://www.webln.guide/ressources/wallet-providers"
 						target="_blank"
 						rel="noreferrer">WebLN wallet</a
@@ -181,7 +181,7 @@
 		<button
 			type="button"
 			onclick={() => walletPrefs.resetAmounts()}
-			class="text-[11px] font-bold text-[var(--ui-text-muted)] transition hover:text-primary-500"
+			class="text-[11px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-link)]"
 			>Reset</button
 		>
 	{/snippet}
@@ -216,7 +216,7 @@
 			<button
 				type="button"
 				onclick={() => walletPrefs.addAmount()}
-				class="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ui-border-muted)] text-[12px] font-semibold text-[var(--ui-text-muted)] transition hover:border-primary-500 hover:text-primary-500"
+				class="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ui-border-muted)] text-[12px] font-semibold text-[var(--ui-text-muted)] transition hover:border-primary-500 hover:text-[var(--ui-link)]"
 			>
 				<Icon name="i-lucide-plus" class="size-4" /> Add
 			</button>
@@ -236,7 +236,7 @@
 					onclick={() => walletPrefs.setDefaultAmount(amount)}
 					class="rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition {walletPrefs
 						.state.defaultAmount === amount
-						? 'border-primary-500 bg-primary-500/10 text-primary-500'
+						? 'border-primary-500 bg-primary-500/10 text-[var(--ui-link)]'
 						: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}"
 				>
 					{amount} sats

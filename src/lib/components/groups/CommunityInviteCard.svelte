@@ -76,7 +76,7 @@
 	<span
 		class="grid {compact
 			? 'size-7'
-			: 'size-9'} shrink-0 place-items-center rounded-lg bg-primary-500 text-white"
+			: 'size-9'} shrink-0 place-items-center rounded-lg bg-[var(--accent-fill)] text-white"
 	>
 		{#if picture}
 			<img src={picture} alt="" class="size-full rounded-lg object-cover" />
@@ -89,11 +89,12 @@
 			{name}
 			<Icon name="i-lucide-badge-check" class="size-3.5 shrink-0 text-primary-500" />
 		</span>
-		<span class="block truncate text-[11px] text-[var(--ui-text-dimmed)]">
+		<span class="block truncate text-[11px] text-[var(--ui-text-muted)]">
 			{about || 'Community · tap to join'}
 		</span>
 	</span>
-	<span class="shrink-0 rounded-full bg-primary-500 px-2.5 py-1 text-[11px] font-bold text-white"
+	<span
+		class="shrink-0 rounded-full bg-[var(--accent-fill)] px-2.5 py-1 text-[11px] font-bold text-white"
 		>Join</span
 	>
 </a>

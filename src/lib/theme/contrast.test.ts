@@ -3,6 +3,8 @@ import {
 	AVATAR_INK,
 	LINK_CONTRAST_MIN,
 	avatarInkForHue,
+	avatarToneForHue,
+	hslHueOf,
 	hslToHex,
 	contrastRatio,
 	readableAccentColor,
@@ -106,5 +108,21 @@ describe('avatar initials', () => {
 			// And the worst case still clears the 3:1 non-text floor.
 			expect(chosen).toBeGreaterThanOrEqual(3);
 		}
+	});
+
+	it('nudges the fill until the initials clear 4.5:1, for every hue', () => {
+		for (let hue = 0; hue < 360; hue += 5) {
+			const tone = avatarToneForHue(hue);
+			expect(tone.ratio, `hue ${hue}`).toBeGreaterThanOrEqual(4.5);
+			// The identity hue survives the lightness nudge.
+			expect(hslHueOf(tone.background)).toBeCloseTo(hue, 0);
+		}
+	});
+
+	it('keeps the unmodified fill when it already passes', () => {
+		// Deep blue at the default lightness: white initials already clear AA.
+		const tone = avatarToneForHue(240);
+		expect(tone.background).toBe(hslToHex(240, 70, 50));
+		expect(tone.ink).toBe(AVATAR_INK.light);
 	});
 });

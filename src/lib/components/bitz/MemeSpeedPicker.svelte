@@ -112,7 +112,7 @@
 								onclick={() => onRate(i, r)}
 								class="grid size-5 place-items-center rounded-full font-mono text-[9.5px] font-bold transition {win.rate ===
 								r
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-warm-600'}"
 							>
 								{r}

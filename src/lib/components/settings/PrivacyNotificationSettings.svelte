@@ -43,7 +43,7 @@
 		[
 			'likes',
 			'i-lucide-heart',
-			'text-primary-500',
+			'text-[var(--ui-link)]',
 			'Likes and reactions',
 			'When someone likes your post'
 		],
@@ -61,8 +61,20 @@
 			'New followers',
 			'When you get a new follower'
 		],
-		['dms', 'i-lucide-send', 'text-primary-500', 'Direct messages', 'When you receive a message'],
-		['mentions', 'i-lucide-at-sign', 'text-[var(--tone-success-text)]', 'Mentions', 'When someone mentions you']
+		[
+			'dms',
+			'i-lucide-send',
+			'text-[var(--ui-link)]',
+			'Direct messages',
+			'When you receive a message'
+		],
+		[
+			'mentions',
+			'i-lucide-at-sign',
+			'text-[var(--tone-success-text)]',
+			'Mentions',
+			'When someone mentions you'
+		]
 	] as const;
 
 	const blockedPubkeys = $derived([...blocks.blocked]);
@@ -170,7 +182,7 @@
 						<button
 							type="button"
 							onclick={() => blocks.unblock(pubkey)}
-							class="shrink-0 rounded-lg border border-[var(--ui-border-muted)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:border-primary-500 hover:text-primary-500"
+							class="shrink-0 rounded-lg border border-[var(--ui-border-muted)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:border-primary-500 hover:text-[var(--ui-link)]"
 						>
 							Unblock
 						</button>

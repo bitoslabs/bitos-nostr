@@ -68,7 +68,7 @@
 				onkeydown={onKeydown}
 				placeholder="Mine a new note… what's on the timeline?"
 				rows="2"
-				class="min-h-[48px] w-full resize-none border-none bg-transparent text-lg text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+				class="min-h-[48px] w-full resize-none border-none bg-transparent text-lg text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
 			></textarea>
 			{#if showTools}
 				<div

@@ -142,10 +142,18 @@
 
 		{#if author.isPublicDiscovery}
 			<span
-				class="absolute top-3 right-2 rounded-full bg-black/45 px-1.5 py-0.5 text-[9px] font-bold text-white"
+				class="absolute top-3 right-2 rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white"
 				>Public</span
 			>
 		{/if}
+
+		<!-- Bottom scrim: the name sits over the cover, which can be bright or
+		     missing (placeholder). The gradient guarantees a dark backing, not
+		     just a text shadow. -->
+		<span
+			class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/65 to-transparent"
+			aria-hidden="true"
+		></span>
 
 		<span
 			class="absolute inset-x-3 bottom-3 flex items-center gap-1 text-left text-[13px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.55)]"
@@ -198,7 +206,7 @@
 
 				<!-- Create button overlapping the boundary -->
 				<span
-					class="absolute right-0 bottom-[36%] left-0 mx-auto grid size-9 place-items-center rounded-full bg-primary-500 text-white shadow-[var(--glow-primary)] ring-4 ring-[var(--ui-bg-elevated)] transition group-hover:scale-105 group-hover:bg-primary-600"
+					class="absolute right-0 bottom-[36%] left-0 mx-auto grid size-9 place-items-center rounded-full bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)] ring-4 ring-[var(--ui-bg-elevated)] transition group-hover:scale-105 group-hover:bg-primary-600"
 				>
 					<Icon name="i-lucide-plus" class="size-5" />
 				</span>

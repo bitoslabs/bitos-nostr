@@ -25,16 +25,12 @@
 		novelty: 'i-lucide-shuffle'
 	};
 
-	let {
-		open = $bindable(),
-		breakdown
-	}: { open?: boolean; breakdown: ScoreBreakdown | null } = $props();
+	let { open = $bindable(), breakdown }: { open?: boolean; breakdown: ScoreBreakdown | null } =
+		$props();
 
 	const profile = $derived(breakdown ? profiles.get(breakdown.note.pubkey) : undefined);
 	const authorName = $derived(
-		breakdown
-			? profile?.display_name || profile?.name || shortKey(breakdown.note.pubkey)
-			: ''
+		breakdown ? profile?.display_name || profile?.name || shortKey(breakdown.note.pubkey) : ''
 	);
 	const maxContribution = $derived(
 		breakdown ? Math.max(0.0001, ...breakdown.contributions.map((c) => c.contribution)) : 1
@@ -56,9 +52,7 @@
 					<p class="truncate text-[14px] font-bold text-[var(--ui-text)]">{authorName}</p>
 					<p class="text-[12px] text-[var(--ui-text-muted)]">
 						Ranked #
-						<span class="font-bold text-primary-500"
-							>{(breakdown.score * 100).toFixed(0)}</span
-						>
+						<span class="font-bold text-primary-500">{(breakdown.score * 100).toFixed(0)}</span>
 						in your feed
 					</p>
 				</div>
@@ -66,7 +60,9 @@
 
 			<!-- Score preview -->
 			{#if breakdown.note.content}
-				<p class="line-clamp-3 rounded-xl bg-[var(--ui-bg-muted)] p-3 text-[13px] text-[var(--ui-text-muted)]">
+				<p
+					class="line-clamp-3 rounded-xl bg-[var(--ui-bg-muted)] p-3 text-[13px] text-[var(--ui-text-muted)]"
+				>
 					{breakdown.note.content}
 				</p>
 			{/if}
@@ -86,14 +82,17 @@
 							/>
 						</span>
 						<span class="w-20 shrink-0 text-[12.5px] font-semibold text-[var(--ui-text)]"
-							>{contribution.label}</span>
+							>{contribution.label}</span
+						>
 						<div class="h-2 flex-1 overflow-hidden rounded-full bg-[var(--ui-bg-muted)]">
 							<div
 								class="h-full rounded-full transition-all duration-300"
-								style="width:{(contribution.contribution / maxContribution) * 100}%; background:{color}"
+								style="width:{(contribution.contribution / maxContribution) *
+									100}%; background:{color}"
 							></div>
 						</div>
-						<span class="w-10 shrink-0 text-right text-[11px] font-bold tabular-nums text-[var(--ui-text-muted)]"
+						<span
+							class="w-10 shrink-0 text-right text-[11px] font-bold text-[var(--ui-text-muted)] tabular-nums"
 							>{(contribution.contribution * 100).toFixed(0)}%</span
 						>
 					</div>
@@ -101,11 +100,13 @@
 			</div>
 
 			{#if breakdown.topSignal}
-				<div class="rounded-xl border border-primary-500/20 bg-primary-500/5 p-3 text-[12px] text-[var(--ui-text-muted)]">
-					<Icon name="i-lucide-info" class="mb-0.5 mr-1 inline size-3.5 text-primary-500" />
+				<div
+					class="rounded-xl border border-primary-500/20 bg-primary-500/5 p-3 text-[12px] text-[var(--ui-text-muted)]"
+				>
+					<Icon name="i-lucide-info" class="mr-1 mb-0.5 inline size-3.5 text-primary-500" />
 					Top reason:
-					<span class="font-bold text-[var(--ui-text)]">{breakdown.topSignal.label}</span>.
-					Adjust these weights anytime in
+					<span class="font-bold text-[var(--ui-text)]">{breakdown.topSignal.label}</span>. Adjust
+					these weights anytime in
 					<a href="/settings/algorithm" class="font-bold text-primary-500 hover:underline"
 						>Algorithm settings</a
 					>.
@@ -117,7 +118,7 @@
 	{#snippet footer()}
 		<a
 			href="/settings/algorithm"
-			class="inline-flex h-9 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white transition hover:bg-primary-600"
+			class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white transition hover:bg-primary-600"
 		>
 			<Icon name="i-lucide-sliders-horizontal" class="size-4" />
 			Tune your feed

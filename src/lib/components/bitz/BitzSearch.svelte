@@ -149,7 +149,7 @@
 			{:else if search.matches.length}
 				<!-- Toolbar: count · filter chips (with per-type counts) · sort switch -->
 				<div class="mb-3 flex flex-wrap items-center gap-2">
-					<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase">
+					<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 						{search.matches.length}
 						{search.matches.length === 1 ? 'bitz' : 'bitz'}
 						{#if search.searching}
@@ -174,7 +174,7 @@
 									onclick={() => search.setFilter(chip.key)}
 									class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition {search.filter ===
 									chip.key
-										? 'bg-primary-500 text-white'
+										? 'bg-[var(--accent-fill)] text-white'
 										: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text-highlighted)]'}"
 								>
 									<Icon name={chip.icon} class="size-3.5" />

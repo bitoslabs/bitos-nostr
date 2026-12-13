@@ -471,7 +471,9 @@
 					id: event.id,
 					url: media.url,
 					kind: media.kind,
-					...(media.kind === 'video' && media.fallbacks?.length ? { fallbacks: media.fallbacks } : {}),
+					...(media.kind === 'video' && media.fallbacks?.length
+						? { fallbacks: media.fallbacks }
+						: {}),
 					pubkey: event.pubkey,
 					content: event.content,
 					createdAt: event.created_at,
@@ -809,7 +811,9 @@
 						id: event.id,
 						url: media.url,
 						kind: media.kind,
-						...(media.kind === 'video' && media.fallbacks?.length ? { fallbacks: media.fallbacks } : {}),
+						...(media.kind === 'video' && media.fallbacks?.length
+							? { fallbacks: media.fallbacks }
+							: {}),
 						pubkey: event.pubkey,
 						content: event.content,
 						createdAt: event.created_at,
@@ -1150,7 +1154,7 @@
 						onclick={() => (activeTab = tab.key)}
 						class="relative shrink-0 px-3 py-2.5 text-[12px] font-bold transition {activeTab ===
 						tab.key
-							? 'text-primary-600'
+							? 'text-[var(--ui-link)]'
 							: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 					>
 						{tab.label}<span class="ml-1.5 font-mono text-[10px] opacity-70">{tab.count}</span>
@@ -1176,7 +1180,7 @@
 			/>
 			{#if searchingRelays}
 				<div
-					class="absolute top-1/2 right-12 grid size-6 -translate-y-1/2 place-items-center text-[var(--ui-text-dimmed)]"
+					class="absolute top-1/2 right-12 grid size-6 -translate-y-1/2 place-items-center text-[var(--ui-text-muted)]"
 				>
 					<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
 				</div>
@@ -1206,7 +1210,7 @@
 					</div>
 					{#if filteredNotes.length}
 						<span
-							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-primary-600"
+							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--ui-link)]"
 						>
 							{filteredNotes.length} result{filteredNotes.length === 1 ? '' : 's'}
 						</span>
@@ -1240,7 +1244,7 @@
 							type="button"
 							onclick={showMoreNotes}
 							disabled={loadingMoreNotes && visibleNotes.length >= filteredNotes.length}
-							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 							>{visibleNotes.length < filteredNotes.length
 								? 'Load more notes'
 								: 'Loading older notes'}</button
@@ -1270,7 +1274,7 @@
 					</div>
 					{#if filteredNotes.length}
 						<span
-							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-primary-600"
+							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--ui-link)]"
 						>
 							{filteredNotes.length} notes
 						</span>
@@ -1304,7 +1308,7 @@
 							type="button"
 							onclick={showMoreNotes}
 							disabled={loadingMoreNotes && visibleNotes.length >= filteredNotes.length}
-							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 							>{visibleNotes.length < filteredNotes.length
 								? 'Load more notes'
 								: 'Loading older notes'}</button
@@ -1344,10 +1348,10 @@
 										else toasts.info(`Unfollowed #${item.tag}`);
 									}}
 									class="grid size-6 shrink-0 place-items-center rounded-full transition {hashtagFollows.has(
-											item.tag
-										)
-											? 'bg-primary-500/15 text-primary-600'
-											: 'text-[var(--ui-text-muted)] hover:bg-primary-500/10 hover:text-primary-600'}"
+										item.tag
+									)
+										? 'bg-primary-500/15 text-[var(--ui-link)]'
+										: 'text-[var(--ui-text-muted)] hover:bg-primary-500/10 hover:text-[var(--ui-link)]'}"
 									aria-label={hashtagFollows.has(item.tag)
 										? `Unfollow #${item.tag}`
 										: `Follow #${item.tag}`}
@@ -1356,9 +1360,9 @@
 										: `Follow #${item.tag} (synced via NIP-51)`}
 								>
 									<Icon
-											name={hashtagFollows.has(item.tag) ? 'i-lucide-check' : 'i-lucide-plus'}
-											class="size-3.5"
-										/>
+										name={hashtagFollows.has(item.tag) ? 'i-lucide-check' : 'i-lucide-plus'}
+										class="size-3.5"
+									/>
 								</button>
 							</div>
 						{/each}
@@ -1369,7 +1373,7 @@
 							type="button"
 							onclick={() => loadNextDiscoverResults('sentinel')}
 							disabled={loadingMoreNotes && visibleTrendTags.length >= activeTrendTags.length}
-							class="mt-4 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-4 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 						>
 							{visibleTrendTags.length < activeTrendTags.length
 								? 'Show more tags'
@@ -1401,7 +1405,7 @@
 					{#if activeCreators.length}
 						<a
 							href="/settings/algorithm"
-							class="text-[11px] font-bold text-primary-500 transition hover:text-primary-600"
+							class="text-[11px] font-bold text-[var(--ui-link)] transition hover:underline"
 						>
 							{algorithmPreferences.isEnabled('discover') ? 'Ranked · Tune' : 'Tune'}
 						</a>
@@ -1423,7 +1427,7 @@
 									</a>
 									<a
 										href={`/profile/${creator.pubkey}`}
-										class="min-w-0 transition hover:text-primary-600"
+										class="min-w-0 transition hover:text-[var(--ui-link)]"
 									>
 										<p class="flex min-w-0 items-center gap-1 text-[14px] font-bold">
 											<span class="truncate">{name}</span>
@@ -1453,7 +1457,7 @@
 									<button
 										type="button"
 										onclick={() => toggleFollowCreator(creator.pubkey)}
-										class="rounded-full bg-primary-500 px-3.5 py-1.5 text-[11px] font-bold text-[var(--ui-text-inverted)] transition hover:bg-primary-600"
+										class="rounded-full bg-[var(--accent-fill)] px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:brightness-95"
 									>
 										{contacts.isFollowing(creator.pubkey) ? 'Following' : 'Follow'}
 									</button>
@@ -1467,7 +1471,7 @@
 							type="button"
 							onclick={() => loadNextDiscoverResults('sentinel')}
 							disabled={loadingMoreNotes && visibleCreators.length >= rankedCreators.length}
-							class="mt-5 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-5 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 						>
 							{visibleCreators.length < rankedCreators.length
 								? 'Load more people'
@@ -1636,7 +1640,7 @@
 							onclick={revealMoreMedia}
 							disabled={loadingMoreMedia ||
 								(!hasUnrevealedMedia && (!hasMoreMedia || hasActiveRelaySearch))}
-							class="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-4 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500 hover:text-primary-500"
+							class="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-4 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500 hover:text-[var(--ui-link)]"
 						>
 							<Icon
 								name={loadingMoreMedia && !hasUnrevealedMedia

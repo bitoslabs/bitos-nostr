@@ -66,7 +66,7 @@
 						href={`/profile/${npub}`}
 						class="block truncate text-[13.5px] font-bold hover:text-primary-500">{name}</a
 					>
-					<p class="truncate font-mono text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<p class="truncate font-mono text-[10.5px] text-[var(--ui-text-muted)]">
 						{shortKey(npub, 14, 10)}
 					</p>
 				</div>
@@ -74,7 +74,7 @@
 					type="button"
 					title="Copy npub"
 					onclick={() => copyNpub(npub)}
-					class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-dimmed)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500"
+					class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500"
 				>
 					<Icon name={copied === npub ? 'i-lucide-check' : 'i-lucide-copy'} class="size-4" />
 				</button>

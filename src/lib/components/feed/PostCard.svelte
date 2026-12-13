@@ -821,7 +821,7 @@
 				{/if}
 				{#if identity.current?.pk === comment.pubkey}
 					<span
-						class="rounded-full bg-primary-500/15 px-1 py-px text-[9px] font-bold text-primary-600 uppercase"
+						class="rounded-full bg-primary-500/15 px-1 py-px text-[9px] font-bold text-[var(--ui-link)] uppercase"
 						>you</span
 					>
 				{/if}
@@ -948,7 +948,7 @@
 						/>{/if}
 					{#if isMe}
 						<span
-							class="rounded-full bg-primary-500/15 px-1.5 py-px text-[9px] font-bold text-primary-600 uppercase"
+							class="rounded-full bg-primary-500/15 px-1.5 py-px text-[9px] font-bold text-[var(--ui-link)] uppercase"
 							>you</span
 						>
 					{/if}
@@ -1143,7 +1143,7 @@
 					<button
 						type="button"
 						onclick={() => (expanded = !expanded)}
-						class="ui-link mt-2 text-[13px] font-bold transition hover:text-primary-600"
+						class="ui-link mt-2 text-[13px] font-bold transition hover:underline"
 					>
 						{expanded ? 'Show less' : 'Show more'}
 					</button>
@@ -1563,7 +1563,7 @@
 								{/if}
 								{#if identity.current?.pk === reply.pubkey}
 									<span
-										class="rounded-full bg-primary-500/15 px-1.5 py-px text-[9px] font-bold text-primary-600 uppercase"
+										class="rounded-full bg-primary-500/15 px-1.5 py-px text-[9px] font-bold text-[var(--ui-link)] uppercase"
 										>you</span
 									>
 								{/if}
@@ -1669,7 +1669,7 @@
 					<button
 						type="button"
 						onclick={() => (showAllReplies = true)}
-						class="ui-link text-[12.5px] font-bold transition hover:text-primary-600"
+						class="ui-link text-[12.5px] font-bold transition hover:underline"
 					>
 						View {hiddenReplyCount} more {hiddenReplyCount === 1 ? 'comment' : 'comments'}
 					</button>
@@ -1677,7 +1677,7 @@
 					<button
 						type="button"
 						onclick={() => (showAllReplies = false)}
-						class="ui-link text-[12.5px] font-bold transition hover:text-primary-600"
+						class="ui-link text-[12.5px] font-bold transition hover:underline"
 					>
 						Show fewer comments
 					</button>
@@ -1798,7 +1798,7 @@
 			<button
 				type="button"
 				onclick={() => copyText(rawNote, 'Raw note')}
-				class="inline-flex items-center gap-2 rounded-lg bg-primary-500 px-3 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
+				class="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-fill)] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
 			>
 				<Icon name="i-lucide-copy" class="size-4" />
 				Copy JSON

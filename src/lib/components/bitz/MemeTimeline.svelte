@@ -552,7 +552,7 @@
 			onclick={onPlayPause}
 			disabled={busy}
 			aria-label={playing ? 'Pause preview' : 'Play preview'}
-			class="grid size-7 shrink-0 place-items-center rounded-full bg-warm-500 text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+			class="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--brand-fill)] text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
 		>
 			<Icon
 				name={playing ? 'i-lucide-pause' : 'i-lucide-play'}

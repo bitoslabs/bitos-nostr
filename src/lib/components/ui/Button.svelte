@@ -19,7 +19,8 @@
 			{
 				color: 'primary',
 				variant: 'solid',
-				class: 'bg-primary-500 text-white shadow-[var(--glow-primary)] hover:bg-primary-600'
+				class:
+					'bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)] hover:bg-primary-600'
 			},
 			{
 				color: 'primary',

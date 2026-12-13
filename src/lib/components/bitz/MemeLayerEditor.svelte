@@ -168,7 +168,7 @@
 					onclick={toggleBg}
 					aria-pressed={!!layer.bg}
 					class="flex h-6 items-center rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {layer.bg
-						? 'bg-warm-500 text-white'
+						? 'bg-[var(--brand-fill)] text-white'
 						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					{layer.bg ? 'Background removed' : 'Remove background'}
@@ -218,7 +218,7 @@
 					aria-pressed={erasing}
 					title="Paint on the image to rub parts of it away"
 					class="flex h-6 items-center gap-1 rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {erasing
-						? 'bg-warm-500 text-white'
+						? 'bg-[var(--brand-fill)] text-white'
 						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					<Icon name="i-lucide-eraser" class="size-3" />
@@ -412,7 +412,7 @@
 				title={look.label}
 				class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {(layer.lookId ??
 					'none') === look.id
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				{look.label}
@@ -433,7 +433,7 @@
 			class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {layerMotionOf(
 				layer.motionId
 			) === 'none'
-				? 'bg-warm-500 text-white'
+				? 'bg-[var(--brand-fill)] text-white'
 				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 		>
 			None
@@ -448,7 +448,7 @@
 				class="flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {layerMotionOf(
 					layer.motionId
 				) === motion.id
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name={motion.icon} class="size-3" />

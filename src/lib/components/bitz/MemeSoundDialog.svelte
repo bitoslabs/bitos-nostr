@@ -299,7 +299,7 @@
 					? 'Stop recording and save to My sounds'
 					: 'Record a sound with your microphone'}
 				class="grid size-9 shrink-0 place-items-center rounded-lg transition {recording
-					? 'animate-pulse bg-warm-500 text-white'
+					? 'animate-pulse bg-[var(--brand-fill)] text-white'
 					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/10 hover:text-warm-600'} disabled:opacity-40"
 			>
 				<Icon name={recording ? 'i-lucide-square' : 'i-lucide-mic'} class="size-3.5" />
@@ -639,7 +639,7 @@
 									</button>
 									<button
 										type="button"
-										class="grid size-6 shrink-0 place-items-center rounded-full bg-warm-500/10 text-warm-600 transition hover:bg-warm-500 hover:text-white disabled:opacity-30"
+										class="grid size-6 shrink-0 place-items-center rounded-full bg-warm-500/10 text-warm-600 transition hover:bg-[var(--brand-fill)] hover:text-white disabled:opacity-30"
 										disabled={cueFull}
 										aria-label={`Add ${entry.label}`}
 										onclick={() => add(entry)}

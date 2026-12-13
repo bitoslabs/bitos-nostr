@@ -32,6 +32,7 @@
 	} from '$lib/stores/export-settings.svelte';
 	import { formatTimecode, snapToFrame, stepFrames } from '$lib/meme/timecode';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
+	import { ALT_MAX_CHARS, normalizeAltText, suggestAltText } from '$lib/meme/alt-text';
 	import {
 		SPLIT_ROLES,
 		TOTAL_BASIS_POINTS,
@@ -1172,6 +1173,7 @@
 			playbackRate = 1;
 		}
 		caption = slot.caption;
+		altText = slot.altText ?? '';
 		sensitive = slot.sensitive;
 		destinations = slot.destinations?.length ? [...slot.destinations] : [slot.destination];
 		drawingGroups = normalizeDrawingGroups(slot.drawingGroups);
@@ -1292,6 +1294,7 @@
 		void clips;
 		void clipMode;
 		void draftMedia;
+		void altText;
 		// Never clobber a good draft with an empty canvas — the writer only
 		// fires once there is something worth recovering.
 		if (
@@ -1311,6 +1314,7 @@
 			media: draftMedia,
 			overlays,
 			caption,
+			altText: normalizeAltText(altText),
 			sensitive,
 			destination: destinations[0] ?? 'bitz',
 			destinations,
@@ -1380,6 +1384,7 @@
 		activeClipIndex = 0;
 		if (clipMode) clipEnvelope();
 		caption = draft.caption;
+		altText = normalizeAltText(draft.altText) ?? '';
 		sensitive = draft.sensitive;
 		destinations = draft.destinations?.length ? [...draft.destinations] : [draft.destination];
 		lookId = memeLookOf(draft.lookId);
@@ -3323,6 +3328,7 @@
 			imageLayers,
 			drawingGroups,
 			caption,
+			altText: normalizeAltText(altText),
 			sensitive,
 			destination: destinations[0] ?? 'bitz',
 			destinations,
@@ -3482,6 +3488,7 @@
 		fxWindows = [];
 		speedWindows = [];
 		caption = '';
+		altText = '';
 		sensitive = false;
 		destinations = ['bitz'];
 		remixSource = null;
@@ -3540,6 +3547,10 @@
 	let destinations = $state<MemeDestination[]>(['bitz']);
 	let license = $state<RemixLicense>('CC0-1.0');
 	let sensitive = $state(false);
+	/** NIP-31 description (screen readers) — the burned-in captions are pixels,
+	 *  so this is the only description assistive tech receives. Empty = publish
+	 *  the live suggestion instead of nothing. */
+	let altText = $state('');
 	/** Publish extras (desktop parity): upload provider, rare-bitz PoW and
 	 *  AI-provenance — all ride the same options the desktop studio passes. */
 	let selectedProvider = $state<MediaProviderId | 'none'>('none');
@@ -3575,6 +3586,24 @@
 	let renderedInfo = $state<{ bytes: number; dim: string; durationSec?: number } | null>(null);
 	const publishBusy = $derived(
 		pubPhase === 'rendering' || pubPhase === 'uploading' || pubPhase === 'publishing'
+	);
+
+	/**
+	 * Live NIP-31 description draft — quotes the burned-in captions (a screen
+	 * reader cannot read pixels) and the exported length for moving work, so an
+	 * untouched publish still ships a real description.
+	 */
+	const altSuggestion = $derived(
+		suggestAltText({
+			caption,
+			lines: overlays.map((overlay) => overlay.text),
+			mediaKind,
+			durationSec:
+				mediaKind === 'video'
+					? Math.max(0, (trimEnd ?? duration) - trimStart) / (playbackRate || 1)
+					: 0,
+			motion: mediaKind === 'image' && (exportSettings.stillMotion !== 'none' || sfxCues.length > 0)
+		})
 	);
 
 	/** Which pipeline step the overlay is on (1–3) + its share of the bar —
@@ -4170,6 +4199,8 @@
 				if (destination === 'bitz') {
 					publishedEventId = await feed.postBitz(attachment, {
 						caption: finalCaption,
+						// NIP-31: the creator's description, else the derived one.
+						alt: normalizeAltText(altText) ?? altSuggestion,
 						sensitive,
 						dim: rendered.dim,
 						duration: rendered.durationSec,
@@ -4198,8 +4229,6 @@
 							...(splitRows.length && splitCheck.ok ? splitsTagsFor(splitRows) : []),
 							...rightsTagsFor(license, remixSource ? sourceCredit : '')
 						],
-						// NIP-31 alt — same default as the desktop studio.
-						alt: finalCaption.slice(0, 200) || undefined,
 						// Rare bitz: NIP-13 mining runs inside postBitz before the
 						// sign+broadcast (desktop parity — same worker + progress).
 						pow: showPow ? pow : 0,
@@ -4229,13 +4258,14 @@
 						mediaKind === 'image' ? [uploaded.url] : undefined,
 						undefined,
 						{
-							alt: finalCaption.slice(0, 200) || undefined,
+							alt: normalizeAltText(altText) ?? altSuggestion,
 							sensitive,
 							video
 						}
 					);
 				} else {
 					const noteId = await feed.post(finalCaption, {
+						alt: normalizeAltText(altText) ?? altSuggestion,
 						sensitive,
 						attachments: [attachment]
 					});
@@ -4664,7 +4694,7 @@
 							type="button"
 							onclick={() => removeLayer(layer.id)}
 							aria-label="Delete sticker"
-							class="absolute z-20 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-warm-500 text-white shadow-lg active:scale-90"
+							class="absolute z-20 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[var(--brand-fill)] text-white shadow-lg active:scale-90"
 							style="left:calc({layer.x * 100}% + {((layer.size * (layer.aspect || 1)) / 2) *
 								100}cqh); top:calc({layer.y * 100}% - {(layer.size / 2) * 100}cqh);"
 						>
@@ -4723,7 +4753,7 @@
 								type="button"
 								onclick={() => removeOverlay(o.id)}
 								aria-label="Delete overlay"
-								class="absolute top-[-2.5] right-[-2.5] z-20 grid size-6 place-items-center rounded-full bg-warm-500 text-white shadow-lg active:scale-90"
+								class="absolute top-[-2.5] right-[-2.5] z-20 grid size-6 place-items-center rounded-full bg-[var(--brand-fill)] text-white shadow-lg active:scale-90"
 							>
 								<Icon name="i-lucide-x" class="size-3.5" />
 							</button>
@@ -4796,7 +4826,7 @@
 						aria-selected={mode === m.key}
 						onclick={() => setMode(m.key)}
 						class="rounded-full px-3 py-1.5 text-[12px] font-semibold transition {mode === m.key
-							? 'bg-warm-500 text-white shadow-lg shadow-warm-500/30'
+							? 'bg-[var(--brand-fill)] text-white shadow-lg shadow-warm-500/30'
 							: 'text-white/55'}"
 					>
 						{m.label}
@@ -4828,7 +4858,7 @@
 					onclick={() => openPanel('publish')}
 					aria-label="Publish to Nostr"
 					title="Publish"
-					class="grid size-10 shrink-0 place-items-center rounded-full bg-warm-500 text-white shadow-lg shadow-warm-500/30 transition active:scale-95"
+					class="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--brand-fill)] text-white shadow-lg shadow-warm-500/30 transition active:scale-95"
 				>
 					<Icon name="i-lucide-send" class="size-4.5" />
 				</button>
@@ -4863,7 +4893,7 @@
 					<button
 						type="button"
 						onclick={toggleSelectMode}
-						class="rounded-full bg-warm-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition active:scale-95"
+						class="rounded-full bg-[var(--brand-fill)] px-2.5 py-1.5 text-[11px] font-bold text-white transition active:scale-95"
 					>
 						Done
 					</button>
@@ -4905,7 +4935,7 @@
 					<span class="mt-0.5 text-[8px] font-bold">{tool.label}</span>
 					{#if tool.id === 'drafts' && memeSlots.list.length}
 						<span
-							class="absolute -top-1 -right-1 grid size-4.5 place-items-center rounded-full bg-warm-500 text-[9px] font-bold text-white"
+							class="absolute -top-1 -right-1 grid size-4.5 place-items-center rounded-full bg-[var(--brand-fill)] text-[9px] font-bold text-white"
 							aria-hidden="true"
 						>
 							{memeSlots.list.length}
@@ -5420,7 +5450,7 @@
 				type="button"
 				onclick={addMemePair}
 				disabled={!memeTop.trim() && !memeBottom.trim()}
-				class="w-full rounded-full bg-warm-500 py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
+				class="w-full rounded-full bg-[var(--brand-fill)] py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
 			>
 				Add to canvas
 			</button>
@@ -5438,7 +5468,7 @@
 				type="button"
 				onclick={addFreeText}
 				disabled={!freeText.trim()}
-				class="w-full rounded-full bg-warm-500 py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
+				class="w-full rounded-full bg-[var(--brand-fill)] py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
 			>
 				Add text
 			</button>
@@ -5734,7 +5764,7 @@
 								class="flex-1 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {Math.abs(
 									editing.y - preset.y
 								) < 0.04
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{preset.label}
@@ -5759,7 +5789,7 @@
 								aria-label={`Align ${value}`}
 								class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {(editing.align ??
 									'center') === value
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								<Icon name={`i-lucide-align-${value}`} class="size-3.5" />
@@ -5775,7 +5805,7 @@
 						type="button"
 						onclick={() => patchOverlay(editing.id, { stroke: !editing.stroke })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.stroke
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						Outline
@@ -5784,7 +5814,7 @@
 						type="button"
 						onclick={() => patchOverlay(editing.id, { bar: !editing.bar })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.bar
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						Bar
@@ -5793,7 +5823,7 @@
 						type="button"
 						onclick={() => patchOverlay(editing.id, { caps: !editing.caps })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold uppercase transition {editing.caps
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						caps
@@ -5823,7 +5853,7 @@
 						aria-pressed={!!editing.karaoke}
 						aria-label="Karaoke captions"
 						class="w-full rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {editing.karaoke
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						Karaoke words
@@ -5872,7 +5902,7 @@
 								title={option.hint}
 								class="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-bold transition active:scale-95 {(editing.fx ??
 									'none') === option.id
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								<Icon name={option.icon} class="size-3.5" />
@@ -6056,7 +6086,7 @@
 					<button
 						type="button"
 						onclick={closeSheet}
-						class="flex-1 rounded-full bg-warm-500 py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
+						class="flex-1 rounded-full bg-[var(--brand-fill)] py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
 					>
 						Done
 					</button>
@@ -6117,7 +6147,7 @@
 						onclick={() => patchLayer(id, { flipH: !layerEditing.flipH })}
 						aria-pressed={layerEditing.flipH ?? false}
 						class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[12px] font-bold transition {layerEditing.flipH
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						<Icon name="i-lucide-flip-horizontal" class="size-4" />Flip H
@@ -6127,7 +6157,7 @@
 						onclick={() => patchLayer(id, { flipV: !layerEditing.flipV })}
 						aria-pressed={layerEditing.flipV ?? false}
 						class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[12px] font-bold transition {layerEditing.flipV
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						<Icon name="i-lucide-flip-vertical" class="size-4" />Flip V
@@ -6189,7 +6219,7 @@
 								}}
 								aria-pressed={!!layerEditing.bg}
 								class="ml-auto rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {layerEditing.bg
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{layerEditing.bg ? 'Removed' : 'Remove'}
@@ -6237,7 +6267,7 @@
 								aria-pressed={erasingLayerId === id}
 								class="rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {erasingLayerId ===
 								id
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{erasingLayerId === id ? 'Erasing…' : 'Erase edges'}
@@ -6282,7 +6312,7 @@
 								<button
 									type="button"
 									onclick={stopLayerErase}
-									class="ml-auto rounded-full bg-warm-500 px-2.5 py-1 text-[10.5px] font-bold text-white"
+									class="ml-auto rounded-full bg-[var(--brand-fill)] px-2.5 py-1 text-[10.5px] font-bold text-white"
 								>
 									Done
 								</button>
@@ -6371,7 +6401,7 @@
 					<button
 						type="button"
 						onclick={closeSheet}
-						class="flex-1 rounded-full bg-warm-500 py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
+						class="flex-1 rounded-full bg-[var(--brand-fill)] py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
 					>
 						Done
 					</button>
@@ -6698,7 +6728,7 @@
 								}}
 								class="flex-1 rounded-lg py-2 text-[12px] font-bold transition {playbackRate ===
 								rate
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{rate}×
@@ -7016,7 +7046,7 @@
 							aria-pressed={soundIO.recording}
 							class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {soundIO.recording
 								? 'bg-red-500/90 text-white'
-								: 'bg-warm-500 text-white'}"
+								: 'bg-[var(--brand-fill)] text-white'}"
 						>
 							<Icon
 								name={soundIO.recording ? 'i-lucide-square' : 'i-lucide-mic'}
@@ -7164,7 +7194,7 @@
 				onclick={() => (gifPickAsLayer = false)}
 				aria-pressed={!gifPickAsLayer}
 				class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {!gifPickAsLayer
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'text-[var(--ui-text-muted)]'}"
 			>
 				As base
@@ -7174,7 +7204,7 @@
 				onclick={() => (gifPickAsLayer = true)}
 				aria-pressed={gifPickAsLayer}
 				class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {gifPickAsLayer
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'text-[var(--ui-text-muted)]'}"
 			>
 				As sticker
@@ -7433,7 +7463,7 @@
 						type="button"
 						onclick={saveCurrentTemplate}
 						disabled={!overlays.length}
-						class="h-10 shrink-0 rounded-full bg-warm-500 px-4 text-[12.5px] font-bold text-white transition active:scale-95 disabled:opacity-40"
+						class="h-10 shrink-0 rounded-full bg-[var(--brand-fill)] px-4 text-[12.5px] font-bold text-white transition active:scale-95 disabled:opacity-40"
 					>
 						Save
 					</button>
@@ -7922,7 +7952,7 @@
 			<button
 				type="button"
 				onclick={closeSheet}
-				class="w-full rounded-full bg-warm-500 py-3 text-[14px] font-bold text-white transition active:scale-[0.98]"
+				class="w-full rounded-full bg-[var(--brand-fill)] py-3 text-[14px] font-bold text-white transition active:scale-[0.98]"
 			>
 				{drawActive ? 'Done — keep drawing' : 'Done'}
 			</button>
@@ -7994,7 +8024,7 @@
 									</span>
 									{#if slot.id === resumedSlotId}
 										<span
-											class="absolute top-1 left-1 rounded-full bg-warm-500 px-1.5 py-0.5 text-[9px] font-bold text-white"
+											class="absolute top-1 left-1 rounded-full bg-[var(--brand-fill)] px-1.5 py-0.5 text-[9px] font-bold text-white"
 											>Editing</span
 										>
 									{/if}
@@ -8070,6 +8100,43 @@
 							busy={publishBusy}
 							onSubmit={publishNow}
 						/>
+					</div>
+				</div>
+
+				<!-- NIP-31 alt: the burned-in captions are pixels, so this is the
+				     only description a screen reader receives. -->
+				<div class="rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3">
+					<div class="flex items-baseline justify-between gap-2">
+						<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
+							<Icon name="i-lucide-accessibility" class="size-3.5 text-[var(--ui-text-muted)]" />
+							Alt text
+						</span>
+						<span class="font-mono text-[10px] text-[var(--ui-text-muted)]"
+							>{altText.length}/{ALT_MAX_CHARS}</span
+						>
+					</div>
+					<textarea
+						bind:value={altText}
+						maxlength={ALT_MAX_CHARS}
+						rows="2"
+						disabled={publishBusy}
+						placeholder={altSuggestion}
+						aria-label="Alt text (screen reader description)"
+						class="mt-2 w-full resize-none rounded-lg bg-[var(--ui-bg)] px-2 py-1.5 text-[11.5px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
+					></textarea>
+					<div class="mt-1.5 flex items-center justify-between gap-2">
+						<span class="text-[10px] text-[var(--ui-text-muted)]">
+							{altText.trim()
+								? 'Rides the publish as a NIP-31 tag.'
+								: 'Left empty, the suggestion above is published.'}
+						</span>
+						<button
+							type="button"
+							onclick={() => (altText = altSuggestion)}
+							disabled={publishBusy || !altSuggestion || altText.trim() === altSuggestion}
+							class="shrink-0 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10px] font-bold text-[var(--ui-text)] disabled:opacity-40"
+							>Use suggestion</button
+						>
 					</div>
 				</div>
 
@@ -8482,7 +8549,7 @@
 									title={disabled || format.hint}
 									class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {exportFormat ===
 									format.id
-										? 'bg-warm-500 text-white'
+										? 'bg-[var(--brand-fill)] text-white'
 										: disabled
 											? 'cursor-not-allowed text-[var(--ui-text-muted)]'
 											: 'text-[var(--ui-text-muted)]'} disabled:opacity-40"
@@ -8507,7 +8574,7 @@
 											title={motion.hint}
 											class="flex-1 rounded-full py-1.5 text-[10.5px] font-bold transition {exportSettings.stillMotion ===
 											motion.id
-												? 'bg-warm-500 text-white'
+												? 'bg-[var(--brand-fill)] text-white'
 												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
 										>
 											{motion.label}
@@ -8533,7 +8600,7 @@
 											aria-pressed={exportSettings.fps === fps}
 											class="flex-1 rounded-full py-1.5 font-mono text-[11px] font-bold transition {exportSettings.fps ===
 											fps
-												? 'bg-warm-500 text-white'
+												? 'bg-[var(--brand-fill)] text-white'
 												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
 										>
 											{fps}
@@ -8556,7 +8623,7 @@
 											title="{option.label} · {option.mbps} Mbps"
 											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.quality ===
 											option.id
-												? 'bg-warm-500 text-white'
+												? 'bg-[var(--brand-fill)] text-white'
 												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
 										>
 											{option.label}
@@ -8632,7 +8699,7 @@
 							type="button"
 							onclick={publishNow}
 							disabled={publishBusy || !mediaUrl}
-							class="flex-[2] rounded-full bg-gradient-to-r from-warm-500 to-primary-500 py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-40"
+							class="flex-[2] rounded-full bg-gradient-to-r from-[var(--brand-fill)] to-[var(--accent-fill)] py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-40"
 						>
 							<span class="flex items-center justify-center gap-2">
 								<Icon name="i-lucide-send" class="size-4" />
@@ -8642,7 +8709,7 @@
 					{:else}
 						<a
 							href="/welcome"
-							class="flex flex-[2] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-warm-500 to-primary-500 py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98]"
+							class="flex flex-[2] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[var(--brand-fill)] to-[var(--accent-fill)] py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98]"
 						>
 							<Icon name="i-lucide-log-in" class="size-4" />
 							Sign in to publish
@@ -8674,7 +8741,7 @@
 				<button
 					type="button"
 					onclick={finishPublish}
-					class="rounded-full bg-warm-500 px-8 py-3 text-[14px] font-bold text-white"
+					class="rounded-full bg-[var(--brand-fill)] px-8 py-3 text-[14px] font-bold text-white"
 				>
 					Done
 				</button>
@@ -8715,7 +8782,7 @@
 					<button
 						type="button"
 						onclick={publishNow}
-						class="rounded-full bg-warm-500 px-5 py-2.5 text-[13px] font-bold text-white"
+						class="rounded-full bg-[var(--brand-fill)] px-5 py-2.5 text-[13px] font-bold text-white"
 					>
 						Retry
 					</button>

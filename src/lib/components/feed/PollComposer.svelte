@@ -210,7 +210,7 @@
 						aria-pressed={duration.label === choice.label}
 						class="rounded-lg px-3 py-1.5 text-[12px] font-bold transition {duration.label ===
 						choice.label
-							? 'bg-primary-500 text-white shadow-[var(--glow-primary)]'
+							? 'bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)]'
 							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]'}"
 					>
 						{choice.label}
@@ -245,7 +245,7 @@
 					aria-label="Enable Proof of Work"
 					aria-pressed={showPow}
 					class="rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition {showPow
-						? 'bg-primary-500 text-white'
+						? 'bg-[var(--accent-fill)] text-white'
 						: 'bg-[var(--interactive-hover-bg)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 				>
 					{showPow ? `${pow} bits` : 'Off'}
@@ -276,7 +276,7 @@
 			type="button"
 			onclick={post}
 			disabled={!canPost}
-			class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-4 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+			class="flex items-center gap-1.5 rounded-lg bg-[var(--accent-fill)] px-4 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
 		>
 			<Icon
 				name={posting ? 'i-lucide-loader-circle' : 'i-lucide-bar-chart-3'}

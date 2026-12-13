@@ -222,7 +222,7 @@
 							rel="noreferrer"
 							class="absolute inset-0 grid place-items-center p-3 text-center transition hover:bg-[var(--interactive-hover-bg)]"
 						>
-							<span class="flex flex-col items-center gap-1 text-[var(--ui-text-dimmed)]">
+							<span class="flex flex-col items-center gap-1 text-[var(--ui-text-muted)]">
 								<Icon name="i-lucide-image-off" class="size-5" />
 								<span class="text-[10.5px] font-semibold">Open original</span>
 							</span>
@@ -289,7 +289,7 @@
 
 	{#if sensitive}
 		{#if privacyNotificationSettings.state.sensitiveReason}
-			<p class="mt-1.5 flex items-center gap-1 text-[11px] text-[var(--ui-text-dimmed)]">
+			<p class="mt-1.5 flex items-center gap-1 text-[11px] text-[var(--ui-text-muted)]">
 				<Icon name="i-lucide-shield-alert" class="size-3" />
 				Sensitive — {sensitive}
 			</p>

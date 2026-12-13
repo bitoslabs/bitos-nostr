@@ -17,8 +17,7 @@
 				default:
 					'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]',
 				danger: 'text-[var(--tone-error-text)] hover:bg-[var(--tone-error-bg)]',
-				accent:
-					'text-primary-600 dark:text-primary-400 hover:bg-primary-500/10'
+				accent: 'text-primary-600 dark:text-primary-400 hover:bg-primary-500/10'
 			}
 		},
 		defaultVariants: { tone: 'default' }

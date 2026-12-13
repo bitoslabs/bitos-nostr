@@ -39,7 +39,7 @@
 
 	<div class="relative w-full max-w-2xl text-center">
 		<div
-			class="mx-auto mb-6 flex items-center justify-center gap-2 text-[11px] font-bold tracking-[0.2em] text-[var(--ui-text-dimmed)] uppercase"
+			class="mx-auto mb-6 flex items-center justify-center gap-2 text-[11px] font-bold tracking-[0.2em] text-[var(--ui-text-muted)] uppercase"
 		>
 			<span class="size-1.5 rounded-full bg-primary-500"></span>
 			<span>BitOS / Nostr</span>
@@ -55,7 +55,7 @@
 		</div>
 
 		<span
-			class="inline-flex items-center gap-1.5 rounded-full border border-primary-500/20 bg-primary-500/8 px-3 py-1.5 text-[11px] font-bold text-primary-600"
+			class="inline-flex items-center gap-1.5 rounded-full border border-primary-500/20 bg-primary-500/8 px-3 py-1.5 text-[11px] font-bold text-[var(--ui-link)]"
 		>
 			<Icon name="i-lucide-route-off" class="size-3.5" />
 			{isNotFound ? 'Route not found' : 'Unexpected relay error'}
@@ -74,7 +74,7 @@
 		<div class="mt-7 flex flex-wrap items-center justify-center gap-2.5">
 			<a
 				href="/"
-				class="inline-flex items-center gap-2 rounded-full bg-primary-500 px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+				class="inline-flex items-center gap-2 rounded-full bg-[var(--accent-fill)] px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 			>
 				<Icon name="i-lucide-house" class="size-4" />
 				Back to feed
@@ -82,14 +82,14 @@
 			<button
 				type="button"
 				onclick={goBack}
-				class="inline-flex items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-5 py-2.5 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500/40 hover:text-primary-500"
+				class="inline-flex items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-5 py-2.5 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500/40 hover:text-[var(--ui-link)]"
 			>
 				<Icon name="i-lucide-arrow-left" class="size-4" />
 				Go back
 			</button>
 			<a
 				href="/discover"
-				class="inline-flex items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-5 py-2.5 text-[13px] font-bold text-[var(--ui-text-muted)] transition hover:border-primary-500/40 hover:text-primary-500"
+				class="inline-flex items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-5 py-2.5 text-[13px] font-bold text-[var(--ui-text-muted)] transition hover:border-primary-500/40 hover:text-[var(--ui-link)]"
 			>
 				<Icon name="i-lucide-compass" class="size-4" />
 				Discover
@@ -100,12 +100,12 @@
 			class="mx-auto mt-10 flex max-w-md items-center gap-3 rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] p-3 text-left shadow-[var(--shadow-card)]"
 		>
 			<div
-				class="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+				class="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 			>
 				<Icon name="i-lucide-link-2-off" class="size-4" />
 			</div>
 			<div class="min-w-0 flex-1">
-				<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase">
+				<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 					Requested path
 				</p>
 				<p class="mt-0.5 truncate font-mono text-[12px] text-[var(--ui-text-muted)]">
@@ -113,11 +113,11 @@
 				</p>
 			</div>
 			{#if !isNotFound && error?.message}<span
-					class="hidden max-w-[160px] truncate text-[10px] text-[var(--ui-text-dimmed)] sm:block"
+					class="hidden max-w-[160px] truncate text-[10px] text-[var(--ui-text-muted)] sm:block"
 					>{error.message}</span
 				>{/if}
 		</div>
-		<p class="mt-6 text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="mt-6 text-[11px] text-[var(--ui-text-muted)]">
 			Your identity is safe. No keys were changed.
 		</p>
 	</div>

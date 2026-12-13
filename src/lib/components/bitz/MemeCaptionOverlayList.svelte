@@ -169,7 +169,7 @@
 								disabled={busy}
 								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.font ===
 								font
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 							>
 								{font}
@@ -534,7 +534,7 @@
 										title={opt.hint}
 										class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {(overlay.fx ??
 											'none') === opt.id
-											? 'bg-primary-500 text-white'
+											? 'bg-[var(--accent-fill)] text-white'
 											: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 									>
 										{opt.label}

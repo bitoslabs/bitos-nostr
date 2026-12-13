@@ -64,7 +64,7 @@
 		{#if onSubmit}
 			<button
 				type="submit"
-				class="grid size-10 shrink-0 place-items-center rounded-full border border-primary-500/25 bg-primary-500/10 text-primary-600 transition hover:bg-primary-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+				class="grid size-10 shrink-0 place-items-center rounded-full border border-primary-500/25 bg-primary-500/10 text-[var(--ui-link)] transition hover:bg-[var(--accent-fill)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
 				aria-label="Search Discover"
 				title="Search Discover"
 			>

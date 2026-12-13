@@ -115,7 +115,7 @@
 				/>
 				<button
 					type="button"
-					class="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-warm-500 px-3 text-[12px] font-bold text-white transition hover:brightness-110 disabled:opacity-50"
+					class="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--brand-fill)] px-3 text-[12px] font-bold text-white transition hover:brightness-110 disabled:opacity-50"
 					disabled={urlBusy || !url.trim()}
 					onclick={() => void onAddUrl()}
 				>

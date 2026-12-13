@@ -32,7 +32,11 @@
 
 <PageHeader title="Relays" subtitle="Your gateway to the Nostr network">
 	{#snippet actions()}
-		<button type="button" onclick={connect} class="glow-accent inline-flex items-center gap-1 rounded-full bg-[var(--ui-color-primary-500)] px-4 py-2 text-sm font-semibold text-[var(--ui-text-inverted)]">
+		<button
+			type="button"
+			onclick={connect}
+			class="glow-accent inline-flex items-center gap-1 rounded-full bg-[var(--ui-color-primary-500)] px-4 py-2 text-sm font-semibold text-[var(--ui-text-inverted)]"
+		>
 			<Icon name="i-lucide-plus" class="size-3.5" /> Add Relay
 		</button>
 	{/snippet}
@@ -46,7 +50,9 @@
 </div>
 
 <div class="px-4 pb-4">
-	<h2 class="mb-3 text-xs tracking-wider text-[var(--ui-text-muted)] uppercase">Active Connections</h2>
+	<h2 class="mb-3 text-xs tracking-wider text-[var(--ui-text-muted)] uppercase">
+		Active Connections
+	</h2>
 	<div class="flex flex-col gap-2.5">
 		{#each list as r (r.url)}
 			<RelayCard relay={r} onRemove={remove} />
@@ -55,21 +61,33 @@
 </div>
 
 <div class="px-4 pb-8">
-	<h2 class="mb-3 text-xs tracking-wider text-[var(--ui-text-muted)] uppercase">Connect New Relay</h2>
+	<h2 class="mb-3 text-xs tracking-wider text-[var(--ui-text-muted)] uppercase">
+		Connect New Relay
+	</h2>
 	<div class="flex gap-2">
 		<input
 			bind:value={newUrl}
 			onkeydown={(e) => e.key === 'Enter' && connect()}
 			type="text"
 			placeholder="wss://relay.example.com"
-			class="flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] px-3.5 py-2.5 font-mono text-sm text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-color-primary-500)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--ui-color-primary-500)_20%,transparent)]"
+			class="flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] px-3.5 py-2.5 font-mono text-sm text-[var(--ui-text)] transition outline-none focus:border-[var(--ui-color-primary-500)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--ui-color-primary-500)_20%,transparent)]"
 		/>
-		<button type="button" onclick={connect} class="glow-accent rounded-full bg-[var(--ui-color-primary-500)] px-5 py-2.5 text-sm font-semibold text-[var(--ui-text-inverted)]">Connect</button>
+		<button
+			type="button"
+			onclick={connect}
+			class="glow-accent rounded-full bg-[var(--ui-color-primary-500)] px-5 py-2.5 text-sm font-semibold text-[var(--ui-text-inverted)]"
+			>Connect</button
+		>
 	</div>
 	<div class="mt-3 flex flex-wrap items-center gap-1.5">
 		<span class="mr-1 text-[11px] text-[var(--ui-text-muted)]">Suggested:</span>
 		{#each suggested as s (s)}
-			<button type="button" onclick={() => (newUrl = s)} class="cursor-pointer rounded-full border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]">{s}</button>
+			<button
+				type="button"
+				onclick={() => (newUrl = s)}
+				class="cursor-pointer rounded-full border border-[var(--ui-border-muted)] bg-[var(--interactive-hover-bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
+				>{s}</button
+			>
 		{/each}
 	</div>
 </div>

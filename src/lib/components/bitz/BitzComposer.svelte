@@ -1009,7 +1009,7 @@
 							</div>
 							<div class="flex flex-wrap items-center justify-center gap-2">
 								<span
-									class="inline-flex items-center gap-1.5 rounded-full bg-warm-500 px-4 py-2 text-[12.5px] font-bold text-white transition group-hover:brightness-110 active:scale-95"
+									class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-fill)] px-4 py-2 text-[12.5px] font-bold text-white transition group-hover:brightness-110 active:scale-95"
 								>
 									<Icon name="i-lucide-upload" class="size-4" />
 									{touchPicker ? 'Choose from device' : 'Choose file'}
@@ -1159,7 +1159,7 @@
 											<button
 												type="button"
 												onclick={retryUpload}
-												class="flex flex-1 items-center justify-center gap-1 rounded-full bg-warm-500 px-2 py-1.5 text-[11px] font-bold text-white transition hover:brightness-110 active:scale-95"
+												class="flex flex-1 items-center justify-center gap-1 rounded-full bg-[var(--brand-fill)] px-2 py-1.5 text-[11px] font-bold text-white transition hover:brightness-110 active:scale-95"
 											>
 												<Icon name="i-lucide-rotate-ccw" class="size-3.5" />
 												Retry upload
@@ -1423,7 +1423,7 @@
 								{#if tagSuggestions.length}
 									<!-- Hashtag suggestions — one tap completes the typed tag -->
 									<div class="mt-1.5 flex flex-wrap items-center gap-1">
-										<span class="text-[var(--ui-text-dimmed)]">
+										<span class="text-[var(--ui-text-muted)]">
 											<Icon name="i-lucide-hash" class="size-3" />
 											<span class="sr-only">Suggested hashtags</span>
 										</span>
@@ -1571,7 +1571,7 @@
 						title={showPow && pow > 0
 							? `Mine ${pow} bits (${powEstimateLabel(pow)}), then post — Ctrl+Enter`
 							: 'Post bitz (Ctrl+Enter)'}
-						class="flex shrink-0 items-center gap-1.5 rounded-full bg-warm-500 px-5 py-2 text-[13px] font-bold text-white shadow-[0_2px_12px_rgba(255,117,95,0.35)] transition-all hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+						class="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-fill)] px-5 py-2 text-[13px] font-bold text-white shadow-[0_2px_12px_rgba(255,117,95,0.35)] transition-all hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 					>
 						<Icon
 							name={posting || uploading

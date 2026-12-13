@@ -519,10 +519,7 @@
 							</span>
 						</span>
 						{#if i === mentionIndex}
-							<Icon
-								name="i-lucide-corner-down-left"
-								class="size-3.5 text-[var(--ui-text-muted)]"
-							/>
+							<Icon name="i-lucide-corner-down-left" class="size-3.5 text-[var(--ui-text-muted)]" />
 						{/if}
 					</button>
 				{/each}
@@ -719,7 +716,7 @@
 					type="button"
 					onclick={() => void submit()}
 					disabled={!canPost}
-					class="grid size-8 shrink-0 place-items-center rounded-full bg-primary-500 text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:pointer-events-none disabled:opacity-40"
+					class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:pointer-events-none disabled:opacity-40"
 					aria-label={posting
 						? postPhase === 'mining'
 							? 'Mining reply'

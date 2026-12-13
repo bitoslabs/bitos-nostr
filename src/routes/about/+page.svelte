@@ -60,7 +60,7 @@
 	>
 		{version}
 	</p>
-	<p class="mt-2 text-[12px] font-medium text-[var(--ui-text-dimmed)]">Launches {launchDate}</p>
+	<p class="mt-2 text-[12px] font-medium text-[var(--ui-text-muted)]">Launches {launchDate}</p>
 	<p class="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--ui-text-muted)]">
 		A <strong class="text-[var(--ui-text)]">local-first</strong> social client for the
 		<strong class="text-[var(--ui-text)]">Nostr</strong> protocol. Your keys never leave your device —
@@ -69,7 +69,7 @@
 	<div class="mt-6 flex flex-wrap items-center justify-center gap-2.5">
 		<a
 			href="/"
-			class="inline-flex items-center gap-2 rounded-full bg-primary-500 px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+			class="inline-flex items-center gap-2 rounded-full bg-[var(--accent-fill)] px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 		>
 			<Icon name="i-lucide-arrow-right" class="size-4" />
 			Open BitOS
@@ -145,13 +145,13 @@
 			<p class="mt-1 text-[13px] leading-relaxed text-[var(--ui-text-muted)]">
 				BitOS is open source. Read the code, run it yourself, or contribute on GitHub.
 			</p>
-			<p class="mt-2 text-[12px] text-[var(--ui-text-dimmed)]">Public launch: {launchDate}</p>
+			<p class="mt-2 text-[12px] text-[var(--ui-text-muted)]">Public launch: {launchDate}</p>
 		</div>
 		<a
 			href="https://github.com/bitoslabs/bitos-nostr"
 			target="_blank"
 			rel="noreferrer"
-			class="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary-500 px-4 py-2 text-[12.5px] font-bold text-white transition hover:bg-primary-600"
+			class="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 py-2 text-[12.5px] font-bold text-white transition hover:bg-primary-600"
 		>
 			<Icon name="i-lucide-github" class="size-4" />
 			bitoslabs/bitos-svelte
@@ -163,8 +163,8 @@
 <section class="mt-10 rounded-2xl bg-[var(--ui-bg-muted)] p-5 text-center">
 	<p class="text-[13px] text-[var(--ui-text-muted)]">
 		By using BitOS you agree to our
-		<a href="/terms" class="font-bold text-primary-500 hover:underline">Terms</a>
+		<a href="/terms" class="font-bold text-[var(--ui-link)] hover:underline">Terms</a>
 		and
-		<a href="/privacy" class="font-bold text-primary-500 hover:underline">Privacy Policy</a>.
+		<a href="/privacy" class="font-bold text-[var(--ui-link)] hover:underline">Privacy Policy</a>.
 	</p>
 </section>

@@ -736,7 +736,7 @@
 												openPackView = pack.eventId;
 											}}
 											title="Open this pack's emojis"
-											class="h-8 shrink-0 rounded-full bg-primary-500 px-3 text-[11.5px] font-bold text-white transition hover:bg-primary-600"
+											class="h-8 shrink-0 rounded-full bg-[var(--accent-fill)] px-3 text-[11.5px] font-bold text-white transition hover:bg-primary-600"
 										>
 											Open
 										</button>
@@ -756,7 +756,7 @@
 										<button
 											type="button"
 											onclick={() => install(pack)}
-											class="flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary-500 px-3 text-[11.5px] font-bold text-white transition hover:bg-primary-600"
+											class="flex h-8 shrink-0 items-center gap-1 rounded-full bg-[var(--accent-fill)] px-3 text-[11.5px] font-bold text-white transition hover:bg-primary-600"
 										>
 											<Icon name="i-lucide-download" class="size-3.5" />
 											Install
@@ -1005,7 +1005,7 @@
 							onclick={() => void publishPack()}
 							disabled={!canExport || publishing}
 							title="Sign + publish a kind-30030 pack to your write relays"
-							class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary-500 text-[12.5px] font-bold text-white transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+							class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-fill)] text-[12.5px] font-bold text-white transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							<Icon
 								name={publishing ? 'i-lucide-loader-circle' : 'i-lucide-send'}

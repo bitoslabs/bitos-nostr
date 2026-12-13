@@ -129,12 +129,12 @@
 		     brightens to primary on hover/keyboard. -->
 		<Icon
 			name="i-lucide-corner-down-right"
-			class="mt-0.5 size-3.5 shrink-0 text-[var(--ui-text-dimmed)] transition-colors group-hover:text-[var(--ui-color-primary-500)] group-focus-visible:text-[var(--ui-color-primary-500)]"
+			class="mt-0.5 size-3.5 shrink-0 text-[var(--ui-text-muted)] transition-colors group-hover:text-[var(--ui-color-primary-500)] group-focus-visible:text-[var(--ui-color-primary-500)]"
 		/>
 
 		<div class="min-w-0 flex-1 py-0.5">
 			<div
-				class="flex min-w-0 items-center gap-1.5 text-[11px] leading-none text-[var(--ui-text-dimmed)]"
+				class="flex min-w-0 items-center gap-1.5 text-[11px] leading-none text-[var(--ui-text-muted)]"
 			>
 				{#if isMe}
 					<span class="font-bold text-[var(--ui-text-muted)]">Your note</span>
@@ -152,7 +152,7 @@
 					{excerpt}
 				</p>
 			{:else}
-				<p class="mt-1 text-[12px] text-[var(--ui-text-dimmed)] italic">
+				<p class="mt-1 text-[12px] text-[var(--ui-text-muted)] italic">
 					{#if thumb}Media post{:else}No text{/if}
 				</p>
 			{/if}
@@ -207,7 +207,7 @@
 	<a
 		{href}
 		onclick={open}
-		class="mt-2 inline-flex items-center gap-1.5 rounded-lg px-1 py-0.5 text-[11px] font-semibold text-[var(--ui-text-dimmed)] transition-colors hover:text-primary-500"
+		class="mt-2 inline-flex items-center gap-1.5 rounded-lg px-1 py-0.5 text-[11px] font-semibold text-[var(--ui-text-muted)] transition-colors hover:text-primary-500"
 	>
 		<Icon name="i-lucide-file-text" class="size-3.5" />
 		Note unavailable
