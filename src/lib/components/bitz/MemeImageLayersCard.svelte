@@ -98,7 +98,7 @@
 			onclick={onAdd}
 			disabled={busy || layers.length >= MAX_IMAGE_OVERLAYS}
 			title="Add an image layer"
-			class="flex h-6.5 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-2.5 text-[10.5px] font-bold text-[var(--tone-warning-text)] transition hover:bg-warm-500/20 disabled:opacity-40"
+			class="flex h-6.5 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-2.5 text-[10.5px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-40"
 		>
 			<Icon name="i-lucide-plus" class="size-3" />
 			Add
@@ -110,7 +110,7 @@
 			type="button"
 			onclick={onAdd}
 			disabled={busy}
-			class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ui-border-accented)] px-2 py-3 text-[11px] font-semibold text-[var(--ui-text-muted)] transition hover:border-warm-500/50 hover:bg-warm-500/5 hover:text-warm-600 disabled:opacity-40"
+			class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ui-border-accented)] px-2 py-3 text-[11px] font-semibold text-[var(--ui-text-muted)] transition hover:border-warm-500/50 hover:bg-warm-500/5 hover:text-[var(--brand-text)] disabled:opacity-40"
 		>
 			<Icon name="i-lucide-image-plus" class="size-4" />
 			Drop a PNG, GIF, WebP or SVG sticker onto the meme

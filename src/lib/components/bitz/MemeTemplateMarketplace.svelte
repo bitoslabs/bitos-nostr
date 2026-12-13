@@ -91,7 +91,7 @@
 								onclick={() => {
 									void templateMarketplace.importUnlocked(t).then(() => onImport?.(t.eventId));
 								}}
-								class="flex items-center gap-1 rounded-full bg-warm-500/15 px-2.5 py-1 text-[11px] font-bold text-warm-600 transition hover:bg-warm-500/25 active:scale-[0.98]"
+								class="flex items-center gap-1 rounded-full bg-warm-500/15 px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/25 active:scale-[0.98]"
 							>
 								<Icon name="i-lucide-plus" class="size-3.5" />
 								Use
@@ -112,7 +112,7 @@
 								onclick={() => {
 									void templateMarketplace.importUnlocked(t).then(() => onImport?.(t.eventId));
 								}}
-								class="flex items-center gap-1 rounded-full bg-warm-500/15 px-2.5 py-1 text-[11px] font-bold text-warm-600 transition hover:bg-warm-500/25 active:scale-[0.98]"
+								class="flex items-center gap-1 rounded-full bg-warm-500/15 px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/25 active:scale-[0.98]"
 							>
 								<Icon name="i-lucide-plus" class="size-3.5" />
 								Free

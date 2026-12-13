@@ -334,7 +334,7 @@
 				title={zoomed ? 'Show the whole sound' : 'Zoom into the trim — scroll to pan'}
 				class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold transition {dark
 					? 'bg-white/10 text-white/70'
-					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'} hover:text-warm-600"
+					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'} hover:text-[var(--brand-text)]"
 			>
 				{zoomed ? 'All' : 'Zoom'}
 			</button>
@@ -345,7 +345,7 @@
 				onclick={resetTrim}
 				disabled={busy}
 				title="Play the whole sound again"
-				class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold transition hover:text-warm-600 disabled:opacity-40 {dark
+				class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold transition hover:text-[var(--brand-text)] disabled:opacity-40 {dark
 					? 'bg-white/10 text-white/70'
 					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 			>

@@ -74,7 +74,7 @@
 	}
 
 	const rowActionClass =
-		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600';
+		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]';
 </script>
 
 <div class="flex flex-col gap-3">
@@ -177,7 +177,7 @@
 									</span>
 									{#if isCurrent}
 										<span
-											class="shrink-0 rounded-full bg-warm-500/15 px-1 py-px text-[9px] font-bold text-warm-600"
+											class="shrink-0 rounded-full bg-warm-500/15 px-1 py-px text-[9px] font-bold text-[var(--brand-text)]"
 										>
 											Editing
 										</span>

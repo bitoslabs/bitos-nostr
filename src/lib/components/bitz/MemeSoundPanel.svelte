@@ -125,7 +125,7 @@
 			Sound
 			{#if cues.length}
 				<span
-					class="rounded-full bg-warm-500/15 px-1.5 font-mono text-[10px] font-bold text-warm-600 normal-case"
+					class="rounded-full bg-warm-500/15 px-1.5 font-mono text-[10px] font-bold text-[var(--brand-text)] normal-case"
 				>
 					{cues.length}
 				</span>
@@ -215,7 +215,7 @@
 				onclick={onSyncCaptions}
 				disabled={busy}
 				title="Each caption appears with its own sound cue"
-				class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-captions" class="size-3.5" />
 				Sync captions

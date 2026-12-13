@@ -129,7 +129,7 @@
 			width="auto"
 			label="Export settings"
 			triggerClass="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-			triggerActiveClass="bg-warm-500/15 text-warm-600"
+			triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 		>
 			{#snippet trigger()}
 				<Icon name="i-lucide-sliders-horizontal" class="size-4" />
@@ -236,7 +236,7 @@
 			onclick={onExport}
 			disabled={!mediaLoaded || busy}
 			title={`Render and download as ${outputFormatLabel} — same output as publishing`}
-			class="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] px-3 text-[13px] font-bold whitespace-nowrap text-[var(--ui-text)] transition hover:border-warm-500/50 hover:bg-warm-500/10 hover:text-warm-600 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-4"
+			class="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] px-3 text-[13px] font-bold whitespace-nowrap text-[var(--ui-text)] transition hover:border-warm-500/50 hover:bg-warm-500/10 hover:text-[var(--brand-text)] active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-4"
 		>
 			<Icon name="i-lucide-download" class="size-4" />
 			<span>{exportActionLabel}</span>

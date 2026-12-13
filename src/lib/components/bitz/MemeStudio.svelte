@@ -6724,7 +6724,7 @@
 											onclick={copySelectionStyle}
 											title="Copy style (⌥⌘C)"
 											aria-label="Copy style"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]"
 										>
 											<Icon name="i-lucide-paintbrush" class="size-3.5" />
 										</button>
@@ -6734,7 +6734,7 @@
 											disabled={!copiedStyle}
 											title="Paste style (⌥⌘V)"
 											aria-label="Paste style"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-paint-bucket" class="size-3.5" />
 										</button>
@@ -6744,7 +6744,7 @@
 										onclick={duplicateSelectionGroup}
 										title="Duplicate the selection"
 										aria-label="Duplicate selection"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]"
 									>
 										<Icon name="i-lucide-copy-plus" class="size-3.5" />
 									</button>
@@ -7551,7 +7551,7 @@
 										<button
 											type="button"
 											onclick={() => openTool('ai')}
-											class="group flex flex-col items-start gap-0.5 rounded-xl border border-warm-500/30 bg-warm-500/10 px-2 py-1.5 text-left transition hover:border-warm-500/50 hover:bg-warm-500/15 active:scale-[0.98]"
+											class="group flex flex-col items-start gap-0.5 rounded-xl border border-warm-500/30 bg-warm-500/6 px-2 py-1.5 text-left transition hover:border-warm-500/50 hover:bg-warm-500/12 active:scale-[0.98]"
 										>
 											<span
 												class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
@@ -7822,7 +7822,7 @@
 										type="button"
 										disabled={busy}
 										onclick={openRecordingPreflight}
-										class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/40 hover:text-warm-600 disabled:opacity-40"
+										class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/40 hover:text-[var(--brand-text)] disabled:opacity-40"
 									>
 										<Icon name="i-lucide-circle-dot" class="size-3.5 text-red-500" /> Record performance
 									</button>
@@ -7940,7 +7940,7 @@
 													onclick={() => (drawingTool = tool as DrawingTool)}
 													aria-pressed={drawingTool === tool}
 													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingTool === tool
-														? 'bg-warm-500/15 text-warm-600'
+														? 'bg-warm-500/15 text-[var(--brand-text)]'
 														: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 													>{tool}</button
 												>
@@ -8026,7 +8026,7 @@
 												onclick={() => (drawingPressureEnabled = !drawingPressureEnabled)}
 												aria-pressed={drawingPressureEnabled}
 												class="rounded-full px-2 py-1 text-[10px] font-bold {drawingPressureEnabled
-													? 'bg-warm-500/15 text-warm-600'
+													? 'bg-warm-500/15 text-[var(--brand-text)]'
 													: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 												>Pressure</button
 											>
@@ -8035,7 +8035,7 @@
 												onclick={() => (drawWithFinger = !drawWithFinger)}
 												aria-pressed={drawWithFinger}
 												class="rounded-full px-2 py-1 text-[10px] font-bold {drawWithFinger
-													? 'bg-warm-500/15 text-warm-600'
+													? 'bg-warm-500/15 text-[var(--brand-text)]'
 													: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 												>Finger</button
 											>
@@ -8051,7 +8051,7 @@
 													aria-pressed={drawingSmoothing === smoothing}
 													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingSmoothing ===
 													smoothing
-														? 'bg-warm-500/15 text-warm-600'
+														? 'bg-warm-500/15 text-[var(--brand-text)]'
 														: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 													>{smoothing}</button
 												>
@@ -8072,7 +8072,7 @@
 														type="button"
 														disabled={busy || sfxCues.length >= 16}
 														onclick={() => addLiveSfxCue(sfx as MemeSfxId)}
-														class="rounded-md bg-[var(--ui-bg)] px-1.5 py-1.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-30"
+														class="rounded-md bg-[var(--ui-bg)] px-1.5 py-1.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:opacity-30"
 														>{sfxLabels[sfx as MemeSfxId]}</button
 													>
 												{/each}
@@ -8232,7 +8232,7 @@
 														aria-pressed={selectedDrawingGroup?.playback === playback}
 														class="rounded-full px-2 py-1 text-[10px] font-bold {selectedDrawingGroup?.playback ===
 														playback
-															? 'bg-warm-500/15 text-warm-600'
+															? 'bg-warm-500/15 text-[var(--brand-text)]'
 															: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 														>{playback}</button
 													>
@@ -8278,7 +8278,7 @@
 													type="button"
 													onclick={placeDrawingAtPlayhead}
 													title="Set drawing start to the current playhead"
-													class="rounded-full px-2 py-1 text-[10px] font-bold text-warm-600 hover:bg-warm-500/10"
+													class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--brand-text)] hover:bg-warm-500/10"
 													>Use playhead</button
 												>
 											</div>
@@ -8596,7 +8596,7 @@
 						     Mobile stacks the panes in one scroll column. -->
 					{#if remixSource}
 						<div
-							class="flex shrink-0 items-center gap-2 border-b border-warm-500/25 bg-warm-500/10 px-4 py-2 text-[12px] font-semibold text-warm-600"
+							class="flex shrink-0 items-center gap-2 border-b border-warm-500/25 bg-warm-500/10 px-4 py-2 text-[12px] font-semibold text-[var(--brand-text)]"
 						>
 							<Icon name="i-lucide-repeat" class="size-3.5 shrink-0" />
 							<span class="truncate"

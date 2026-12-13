@@ -109,8 +109,8 @@
 				onclick={() => onOpenCrop(layer.id)}
 				aria-label={`Crop layer ${index} image`}
 				title={layer.crop ? 'Edit the image crop' : 'Crop this image'}
-				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40 {layer.crop
-					? 'text-warm-600'
+				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40 {layer.crop
+					? 'text-[var(--brand-text)]'
 					: ''}"
 			>
 				<Icon name="i-lucide-crop" class="size-3.5" />
@@ -121,7 +121,7 @@
 				onclick={() => onDuplicate(layer.id)}
 				aria-label={`Duplicate layer ${index}`}
 				title="Duplicate this image layer"
-				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-copy" class="size-3.5" />
 			</button>
@@ -133,7 +133,7 @@
 				aria-pressed={layer.flipH === true}
 				title="Flip horizontally"
 				class="grid size-6 place-items-center rounded-full transition {layer.flipH
-					? 'bg-warm-500/15 text-warm-600'
+					? 'bg-warm-500/15 text-[var(--brand-text)]'
 					: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name="i-lucide-flip-horizontal-2" class="size-3.5" />
@@ -145,7 +145,7 @@
 				aria-pressed={layer.flipV === true}
 				title="Flip vertically"
 				class="grid size-6 place-items-center rounded-full transition {layer.flipV
-					? 'bg-warm-500/15 text-warm-600'
+					? 'bg-warm-500/15 text-[var(--brand-text)]'
 					: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name="i-lucide-flip-vertical-2" class="size-3.5" />
@@ -244,7 +244,7 @@
 				disabled={busy}
 				onclick={() => onArrange(layer.id, 'front')}
 				title="Bring to front — paints above every other layer"
-				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-arrow-up-to-line" class="size-3" />
 				Front
@@ -272,7 +272,7 @@
 				disabled={busy}
 				onclick={() => onArrange(layer.id, 'back')}
 				title="Send to back — paints behind every other layer"
-				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-arrow-down-to-line" class="size-3" />
 				Back

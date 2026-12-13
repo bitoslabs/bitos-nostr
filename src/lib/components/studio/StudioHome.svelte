@@ -65,7 +65,9 @@
 >
 	<header class="mb-5">
 		<h1 class="flex items-center gap-2.5 text-[22px] font-bold text-[var(--ui-text-highlighted)]">
-			<span class="grid size-10 place-items-center rounded-2xl bg-warm-500/12 text-warm-500">
+			<span
+				class="grid size-10 place-items-center rounded-2xl bg-warm-500/12 text-[var(--brand-text)]"
+			>
 				<Icon name="i-lucide-clapperboard" class="size-5.5" />
 			</span>
 			Create
@@ -346,7 +348,9 @@
 		class="mt-7 flex items-start gap-3 rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]/30 p-4"
 		aria-label="Batch tip"
 	>
-		<span class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/12 text-warm-500">
+		<span
+			class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/12 text-[var(--brand-text)]"
+		>
 			<Icon name="i-lucide-list-video" class="size-4.5" />
 		</span>
 		<div class="min-w-0">

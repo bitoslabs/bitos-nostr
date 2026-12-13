@@ -183,7 +183,7 @@
 										class="rounded-full bg-primary-500/10 px-2 py-0.5 text-[10px] font-bold text-[var(--ui-link)]"
 										>{DESTINATIONS.find((item) => item.id === id)?.label}</span
 									>{/each}{#if sensitive}<span
-										class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-[var(--tone-warning-text)]"
+										class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-[var(--brand-text)]"
 										>Sensitive</span
 									>{/if}
 							</div>
@@ -333,7 +333,7 @@
 						onclick={() => (sensitive = !sensitive)}
 						aria-pressed={sensitive}
 						class="flex items-start gap-2 rounded-xl border p-3 text-left {sensitive
-							? 'border-warm-500 bg-warm-500/10 text-[var(--tone-warning-text)]'
+							? 'border-warm-500 bg-warm-500/10 text-[var(--brand-text)]'
 							: 'border-[var(--ui-border-muted)]'}"
 						><Icon name="i-lucide-eye-off" class="mt-0.5 size-4" /><span
 							><span class="block text-[12px] font-bold">Sensitive content</span><span

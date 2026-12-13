@@ -546,7 +546,7 @@
 						>
 							<span
 								class="grid size-5 shrink-0 place-items-center rounded-full border transition {sensitive
-									? 'border-warm-500 bg-warm-500/15 text-warm-500'
+									? 'border-warm-500 bg-warm-500/15 text-[var(--brand-text)]'
 									: 'border-[var(--ui-border-accented)] text-transparent'}"
 							>
 								<Icon name="i-lucide-check" class="size-3.5" />

@@ -257,7 +257,7 @@
 			>
 				<span
 					class="hex-clip grid size-9 shrink-0 place-items-center rounded-[var(--ui-radius-sm)] {walletLive
-						? 'bg-warm-500/15 text-warm-500'
+						? 'bg-warm-500/15 text-[var(--brand-text)]'
 						: 'bg-primary-500/10 text-primary-500'}"
 				>
 					<Icon name="i-lucide-zap" class="size-[18px]" />

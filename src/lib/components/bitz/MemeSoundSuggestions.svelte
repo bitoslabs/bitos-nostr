@@ -70,7 +70,7 @@
 						class="grid size-7 shrink-0 place-items-center rounded-full {group.intensity === 'chaos'
 							? 'bg-[var(--tone-error)]/15 text-[var(--tone-error-text)]'
 							: group.intensity === 'funny'
-								? 'bg-warm-500/15 text-warm-600'
+								? 'bg-warm-500/15 text-[var(--brand-text)]'
 								: 'bg-primary-500/10 text-primary-600'}"
 					>
 						<Icon
@@ -108,7 +108,7 @@
 						class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-[var(--ui-bg-muted)]"
 					>
 						<span
-							class="grid size-7 shrink-0 place-items-center rounded-full bg-warm-500/15 text-warm-600"
+							class="grid size-7 shrink-0 place-items-center rounded-full bg-warm-500/15 text-[var(--brand-text)]"
 						>
 							<Icon name={tpl?.icon ?? 'i-lucide-sparkles'} class="size-4" />
 						</span>

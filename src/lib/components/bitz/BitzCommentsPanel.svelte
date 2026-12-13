@@ -420,7 +420,7 @@
 										<button
 											type="button"
 											onclick={() => zapComment(comment)}
-											class="inline-flex items-center gap-1 transition hover:text-warm-500"
+											class="inline-flex items-center gap-1 transition hover:text-[var(--brand-text)]"
 											aria-label="Zap sats to this comment"
 										>
 											<Icon name="i-lucide-zap" class="size-3 fill-current" />

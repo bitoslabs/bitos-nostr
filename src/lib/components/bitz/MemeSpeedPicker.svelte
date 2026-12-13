@@ -65,7 +65,7 @@
 			<button
 				type="button"
 				onclick={onEnableTimeline}
-				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20"
 			>
 				<Icon name="i-lucide-timer" class="size-4" />
 				Enable timeline
@@ -77,7 +77,7 @@
 					type="button"
 					disabled={busy || !timelineActive || windows.length >= MAX_SPEED_WINDOWS}
 					onclick={() => onAdd(r, Math.round(stageSeconds * 1000))}
-					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 font-mono text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-50"
+					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 font-mono text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-50"
 					title={r < 1 ? `Slow-mo ${r}×` : `Speed-up ${r}×`}
 				>
 					{r}×
@@ -97,7 +97,7 @@
 							<span
 								class="font-mono text-[11.5px] font-bold {win.rate < 1
 									? 'text-sky-500'
-									: 'text-warm-600'}"
+									: 'text-[var(--brand-text)]'}"
 							>
 								{win.rate}×
 							</span>
@@ -113,7 +113,7 @@
 								class="grid size-5 place-items-center rounded-full font-mono text-[9.5px] font-bold transition {win.rate ===
 								r
 									? 'bg-[var(--brand-fill)] text-white'
-									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-warm-600'}"
+									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--brand-text)]'}"
 							>
 								{r}
 							</button>
@@ -148,13 +148,15 @@
 		width="auto"
 		label="Speed ramps"
 		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-		triggerActiveClass="bg-warm-500/15 text-warm-600"
+		triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 	>
 		{#snippet trigger()}
 			<Icon name="i-lucide-gauge" class="size-3.5" />
 			Speed
 			{#if windows.length}
-				<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
+				<span
+					class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-[var(--brand-text)]"
+				>
 					{windows.length}
 				</span>
 			{/if}

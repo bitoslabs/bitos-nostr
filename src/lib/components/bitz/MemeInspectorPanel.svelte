@@ -264,7 +264,7 @@
 	/>
 	{#if !videoMemeSupported}
 		<p
-			class="flex items-center gap-1.5 rounded-lg bg-warm-500/10 px-2.5 py-2 text-[11.5px] font-semibold text-warm-500"
+			class="flex items-center gap-1.5 rounded-lg bg-warm-500/10 px-2.5 py-2 text-[11.5px] font-semibold text-[var(--brand-text)]"
 		>
 			<Icon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />
 			This browser can't export video memes — try Chrome/Edge, or start from a picture.

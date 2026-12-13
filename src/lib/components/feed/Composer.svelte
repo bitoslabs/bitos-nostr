@@ -830,7 +830,7 @@
 					disabled={uploading || posting}
 					title="Create a bitz — short video or picture for the Bitz feed"
 					aria-label="Create a bitz"
-					class="grid size-9 place-items-center rounded-full text-warm-500 transition hover:bg-warm-500/10 hover:text-warm-500 disabled:pointer-events-none disabled:opacity-40"
+					class="grid size-9 place-items-center rounded-full text-[var(--brand-text)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:pointer-events-none disabled:opacity-40"
 				>
 					<Icon name="i-lucide-circle-play" class="size-[18px]" />
 				</button>
@@ -841,7 +841,7 @@
 					disabled={uploading || posting}
 					title="Make a meme — captioned picture or video, post as bitz or story"
 					aria-label="Make a meme"
-					class="grid size-9 place-items-center rounded-full text-warm-500 transition hover:bg-warm-500/10 hover:text-warm-500 disabled:pointer-events-none disabled:opacity-40"
+					class="grid size-9 place-items-center rounded-full text-[var(--brand-text)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:pointer-events-none disabled:opacity-40"
 				>
 					<Icon name="i-lucide-laugh" class="size-[18px]" />
 				</button>
@@ -851,7 +851,7 @@
 					width="auto"
 					class="w-72 max-w-[80vw] p-0 sm:w-80"
 					label="Pick a GIF"
-					triggerClass="grid size-9 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-warm-500"
+					triggerClass="grid size-9 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--brand-text)]"
 					triggerActiveClass="bg-primary-500/10 text-primary-600"
 				>
 					{#snippet trigger()}
@@ -932,7 +932,7 @@
 					aria-pressed={sensitive}
 					title="Mark as sensitive content"
 					class="grid size-9 place-items-center rounded-full transition {sensitive
-						? 'bg-warm-500/15 text-warm-500'
+						? 'bg-warm-500/15 text-[var(--brand-text)]'
 						: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 				>
 					<Icon name="i-lucide-eye-off" class="size-[18px]" />

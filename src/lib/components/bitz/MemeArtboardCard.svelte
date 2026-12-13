@@ -153,7 +153,7 @@
 			disabled={busy}
 			onclick={() => (customizeOpen = !customizeOpen)}
 			aria-expanded={customizeOpen}
-			class="flex shrink-0 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-40"
+			class="flex shrink-0 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:opacity-40"
 		>
 			<Icon
 				name={customizeOpen ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'}

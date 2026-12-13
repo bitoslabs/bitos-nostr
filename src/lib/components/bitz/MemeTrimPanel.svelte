@@ -90,7 +90,7 @@
 				<Icon name="i-lucide-timer" class="size-3.5" />
 				Length
 			</p>
-			<p class="text-[11px] font-bold text-warm-600 tabular-nums">
+			<p class="text-[11px] font-bold text-[var(--brand-text)] tabular-nums">
 				{formatDuration(activeLength)}
 				{#if loops}· loops ×{Math.ceil(activeLength / durationSec)}{/if}
 			</p>
@@ -175,7 +175,7 @@
 				<Icon name="i-lucide-scissors" class="size-3.5" />
 				Trim &amp; speed
 			</p>
-			<p class="text-[11px] font-bold text-warm-600 tabular-nums">
+			<p class="text-[11px] font-bold text-[var(--brand-text)] tabular-nums">
 				{formatDuration(trimDurationSec)} @ {rate}× → {formatDuration(exportDurationSec)}
 			</p>
 		</div>
@@ -265,7 +265,7 @@
 					disabled={busy}
 					onclick={onPreviewCut}
 					title="Preview the trimmed window at speed"
-					class="h-8 rounded-lg bg-warm-500/10 px-2.5 text-[11px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-40"
+					class="h-8 rounded-lg bg-warm-500/10 px-2.5 text-[11px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-40"
 				>
 					<Icon name="i-lucide-play" class="mr-1 inline size-3" />
 					Preview cut

@@ -1100,7 +1100,7 @@
 								{nameForRoster(pk)}
 							</a>
 							<span
-								class="grid size-5 shrink-0 place-items-center rounded-full bg-warm-500/15 text-warm-500"
+								class="grid size-5 shrink-0 place-items-center rounded-full bg-warm-500/15 text-[var(--brand-text)]"
 								title="Admin"
 							>
 								<Icon name="i-lucide-crown" class="size-3" />

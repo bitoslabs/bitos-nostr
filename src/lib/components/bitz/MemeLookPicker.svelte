@@ -65,7 +65,7 @@
 						aria-pressed={lookId === look.id}
 						class="flex h-8 items-center justify-center rounded-lg border text-[11.5px] font-bold transition {lookId ===
 						look.id
-							? 'border-warm-500 bg-warm-500/15 text-warm-600'
+							? 'border-warm-500 bg-warm-500/15 text-[var(--brand-text)]'
 							: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:border-warm-500/40 hover:text-[var(--ui-text)]'}"
 					>
 						{look.label}
@@ -177,13 +177,15 @@
 		width="auto"
 		label="Pick a look"
 		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-		triggerActiveClass="bg-warm-500/15 text-warm-600"
+		triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 	>
 		{#snippet trigger()}
 			<Icon name="i-lucide-sparkles" class="size-3.5" />
 			Look
 			{#if current && current.id !== 'none'}
-				<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
+				<span
+					class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-[var(--brand-text)]"
+				>
 					{current.label}
 				</span>
 			{/if}

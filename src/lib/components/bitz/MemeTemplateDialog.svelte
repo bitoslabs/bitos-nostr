@@ -89,7 +89,7 @@
 					class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {categoryId ===
 					category.id
 						? 'bg-[var(--brand-fill)] text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/15 hover:text-warm-600'}"
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/15 hover:text-[var(--brand-text)]'}"
 				>
 					{#if category.icon}<Icon name={category.icon} class="size-3.5" />{/if}
 					{category.label}

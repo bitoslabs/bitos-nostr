@@ -608,7 +608,7 @@
 					width="auto"
 					class="w-72 max-w-[80vw] p-0 sm:w-80"
 					label="Pick a GIF"
-					triggerClass="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-warm-500"
+					triggerClass="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--brand-text)]"
 					triggerActiveClass="bg-primary-500/10 text-primary-600"
 				>
 					{#snippet trigger()}

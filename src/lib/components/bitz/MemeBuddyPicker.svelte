@@ -103,7 +103,7 @@
 		width="auto"
 		label="Bitz Buddy"
 		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-		triggerActiveClass="bg-warm-500/15 text-warm-600"
+		triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 	>
 		{#snippet trigger()}
 			<span class="text-[13px] leading-none">🪙</span>

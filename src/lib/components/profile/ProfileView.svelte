@@ -673,7 +673,7 @@
 					{/if}
 					{#if lightning}
 						<span
-							class="inline-flex items-center gap-1 rounded-full bg-warm-500/10 px-2 py-0.5 text-[11px] font-bold text-warm-600 dark:text-warm-400"
+							class="inline-flex items-center gap-1 rounded-full bg-warm-500/10 px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)] dark:text-warm-400"
 						>
 							<Icon name="i-lucide-zap" class="size-3" />
 							Lightning
@@ -792,7 +792,7 @@
 				<div class="flex items-center justify-between gap-3">
 					<div class="flex items-center gap-2">
 						<span
-							class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-warm-600 dark:text-warm-400"
+							class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-[var(--brand-text)] dark:text-warm-400"
 						>
 							<Icon name="i-lucide-sparkles" class="size-4" />
 						</span>
@@ -889,7 +889,7 @@
 			<div class="post-card mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
 				<div class="flex items-center gap-2 text-[12.5px] text-[var(--ui-text-muted)]">
 					<span
-						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-warm-600 dark:text-warm-400"
+						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-[var(--brand-text)] dark:text-warm-400"
 					>
 						<Icon name="i-lucide-heart" class="size-4" />
 					</span>
@@ -897,7 +897,7 @@
 				</div>
 				<div class="flex items-center gap-2 text-[12.5px] text-[var(--ui-text-muted)]">
 					<span
-						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-warm-600 dark:text-warm-400"
+						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-[var(--brand-text)] dark:text-warm-400"
 					>
 						<Icon name="i-lucide-zap" class="size-4" />
 					</span>

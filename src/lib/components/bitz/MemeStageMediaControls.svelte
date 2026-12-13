@@ -59,7 +59,7 @@
 			onclick={onQueue}
 			disabled={busy}
 			title="Queue more clips — each publish loads the next one"
-			class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+			class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 		>
 			<Icon name="i-lucide-list-video" class="size-3" /> Queue clips
 		</button>
@@ -78,7 +78,7 @@
 			class="w-72 max-w-[80vw] p-0 sm:w-80"
 			label="Swap the base GIF from the library"
 			triggerClass="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
-			triggerActiveClass="bg-warm-500/15 text-warm-600"
+			triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 		>
 			{#snippet trigger()}<Icon name="iconoven:gif" class="size-3" /> GIFs {#if staging}<Icon
 						name="i-lucide-loader-circle"
@@ -94,7 +94,7 @@
 			disabled={busy}
 			aria-pressed={keepLayout}
 			class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition disabled:opacity-40 {keepLayout
-				? 'bg-warm-500/15 text-warm-600'
+				? 'bg-warm-500/15 text-[var(--brand-text)]'
 				: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 			title="Keep captions, image layers and sound cues when the base media changes"
 		>
@@ -123,7 +123,7 @@
 			onclick={onNew}
 			disabled={busy}
 			title="Clear everything and start a new meme"
-			class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--tone-warning-text)] transition hover:bg-warm-500/15 disabled:opacity-40"
+			class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/15 disabled:opacity-40"
 			><Icon name="i-lucide-file-plus" class="size-3" /> New</button
 		>
 	</div>
@@ -146,7 +146,7 @@
 		/>
 		<button
 			type="submit"
-			class="flex h-8 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-3 text-[11px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-50"
+			class="flex h-8 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-3 text-[11px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-50"
 			disabled={urlBusy || !url.trim()}
 			><Icon
 				name={urlBusy ? 'i-lucide-loader-circle' : 'i-lucide-check'}

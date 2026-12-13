@@ -594,7 +594,7 @@
 					? 'Preview sound on — source audio + cue sounds'
 					: 'Preview sound off — tap to hear source audio + cue sounds'}
 				class="grid size-6 shrink-0 place-items-center rounded-full transition {soundOn
-					? 'bg-warm-500/15 text-warm-600'
+					? 'bg-warm-500/15 text-[var(--brand-text)]'
 					: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name={soundOn ? 'i-lucide-volume-2' : 'i-lucide-volume-x'} class="size-3.5" />

@@ -918,7 +918,7 @@
 					class="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--ui-border-muted)] px-4"
 				>
 					<span
-						class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/12 text-[var(--tone-warning-text)]"
+						class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/12 text-[var(--brand-text)]"
 					>
 						<Icon name="i-lucide-circle-play" class="size-5" />
 					</span>
@@ -995,7 +995,7 @@
 							ondrop={onDrop}
 						>
 							<span
-								class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-[var(--tone-warning-text)] transition group-hover:scale-105"
+								class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-[var(--brand-text)] transition group-hover:scale-105"
 							>
 								<Icon name="i-lucide-clapperboard" class="size-8" />
 							</span>
@@ -1021,7 +1021,7 @@
 											e.stopPropagation();
 											cameraInput?.click();
 										}}
-										class="inline-flex items-center gap-1.5 rounded-full border border-warm-500/50 bg-warm-500/10 px-4 py-2 text-[12.5px] font-bold text-[var(--tone-warning-text)] transition active:scale-95"
+										class="inline-flex items-center gap-1.5 rounded-full border border-warm-500/50 bg-warm-500/10 px-4 py-2 text-[12.5px] font-bold text-[var(--brand-text)] transition active:scale-95"
 									>
 										<Icon name="i-lucide-video" class="size-4" />
 										Record
@@ -1181,7 +1181,7 @@
 							<div class="mt-2 flex flex-wrap items-center gap-1.5">
 								{#if kindInfo}
 									<span
-										class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--tone-warning-text)]"
+										class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--brand-text)]"
 									>
 										<Icon name="i-lucide-shape" class="size-3" />
 										kind {kindInfo.kind}
@@ -1363,7 +1363,7 @@
 												type="button"
 												onclick={captureCover}
 												disabled={coverUploading || posting}
-												class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2.5 py-1 text-[10.5px] font-bold text-[var(--tone-warning-text)] transition hover:bg-warm-500/20 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+												class="inline-flex items-center gap-1 rounded-full bg-warm-500/12 px-2.5 py-1 text-[10.5px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 											>
 												<Icon
 													name={coverUploading ? 'i-lucide-loader-circle' : 'i-lucide-camera'}
@@ -1447,7 +1447,7 @@
 									aria-pressed={sensitive}
 									title="Mark as sensitive content"
 									class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold transition {sensitive
-										? 'bg-warm-500/15 text-[var(--tone-warning-text)]'
+										? 'bg-warm-500/15 text-[var(--brand-text)]'
 										: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 								>
 									<Icon name="i-lucide-eye-off" class="size-4" />
@@ -1629,7 +1629,7 @@
 					class="surface-card w-full max-w-xs rounded-2xl p-5 text-center shadow-2xl shadow-black/30"
 				>
 					<span
-						class="mx-auto grid size-12 place-items-center rounded-2xl bg-warm-500/12 text-[var(--tone-warning-text)]"
+						class="mx-auto grid size-12 place-items-center rounded-2xl bg-warm-500/12 text-[var(--brand-text)]"
 					>
 						<Icon name="i-lucide-trash-2" class="size-6" />
 					</span>

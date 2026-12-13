@@ -33,7 +33,7 @@
 
 	const tones = {
 		gradient: 'border-primary-500/25 from-primary-500/20 to-warm-500/15 text-primary-500',
-		warm: 'border-warm-500/30 from-warm-500/25 to-warm-500/10 text-warm-600'
+		warm: 'border-warm-500/30 from-warm-500/25 to-warm-500/10 text-[var(--brand-text)]'
 	} as const;
 	const hovers = {
 		gradient: 'group-hover:from-primary-500/30 group-hover:to-warm-500/20',

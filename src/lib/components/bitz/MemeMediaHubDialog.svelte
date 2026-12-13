@@ -499,7 +499,7 @@
 						type="button"
 						onclick={addCustom}
 						title="Add this emoji as a sticker"
-						class="grid size-9 shrink-0 place-items-center rounded-full bg-warm-500/12 text-warm-500 transition hover:bg-warm-500/20 active:scale-95"
+						class="grid size-9 shrink-0 place-items-center rounded-full bg-warm-500/12 text-[var(--brand-text)] transition hover:bg-warm-500/20 active:scale-95"
 					>
 						<Icon name="i-lucide-plus" class="size-4" />
 					</button>

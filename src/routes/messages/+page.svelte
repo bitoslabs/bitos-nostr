@@ -3967,7 +3967,7 @@
 							<button
 								type="button"
 								onclick={addEmoji}
-								class="text-[var(--ui-text-muted)] transition hover:text-warm-500"
+								class="text-[var(--ui-text-muted)] transition hover:text-[var(--brand-text)]"
 								aria-label="Add emoji"
 							>
 								<Icon name="i-lucide-smile" class="size-[18px]" />

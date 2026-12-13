@@ -86,7 +86,7 @@
 						<span class="truncate">{labelFor(cue)}</span>
 						{#if cue.durationMs}
 							<span
-								class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-warm-600"
+								class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-[var(--brand-text)]"
 							>
 								{(cue.durationMs / 1000).toFixed(2)}s
 							</span>
@@ -98,7 +98,7 @@
 							disabled={busy || !timelineActive}
 							title="Jump the playhead to this cue"
 							onclick={() => onSeek(cue.atMs / 1000)}
-							class="rounded-full bg-[var(--ui-bg-muted)] px-1.5 py-px font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+							class="rounded-full bg-[var(--ui-bg-muted)] px-1.5 py-px font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 						>
 							@ {formatDuration(cue.atMs / 1000)}
 						</button>

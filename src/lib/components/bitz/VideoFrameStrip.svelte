@@ -152,7 +152,7 @@
 			disabled={busy || !safeDuration}
 			title="Use the frame at the playhead as the video's cover image"
 			onclick={() => onPickPoster(playheadSec)}
-			class="flex items-center gap-1 rounded-full bg-warm-500/10 px-2 py-0.5 text-[10.5px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-40"
+			class="flex items-center gap-1 rounded-full bg-warm-500/10 px-2 py-0.5 text-[10.5px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-40"
 		>
 			{#if posterUrl}
 				<img src={posterUrl} alt="Staged poster frame" class="h-4 w-7 rounded-sm object-cover" />

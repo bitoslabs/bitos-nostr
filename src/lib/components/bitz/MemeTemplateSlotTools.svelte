@@ -103,7 +103,7 @@
 	const rowClass =
 		'group flex items-center gap-0.5 rounded-lg px-1 py-1 transition hover:bg-[var(--ui-bg-muted)]';
 	const actionIconClass =
-		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-500';
+		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]';
 </script>
 
 <div class="flex flex-col gap-3">
@@ -138,7 +138,7 @@
 			disabled={busy || !overlays.length}
 			aria-pressed={showTemplateSave}
 			class="flex h-9 items-center justify-center gap-1.5 rounded-xl border px-2 text-[11.5px] font-bold transition disabled:opacity-40 {showTemplateSave
-				? 'border-warm-500/50 bg-warm-500/12 text-warm-600'
+				? 'border-warm-500/50 bg-warm-500/12 text-[var(--brand-text)]'
 				: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 		>
 			<Icon name="i-lucide-bookmark-plus" class="size-3.5" />
@@ -414,7 +414,7 @@
 					onclick={() => (listingCategory = cat.id)}
 					class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {listingCategory ===
 					cat.id
-						? 'bg-warm-500/20 text-warm-600'
+						? 'bg-warm-500/20 text-[var(--brand-text)]'
 						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/10'}"
 				>
 					{cat.label}

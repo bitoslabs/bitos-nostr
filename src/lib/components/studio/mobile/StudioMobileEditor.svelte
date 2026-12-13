@@ -6060,7 +6060,7 @@
 						}}
 						disabled={overlays.length < 2}
 						aria-label="Apply this look to all captions"
-						class="flex-1 rounded-full bg-warm-500/15 py-2.5 text-[12px] font-bold text-warm-500 transition active:scale-[0.98] disabled:opacity-40"
+						class="flex-1 rounded-full bg-warm-500/15 py-2.5 text-[12px] font-bold text-[var(--brand-text)] transition active:scale-[0.98] disabled:opacity-40"
 					>
 						All captions
 					</button>
@@ -6202,7 +6202,7 @@
 				{#if !layerAssets.isAnimatedSource(layerEditing.src)}
 					<div class="rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
 						<div class="flex items-center gap-2">
-							<Icon name="i-lucide-wand-2" class="size-4 shrink-0 text-warm-600" />
+							<Icon name="i-lucide-wand-2" class="size-4 shrink-0 text-[var(--brand-text)]" />
 							<span
 								class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 							>
@@ -6420,7 +6420,7 @@
 		{#if duration > 0}
 			<div class="flex flex-col gap-4">
 				<p
-					class="text-center font-mono text-[13px] text-warm-600 tabular-nums"
+					class="text-center font-mono text-[13px] text-[var(--brand-text)] tabular-nums"
 					title="In / out timecode at {exportSettings.fps}fps"
 				>
 					{formatTimecode(trimStart, exportSettings.fps)} —
@@ -6883,7 +6883,7 @@
 			<button
 				type="button"
 				onclick={() => soundIO.stopPreview()}
-				class="self-start rounded-full border border-[var(--ui-border-muted)] px-3 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:border-warm-500/60 hover:text-warm-600"
+				class="self-start rounded-full border border-[var(--ui-border-muted)] px-3 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:border-warm-500/60 hover:text-[var(--brand-text)]"
 			>
 				<Icon name="i-lucide-square" class="mr-1 inline size-3" /> Stop sound preview
 			</button>
@@ -7544,7 +7544,7 @@
 							title="{tpl.label} — {tpl.hint}"
 							class="flex flex-col items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] px-1 py-2.5 transition active:scale-90"
 						>
-							<Icon name={tpl.icon} class="size-5 text-warm-600" />
+							<Icon name={tpl.icon} class="size-5 text-[var(--brand-text)]" />
 							<span class="text-[9.5px] leading-tight font-bold text-[var(--ui-text)]"
 								>{tpl.label}</span
 							>
@@ -8020,7 +8020,7 @@
 									<span
 										class="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-[var(--ui-bg-muted)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ui-text)]"
 									>
-										<Icon name="i-lucide-zap" class="size-2.5 text-warm-600" /> Draft
+										<Icon name="i-lucide-zap" class="size-2.5 text-[var(--brand-text)]" /> Draft
 									</span>
 									{#if slot.id === resumedSlotId}
 										<span
@@ -8199,7 +8199,9 @@
 							>
 								<Icon
 									name={option.icon}
-									class="size-4 {active ? 'text-warm-600' : 'text-[var(--ui-text-muted)]'}"
+									class="size-4 {active
+										? 'text-[var(--brand-text)]'
+										: 'text-[var(--ui-text-muted)]'}"
 								/>
 								<span class="text-[11.5px] font-bold">{option.label}</span>
 							</button>
@@ -8263,7 +8265,7 @@
 							class="flex w-full items-center justify-between gap-2 text-left"
 						>
 							<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
-								<Icon name="i-lucide-pickaxe" class="size-3.5 text-warm-600" />
+								<Icon name="i-lucide-pickaxe" class="size-3.5 text-[var(--brand-text)]" />
 								Rare bitz — mine proof-of-work
 							</span>
 							<span
@@ -8353,7 +8355,7 @@
 						class="flex w-full items-center justify-between gap-2 text-left"
 					>
 						<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
-							<Icon name="i-lucide-git-fork" class="size-3.5 text-warm-600" />
+							<Icon name="i-lucide-git-fork" class="size-3.5 text-[var(--brand-text)]" />
 							Value splits
 							{#if splitRows.length}
 								<span class="font-mono text-[10px] text-[var(--ui-text-muted)]">

@@ -424,7 +424,7 @@
 									{gift.message}
 								</p>
 							{/if}
-							<p class="mt-1 text-[11px] font-bold text-warm-600">
+							<p class="mt-1 text-[11px] font-bold text-[var(--brand-text)]">
 								+{Number(gift.amountUnits).toLocaleString()} credits
 								{#if gift.expiresAt}
 									· expires {new Date(gift.expiresAt).toLocaleDateString()}

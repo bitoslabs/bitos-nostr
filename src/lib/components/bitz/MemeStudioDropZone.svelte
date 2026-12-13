@@ -58,7 +58,7 @@
 	ondrop={onDrop}
 >
 	<span
-		class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-warm-500 transition group-hover:scale-105"
+		class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-[var(--brand-text)] transition group-hover:scale-105"
 	>
 		<Icon name="i-lucide-image-plus" class="size-8" />
 	</span>
@@ -90,7 +90,7 @@
 				title={`Start a ${format.label} — opens the ${format.id.toUpperCase()} picker`}
 			>
 				<span
-					class="grid size-8 place-items-center rounded-xl bg-warm-500/12 text-warm-500 transition group-hover/fmt:scale-110"
+					class="grid size-8 place-items-center rounded-xl bg-warm-500/12 text-[var(--brand-text)] transition group-hover/fmt:scale-110"
 				>
 					<Icon name={format.icon} class="size-4.5" />
 				</span>

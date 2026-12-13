@@ -142,7 +142,7 @@
 						type="button"
 						onclick={() => preview(sound.sfx)}
 						aria-label={`Preview ${labels[sound.sfx] ?? sound.sfx}`}
-						class="grid size-9 place-items-center rounded-full bg-warm-500/10 text-warm-600 transition hover:bg-warm-500/20 active:scale-95"
+						class="grid size-9 place-items-center rounded-full bg-warm-500/10 text-[var(--brand-text)] transition hover:bg-warm-500/20 active:scale-95"
 					>
 						<Icon
 							name={previewing === sound.sfx ? 'i-lucide-pause' : 'i-lucide-play'}
@@ -164,7 +164,9 @@
 		<div
 			class="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--ui-border-accented)] px-6 py-10 text-center"
 		>
-			<span class="grid size-14 place-items-center rounded-2xl bg-warm-500/10 text-warm-500">
+			<span
+				class="grid size-14 place-items-center rounded-2xl bg-warm-500/10 text-[var(--brand-text)]"
+			>
 				<Icon name="i-lucide-audio-lines" class="size-7" />
 			</span>
 			<div>

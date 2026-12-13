@@ -285,7 +285,7 @@
 				disabled={busy}
 				onclick={onImportAudio}
 				title="Import an audio file from this device"
-				class="flex shrink-0 items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 text-[11px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-40"
+				class="flex shrink-0 items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] px-2.5 text-[11px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-upload" class="size-3.5" />
 				<span class="hidden sm:inline">Device</span>
@@ -300,7 +300,7 @@
 					: 'Record a sound with your microphone'}
 				class="grid size-9 shrink-0 place-items-center rounded-lg transition {recording
 					? 'animate-pulse bg-[var(--brand-fill)] text-white'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/10 hover:text-warm-600'} disabled:opacity-40"
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/10 hover:text-[var(--brand-text)]'} disabled:opacity-40"
 			>
 				<Icon name={recording ? 'i-lucide-square' : 'i-lucide-mic'} class="size-3.5" />
 			</button>
@@ -310,7 +310,7 @@
 					disabled={busy}
 					onclick={onPauseResumeMic}
 					title={recordingPaused ? 'Resume recording' : 'Pause recording'}
-					class="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg-accented)] text-[var(--ui-text)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-40"
+					class="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg-accented)] text-[var(--ui-text)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:opacity-40"
 				>
 					<Icon name={recordingPaused ? 'i-lucide-play' : 'i-lucide-pause'} class="size-3.5" />
 				</button>
@@ -319,7 +319,7 @@
 		<div class="flex items-center gap-2 rounded-lg bg-[var(--ui-bg-muted)] px-2.5 py-1.5">
 			{#if recording}
 				<span
-					class="flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-bold text-warm-600 tabular-nums"
+					class="flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-bold text-[var(--brand-text)] tabular-nums"
 				>
 					<span class="size-1.5 animate-pulse rounded-full bg-warm-500"></span>
 					{recordingPaused ? 'PAUSED' : 'REC'}
@@ -390,7 +390,7 @@
 									</span>
 								</span>
 								<span
-									class="block w-full truncate px-1 py-0.5 text-center text-[9.5px] font-bold text-[var(--ui-text-muted)] group-hover:text-warm-600"
+									class="block w-full truncate px-1 py-0.5 text-center text-[9.5px] font-bold text-[var(--ui-text-muted)] group-hover:text-[var(--brand-text)]"
 								>
 									{source.label}
 								</span>
@@ -418,7 +418,7 @@
 							videoUrl = '';
 						}}
 						title="Extract this video's audio into your sounds"
-						class="grid size-8 shrink-0 place-items-center rounded-full bg-warm-500/12 text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-40"
+						class="grid size-8 shrink-0 place-items-center rounded-full bg-warm-500/12 text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-40"
 					>
 						<Icon
 							name={videoSoundBusy ? 'i-lucide-loader-circle' : 'i-lucide-download'}
@@ -499,7 +499,7 @@
 							>
 								<button
 									type="button"
-									class="grid size-7 shrink-0 place-items-center rounded-full bg-warm-500/10 text-warm-600 transition hover:bg-warm-500/20"
+									class="grid size-7 shrink-0 place-items-center rounded-full bg-warm-500/10 text-[var(--brand-text)] transition hover:bg-warm-500/20"
 									aria-label={`Play ${entry?.label ?? 'cue'}`}
 									onclick={() => (entry ? preview(entry) : undefined)}
 								>
@@ -543,7 +543,7 @@
 										aria-label="Set cue at playhead"
 										disabled={busy}
 										onclick={() => capAt(cue, stageSeconds * 1000)}
-										class="rounded-md p-1 text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-40"
+										class="rounded-md p-1 text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)] disabled:opacity-40"
 									>
 										<Icon name="i-lucide-crosshair" class="size-3.5" />
 									</button>
@@ -586,7 +586,9 @@
 		<!-- Catalog: browse by group or search flat. -->
 		<section aria-label="Sound library">
 			<p class="mb-2 text-[11px] font-semibold text-[var(--ui-text-muted)]">
-				Choose a sound to add at <span class="font-mono text-warm-600">{fmt(stageSeconds)}</span>
+				Choose a sound to add at <span class="font-mono text-[var(--brand-text)]"
+					>{fmt(stageSeconds)}</span
+				>
 			</p>
 			{#each groups as group (group.id)}
 				<div class="mb-2">
@@ -611,7 +613,7 @@
 								>
 									<button
 										type="button"
-										class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-warm-600"
+										class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)]"
 										aria-label={`Preview ${entry.label}`}
 										onclick={() => preview(entry)}
 									>
@@ -639,7 +641,7 @@
 									</button>
 									<button
 										type="button"
-										class="grid size-6 shrink-0 place-items-center rounded-full bg-warm-500/10 text-warm-600 transition hover:bg-[var(--brand-fill)] hover:text-white disabled:opacity-30"
+										class="grid size-6 shrink-0 place-items-center rounded-full bg-warm-500/10 text-[var(--brand-text)] transition hover:bg-[var(--brand-fill)] hover:text-white disabled:opacity-30"
 										disabled={cueFull}
 										aria-label={`Add ${entry.label}`}
 										onclick={() => add(entry)}

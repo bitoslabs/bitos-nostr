@@ -854,7 +854,7 @@
 				<button
 					type="button"
 					onclick={() => zapComment(comment)}
-					class="inline-flex items-center gap-1 text-[var(--ui-text-muted)] transition hover:text-warm-500"
+					class="inline-flex items-center gap-1 text-[var(--ui-text-muted)] transition hover:text-[var(--brand-text)]"
 					aria-label="Zap sats to this reply"
 				>
 					<Icon name="i-lucide-zap" class="size-3" />
@@ -1493,7 +1493,7 @@
 				type="button"
 				onclick={zapNote}
 				disabled={!lightningAddress}
-				class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[12.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-warm-500 active:scale-90 disabled:pointer-events-none disabled:opacity-40 md:flex-none md:px-3"
+				class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[12.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] active:scale-90 disabled:pointer-events-none disabled:opacity-40 md:flex-none md:px-3"
 				aria-label={zapLabel}
 				title={lightningAddress ? zapLabel : 'Lightning address unavailable'}
 			>
@@ -1596,7 +1596,7 @@
 								<button
 									type="button"
 									onclick={() => zapComment(reply)}
-									class="inline-flex items-center gap-1 text-[var(--ui-text-muted)] transition hover:text-warm-500"
+									class="inline-flex items-center gap-1 text-[var(--ui-text-muted)] transition hover:text-[var(--brand-text)]"
 									aria-label="Zap sats to this comment"
 								>
 									<Icon name="i-lucide-zap" class="size-3.5" />

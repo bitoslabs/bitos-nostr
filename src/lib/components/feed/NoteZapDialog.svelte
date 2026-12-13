@@ -703,7 +703,7 @@
 						onclick={() => selectAmount(sats)}
 						class="flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2.5 transition {selectedAmount ===
 							sats && !customAmount
-							? 'border-warm-500 bg-warm-500/10 text-warm-600'
+							? 'border-warm-500 bg-warm-500/10 text-[var(--brand-text)]'
 							: 'border-[var(--ui-border-muted)] hover:border-warm-500/40'}"
 					>
 						<span class="text-base leading-none">{zapEmoji(sats)}</span>
