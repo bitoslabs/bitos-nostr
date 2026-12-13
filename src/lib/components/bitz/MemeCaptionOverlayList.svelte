@@ -543,6 +543,38 @@
 								</button>
 							{/if}
 						</div>
+						<!-- Mirror: novelty lettering, same pivot as the rotation. -->
+						<div
+							class="flex w-full items-center gap-1"
+							role="group"
+							aria-label={`Caption ${i + 1} mirror`}
+						>
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Mirror</span
+							>
+							<button
+								type="button"
+								onclick={() => patchOverlay(overlay.id, { flipH: !overlay.flipH })}
+								disabled={busy}
+								aria-pressed={!!overlay.flipH}
+								class="flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition {overlay.flipH
+									? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+									: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+							>
+								<Icon name="i-lucide-flip-horizontal" class="size-3" /> Horizontal
+							</button>
+							<button
+								type="button"
+								onclick={() => patchOverlay(overlay.id, { flipV: !overlay.flipV })}
+								disabled={busy}
+								aria-pressed={!!overlay.flipV}
+								class="flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition {overlay.flipV
+									? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+									: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+							>
+								<Icon name="i-lucide-flip-vertical" class="size-3" /> Vertical
+							</button>
+						</div>
 						{#if timelineActive}
 							<button
 								type="button"

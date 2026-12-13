@@ -55,7 +55,8 @@ function fakeCtx() {
 		fillText: record('fillText'),
 		strokeText: record('strokeText'),
 		translate: record('translate'),
-		rotate: record('rotate')
+		rotate: record('rotate'),
+		scale: record('scale')
 	};
 	return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
 }
@@ -199,5 +200,24 @@ describe('paintOverlay rotation', () => {
 		const { ctx, calls } = fakeCtx();
 		paintOverlay(ctx, sized({}), canvas);
 		expect(calls.some((c) => c.name === 'rotate')).toBe(false);
+	});
+});
+
+describe('paintOverlay mirror', () => {
+	it('mirrors about the anchor, after any rotation', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({ flipH: true, rotation: 45 }), canvas);
+		const names = calls.map((c) => c.name);
+		expect(names).toContain('rotate');
+		const scale = calls.find((c) => c.name === 'scale')!;
+		expect(scale.args.slice(0, 2)).toEqual([-1, 1]);
+		// Rotation is applied before the mirror.
+		expect(names.indexOf('rotate')).toBeLessThan(names.indexOf('scale'));
+	});
+
+	it('leaves an unmirrored caption without a scale call', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({}), canvas);
+		expect(calls.some((c) => c.name === 'scale')).toBe(false);
 	});
 });

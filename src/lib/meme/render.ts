@@ -253,13 +253,17 @@ export function paintOverlay(
 	/** Block anchor for a measured line: left edge, centre, or right edge. */
 	const anchorX = (width: number) =>
 		align === 'left' ? centerX : align === 'right' ? centerX - width : centerX - width / 2;
-	// Static rotation, about the same (x, y) anchor the DOM stage transforms
-	// around, so preview and export agree.
+	// Static rotation + mirror, about the same (x, y) anchor the DOM stage
+	// transforms around, so preview and export agree. Mirroring is applied
+	// after rotation so "tilted and backwards" reads as one move.
 	const staticRotation = ((overlay.rotation ?? 0) * Math.PI) / 180;
-	if (staticRotation) {
+	const flipX = overlay.flipH ? -1 : 1;
+	const flipY = overlay.flipV ? -1 : 1;
+	if (staticRotation || flipX !== 1 || flipY !== 1) {
 		const centerY = overlay.y * canvas.height;
 		ctx.translate(centerX, centerY);
-		ctx.rotate(staticRotation);
+		if (staticRotation) ctx.rotate(staticRotation);
+		if (flipX !== 1 || flipY !== 1) ctx.scale(flipX, flipY);
 		ctx.translate(-centerX, -centerY);
 	}
 	let top = overlay.y * canvas.height - (lines.length - 1) * (lineHeight / 2);

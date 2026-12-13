@@ -500,6 +500,19 @@ describe('typography on the wire', () => {
 		expect(back.overlays[0]!.align).toBe('left');
 	});
 
+	it('carries mirror flags, omitted when unmirrored', () => {
+		const mirrored = makeOverlay({ text: 'backwards', flipH: true });
+		const encoded = encodeRemixPayload({ overlays: [mirrored], sfxCues: [] });
+		expect(encoded).toContain('"fh":true');
+		expect(encoded).not.toContain('"fv"');
+		const back = decodeRemixPayload(encoded)!.overlays[0]!;
+		expect(back.flipH).toBe(true);
+		expect(back.flipV).toBe(false);
+		const plain = encodeRemixPayload({ overlays: [makeOverlay({ text: 'normal' })], sfxCues: [] });
+		expect(plain).not.toContain('"fh"');
+		expect(plain).not.toContain('"fv"');
+	});
+
 	it('carries caption rotation, omitted at upright', () => {
 		const tilted = makeOverlay({ text: 'tilted', rotation: -12 });
 		const encoded = encodeRemixPayload({ overlays: [tilted], sfxCues: [] });

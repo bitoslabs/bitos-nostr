@@ -4473,9 +4473,12 @@
 		// Static rotation + fx spin, one rotate() about the block centre.
 		const deg = (o.rotation ?? 0) + (fx ? (fx.rotate * 180) / Math.PI : 0);
 		if (deg) parts.push(`rotate(${deg.toFixed(1)}deg)`);
+		if (o.flipH) parts.push('scaleX(-1)');
+		if (o.flipV) parts.push('scaleY(-1)');
 		if (parts.length) motion += `transform:${parts.join(' ')};`;
 		if (fx && fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
-		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
+		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
+		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
 </script>
 
@@ -5822,6 +5825,37 @@
 							class="shrink-0 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ui-text)] transition active:scale-95 disabled:opacity-40"
 						>
 							0°
+						</button>
+					</div>
+				</div>
+
+				<!-- Mirror (novelty lettering) about the same anchor. -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Mirror
+					</p>
+					<div class="flex gap-2" role="group" aria-label="Caption mirror">
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { flipH: !editing.flipH })}
+							aria-pressed={!!editing.flipH}
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {editing.flipH
+								? 'bg-[var(--brand-fill)] text-white'
+								: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+						>
+							<Icon name="i-lucide-flip-horizontal" class="size-3.5" /> Horizontal
+						</button>
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { flipV: !editing.flipV })}
+							aria-pressed={!!editing.flipV}
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {editing.flipV
+								? 'bg-[var(--brand-fill)] text-white'
+								: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+						>
+							<Icon name="i-lucide-flip-vertical" class="size-3.5" /> Vertical
 						</button>
 					</div>
 				</div>

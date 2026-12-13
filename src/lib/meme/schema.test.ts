@@ -35,6 +35,14 @@ describe('normalizeOverlay', () => {
 		expect(normalizeOverlay({ text: 'x', rotation: 'sideways' })!.rotation).toBe(0);
 	});
 
+	it('stores mirror flags only as real booleans', () => {
+		const plain = normalizeOverlay({ text: 'x' })!;
+		expect(plain.flipH).toBe(false);
+		expect(plain.flipV).toBe(false);
+		expect(normalizeOverlay({ text: 'x', flipH: true })!.flipH).toBe(true);
+		expect(normalizeOverlay({ text: 'x', flipV: 1 })!.flipV).toBe(false);
+	});
+
 	it('rejects empty / non-object input', () => {
 		expect(normalizeOverlay(null)).toBeNull();
 		expect(normalizeOverlay(undefined)).toBeNull();

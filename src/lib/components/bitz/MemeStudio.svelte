@@ -1979,6 +1979,8 @@
 		// centre — the same anchor paintOverlay rotates around.
 		const deg = (overlay.rotation ?? 0) + (fx ? (fx.rotate * 180) / Math.PI : 0);
 		if (deg) parts.push(`rotate(${deg.toFixed(1)}deg)`);
+		if (overlay.flipH) parts.push('scaleX(-1)');
+		if (overlay.flipV) parts.push('scaleY(-1)');
 		const transform = parts.length ? `transform:${parts.join(' ')};` : '';
 		const opacity = fx && fx.alpha < 1 ? `opacity:${fx.alpha.toFixed(3)};` : '';
 		return transform + opacity;
@@ -4016,7 +4018,8 @@
 		const bar = overlay.bar
 			? `background:${overlay.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})` : `rgba(255,255,255,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})`}; border-radius: 0.25em; padding: 0.1em 0.35em;`
 			: '';
-		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
+		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
+		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`

@@ -103,6 +103,8 @@ interface WireOverlay {
 	bo?: number; // bar opacity ×100, omitted at the default 55
 	al?: 'l' | 'r'; // alignment, omitted at centre
 	ro?: number; // rotation in degrees, omitted at upright
+	fh?: boolean; // mirrored horizontally, omitted at false
+	fv?: boolean; // mirrored vertically, omitted at false
 }
 
 interface WireCue {
@@ -151,6 +153,8 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.align === 'left') w.al = 'l';
 			else if (ol.align === 'right') w.al = 'r';
 			if (ol.rotation) w.ro = ol.rotation;
+			if (ol.flipH) w.fh = true;
+			if (ol.flipV) w.fv = true;
 			if (ol.startMs !== undefined && ol.endMs !== undefined) w.w = [ol.startMs, ol.endMs];
 			// Karaoke rides only when it can actually pace (it needs `w`) and the
 			// highlight is off the default, so old payloads stay byte-identical.
@@ -266,6 +270,8 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 					barOpacity: typeof w.bo === 'number' ? w.bo / 100 : undefined,
 					align: w.al === 'l' ? 'left' : w.al === 'r' ? 'right' : undefined,
 					rotation: typeof w.ro === 'number' ? w.ro : undefined,
+					flipH: w.fh === true,
+					flipV: w.fv === true,
 					startMs: w.w?.[0],
 					endMs: w.w?.[1],
 					karaoke: w.q === true,

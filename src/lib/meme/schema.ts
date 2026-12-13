@@ -88,6 +88,9 @@ export interface MemeTextOverlay {
 	align?: CaptionAlign;
 	/** Static rotation in degrees (−180…180, integer). Missing = upright. */
 	rotation?: number;
+	/** Mirror horizontally / vertically (novelty lettering). Missing = false. */
+	flipH?: boolean;
+	flipV?: boolean;
 	/** Visibility window in media time (ms). Missing = always visible. */
 	startMs?: number;
 	endMs?: number;
@@ -168,6 +171,8 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		barOpacity: clamp(num(o.barOpacity, DEFAULT_BAR_OPACITY), 0, 1),
 		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
 		rotation: clamp(Math.round(num(o.rotation, 0)), -180, 180),
+		flipH: o.flipH === true,
+		flipV: o.flipV === true,
 		startMs: optionalMs(o.startMs),
 		endMs: optionalMs(o.endMs),
 		fx: normalizeMemeFx(o.fx),
