@@ -81,17 +81,16 @@
 	} from '$lib/stores/meme-drafts';
 	import { formatDuration } from '$lib/utils/format';
 	import {
-		DEFAULT_BAR_OPACITY,
 		DEFAULT_LINE_HEIGHT,
 		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAYS,
 		normalizeOverlay,
 		overlayVisibleAt,
 		makeOverlay,
-		withAlpha,
 		type MemeFont,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
+	import { captionBarFill, captionOutlineColor } from '$lib/meme/caption-visual';
 	import type {
 		MemeToolHost,
 		StudioAudioClip,
@@ -4003,11 +4002,9 @@
 		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
 		// 8-neighbour offset ring ≈ canvas strokeText (which centres the line).
 		const edge = Math.max(1, (px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH)) / 2);
-		// Outline colour follows the canvas rule: explicit pick, else the
-		// opposite of the text. The DOM used to hard-code black, so a coloured
-		// caption previewed with a black ring and exported with a white one.
-		const outline =
-			overlay.strokeColor ?? (overlay.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff');
+		// Outline colour follows the canvas rule (shared helper — the DOM used
+		// to hard-code black while the export inverted).
+		const outline = captionOutlineColor(overlay);
 		const shadow = overlay.stroke
 			? `text-shadow:${[
 					[-1, -1],
@@ -4022,12 +4019,7 @@
 					.map(([dx, dy]) => `${dx! * edge}px ${dy! * edge}px 0 ${outline}`)
 					.join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
 			: '';
-		const barAlpha = overlay.barOpacity ?? DEFAULT_BAR_OPACITY;
-		const barFill = overlay.barColor
-			? withAlpha(overlay.barColor, barAlpha)
-			: overlay.color.toLowerCase() === '#ffffff'
-				? `rgba(0,0,0,${barAlpha})`
-				: `rgba(255,255,255,${barAlpha})`;
+		const barFill = captionBarFill(overlay);
 		const bar = overlay.bar
 			? `background:${barFill}; border-radius: 0.25em; padding: 0.1em 0.35em;`
 			: '';

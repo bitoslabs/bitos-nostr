@@ -91,7 +91,6 @@
 	import {
 		CAPTION_ALIGNS,
 		DEFAULT_LINE_HEIGHT,
-		withAlpha,
 		CAPTION_POSITIONS,
 		CUSTOM_SOUND_KEY,
 		DEFAULT_BAR_OPACITY,
@@ -107,6 +106,7 @@
 		type MemeSfxId,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
+	import { captionBarFill, captionOutlineColor } from '$lib/meme/caption-visual';
 	import { SFX_BUCKETS, SFX_DURATIONS, SFX_LABELS } from '$lib/meme/sound-catalog';
 	import CueTrimWaveform from '$lib/components/bitz/CueTrimWaveform.svelte';
 	import { soundLibrary, type LibrarySound } from '$lib/stores/meme-sounds.svelte';
@@ -4441,7 +4441,7 @@
 		const align = o.align ?? 'center';
 		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
 		const edge = Math.max(0.01, (o.strokeWidth ?? DEFAULT_STROKE_WIDTH) / 2);
-		const outline = o.strokeColor ?? (o.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff');
+		const outline = captionOutlineColor(o);
 		const shadow = o.stroke
 			? `text-shadow:${[
 					[-1, -1],
@@ -4456,12 +4456,7 @@
 					.map(([dx, dy]) => `${dx! * edge}em ${dy! * edge}em 0 ${outline}`)
 					.join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
 			: '';
-		const alpha = o.barOpacity ?? DEFAULT_BAR_OPACITY;
-		const barFill = o.barColor
-			? withAlpha(o.barColor, alpha)
-			: o.color.toLowerCase() === '#ffffff'
-				? `rgba(0,0,0,${alpha})`
-				: `rgba(255,255,255,${alpha})`;
+		const barFill = captionBarFill(o);
 		const bar = o.bar ? `background:${barFill}; border-radius:0.25em; padding:0.08em 0.3em;` : '';
 		// Motion: the same transform/alpha the export paints (fxTransformAt). A
 		// still image has no clock, so entrances render settled — a pop caption

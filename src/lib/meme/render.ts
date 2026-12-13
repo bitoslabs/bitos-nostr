@@ -9,14 +9,13 @@
  *     event stays a standard NIP-68/71 media note every client can play.
  */
 import {
-	DEFAULT_BAR_OPACITY,
 	DEFAULT_LINE_HEIGHT,
 	DEFAULT_STROKE_WIDTH,
 	overlayVisibleAt,
-	withAlpha,
 	type MemeFont,
 	type MemeTextOverlay
 } from './schema';
+import { captionBarFill, captionOutlineColor } from './caption-visual';
 import { imageOverlayVisibleAt, type MemeImageOverlay } from './image-overlay';
 import { layerMotionTransform } from './layer-motion';
 import { memeLookCss } from './look';
@@ -301,13 +300,8 @@ export function paintOverlay(
 			const padY = px * 0.22;
 			// Bar colour: the creator's pick, else auto (dark pill for white
 			// text, light pill for colour) at the creator's opacity.
-			const alpha = overlay.barOpacity ?? DEFAULT_BAR_OPACITY;
 			ctx.save();
-			ctx.fillStyle = overlay.barColor
-				? withAlpha(overlay.barColor, alpha)
-				: overlay.color.toLowerCase() === '#ffffff'
-					? `rgba(0,0,0,${alpha})`
-					: `rgba(255,255,255,${alpha})`;
+			ctx.fillStyle = captionBarFill(overlay);
 			roundRect(
 				ctx,
 				anchorX(metrics.width) - padX,
@@ -321,8 +315,7 @@ export function paintOverlay(
 		}
 		if (overlay.stroke) {
 			ctx.lineWidth = Math.max(2, px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH));
-			ctx.strokeStyle =
-				overlay.strokeColor ?? (overlay.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff');
+			ctx.strokeStyle = captionOutlineColor(overlay);
 			ctx.lineJoin = 'round';
 			ctx.miterLimit = 2;
 			ctx.strokeText(line, centerX, y);
