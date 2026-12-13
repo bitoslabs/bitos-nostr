@@ -500,6 +500,15 @@ describe('typography on the wire', () => {
 		expect(back.overlays[0]!.align).toBe('left');
 	});
 
+	it('carries line spacing, omitted at the default', () => {
+		const loose = makeOverlay({ text: 'two lines', lineHeight: 1.5 });
+		const encoded = encodeRemixPayload({ overlays: [loose], sfxCues: [] });
+		expect(encoded).toContain('"lh":150');
+		expect(decodeRemixPayload(encoded)!.overlays[0]!.lineHeight).toBe(1.5);
+		const tight = encodeRemixPayload({ overlays: [makeOverlay({ text: 'default' })], sfxCues: [] });
+		expect(tight).not.toContain('"lh"');
+	});
+
 	it('carries explicit outline/bar colours, omitted at auto', () => {
 		const tinted = makeOverlay({
 			text: 'edge',

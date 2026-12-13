@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	DEFAULT_LINE_HEIGHT,
+	MAX_LINE_HEIGHT,
 	MAX_OVERLAYS,
+	MIN_LINE_HEIGHT,
 	MAX_OVERLAY_CHARS,
 	MEME_SCHEMA,
 	MEME_SCHEMA_VERSION,
@@ -50,6 +53,14 @@ describe('normalizeOverlay', () => {
 		const junk = normalizeOverlay({ text: 'x', strokeColor: 'red', barColor: 42 })!;
 		expect(junk.strokeColor).toBeUndefined();
 		expect(junk.barColor).toBeUndefined();
+	});
+
+	it('normalizes line spacing: default, clamp, two decimals', () => {
+		expect(normalizeOverlay({ text: 'x' })!.lineHeight).toBe(DEFAULT_LINE_HEIGHT);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 1.5 })!.lineHeight).toBe(1.5);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 0.2 })!.lineHeight).toBe(MIN_LINE_HEIGHT);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 3 })!.lineHeight).toBe(MAX_LINE_HEIGHT);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 1.234 })!.lineHeight).toBe(1.23);
 	});
 
 	it('rejects empty / non-object input', () => {

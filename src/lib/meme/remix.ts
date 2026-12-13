@@ -11,6 +11,7 @@
  */
 import {
 	DEFAULT_BAR_OPACITY,
+	DEFAULT_LINE_HEIGHT,
 	DEFAULT_STROKE_WIDTH,
 	MEME_SCHEMA_VERSION,
 	normalizeOverlay,
@@ -103,6 +104,7 @@ interface WireOverlay {
 	bo?: number; // bar opacity ×100, omitted at the default 55
 	al?: 'l' | 'r'; // alignment, omitted at centre
 	ro?: number; // rotation in degrees, omitted at upright
+	lh?: number; // line height ×100, omitted at the default 112
 	sc?: string; // explicit outline colour, omitted at auto
 	bc?: string; // explicit bar colour, omitted at auto
 	fh?: boolean; // mirrored horizontally, omitted at false
@@ -155,6 +157,8 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.align === 'left') w.al = 'l';
 			else if (ol.align === 'right') w.al = 'r';
 			if (ol.rotation) w.ro = ol.rotation;
+			if (ol.lineHeight !== undefined && Math.abs(ol.lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6)
+				w.lh = Math.round(ol.lineHeight * 100);
 			if (ol.strokeColor) w.sc = ol.strokeColor;
 			if (ol.barColor) w.bc = ol.barColor;
 			if (ol.flipH) w.fh = true;
@@ -274,6 +278,7 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 					barOpacity: typeof w.bo === 'number' ? w.bo / 100 : undefined,
 					align: w.al === 'l' ? 'left' : w.al === 'r' ? 'right' : undefined,
 					rotation: typeof w.ro === 'number' ? w.ro : undefined,
+					lineHeight: typeof w.lh === 'number' ? w.lh / 100 : undefined,
 					strokeColor: typeof w.sc === 'string' ? w.sc : undefined,
 					barColor: typeof w.bc === 'string' ? w.bc : undefined,
 					flipH: w.fh === true,

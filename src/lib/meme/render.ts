@@ -10,6 +10,7 @@
  */
 import {
 	DEFAULT_BAR_OPACITY,
+	DEFAULT_LINE_HEIGHT,
 	DEFAULT_STROKE_WIDTH,
 	overlayVisibleAt,
 	withAlpha,
@@ -249,7 +250,7 @@ export function paintOverlay(
 	ctx.textBaseline = 'middle';
 	const maxWidth = canvas.width * 0.94;
 	const lines = wrapLines(text, (line) => ctx.measureText(line).width, maxWidth);
-	const lineHeight = px * 1.12;
+	const lineHeight = px * (overlay.lineHeight ?? DEFAULT_LINE_HEIGHT);
 	const centerX = overlay.x * canvas.width;
 	/** Block anchor for a measured line: left edge, centre, or right edge. */
 	const anchorX = (width: number) =>

@@ -90,6 +90,7 @@
 	} from '$lib/meme/caption-preset';
 	import {
 		CAPTION_ALIGNS,
+		DEFAULT_LINE_HEIGHT,
 		withAlpha,
 		CAPTION_POSITIONS,
 		CUSTOM_SOUND_KEY,
@@ -4483,7 +4484,8 @@
 		if (parts.length) motion += `transform:${parts.join(' ')};`;
 		if (fx && fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
 		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
-		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
+		const lineHeight = (o.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
+		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
 </script>
 
@@ -5732,6 +5734,27 @@
 						oninput={(e) => patchOverlay(editing.id, { size: Number(e.currentTarget.value) / 100 })}
 						class="accent-warm-500"
 					/>
+				</label>
+				<label class="flex items-center gap-2">
+					<span class="w-16 shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
+						Spacing
+					</span>
+					<input
+						type="range"
+						min="0.85"
+						max="1.8"
+						step="0.02"
+						value={editing.lineHeight ?? DEFAULT_LINE_HEIGHT}
+						oninput={(e) => patchOverlay(editing.id, { lineHeight: Number(e.currentTarget.value) })}
+						aria-label="Line spacing"
+						aria-valuetext={`${(editing.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×`}
+						class="min-w-0 flex-1 accent-warm-500"
+					/>
+					<span
+						class="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums"
+					>
+						{(editing.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×
+					</span>
 				</label>
 
 				<!-- One-tap looks (same list as the desktop caption row). Style

@@ -4,6 +4,7 @@
 		CAPTION_ALIGNS,
 		CAPTION_POSITIONS,
 		DEFAULT_BAR_OPACITY,
+		DEFAULT_LINE_HEIGHT,
 		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAY_CHARS,
 		MEME_COLORS,
@@ -323,6 +324,32 @@
 							aria-label={`Caption ${i + 1} size`}
 							class="h-1.5 min-w-16 flex-1 accent-[var(--color-warm-500)]"
 						/>
+						<!-- Line spacing: multi-line captions were locked to 1.12×. -->
+						<label class="flex w-full items-center gap-1.5">
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Spacing</span
+							>
+							<input
+								type="range"
+								min="0.85"
+								max="1.8"
+								step="0.02"
+								value={overlay.lineHeight ?? DEFAULT_LINE_HEIGHT}
+								oninput={(e) =>
+									patchOverlay(overlay.id, {
+										lineHeight: Number((e.currentTarget as HTMLInputElement).value)
+									})}
+								disabled={busy}
+								aria-label={`Caption ${i + 1} line spacing`}
+								aria-valuetext={`${(overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×`}
+								class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+							/>
+							<span
+								class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+							>
+								{(overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×
+							</span>
+						</label>
 						<!-- Alignment: canvas textAlign semantics, so `x` is the anchor
 						     the preview and the export share (was centre-only). -->
 						<div

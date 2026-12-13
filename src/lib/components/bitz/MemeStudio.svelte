@@ -82,6 +82,7 @@
 	import { formatDuration } from '$lib/utils/format';
 	import {
 		DEFAULT_BAR_OPACITY,
+		DEFAULT_LINE_HEIGHT,
 		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAYS,
 		normalizeOverlay,
@@ -4031,7 +4032,8 @@
 			? `background:${barFill}; border-radius: 0.25em; padding: 0.1em 0.35em;`
 			: '';
 		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
-		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
+		const lineHeight = (overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
+		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`

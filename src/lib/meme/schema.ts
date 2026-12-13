@@ -60,6 +60,10 @@ export type CaptionAlign = (typeof CAPTION_ALIGNS)[number];
 
 /** Outline thickness as a fraction of the font size (the old fixed 0.08). */
 export const DEFAULT_STROKE_WIDTH = 0.08;
+/** Line spacing as a multiple of the font size (tight meme lockup). */
+export const DEFAULT_LINE_HEIGHT = 1.12;
+export const MIN_LINE_HEIGHT = 0.85;
+export const MAX_LINE_HEIGHT = 1.8;
 export const MAX_STROKE_WIDTH = 0.2;
 /** Opacity of the caption's contrast bar (the old fixed 0.55). */
 export const DEFAULT_BAR_OPACITY = 0.55;
@@ -90,6 +94,8 @@ export interface MemeTextOverlay {
 	barColor?: string;
 	/** Horizontal alignment of the text block around `x`. */
 	align?: CaptionAlign;
+	/** Line spacing × font size (−0.85…1.8). Missing = the tight default. */
+	lineHeight?: number;
 	/** Static rotation in degrees (−180…180, integer). Missing = upright. */
 	rotation?: number;
 	/** Mirror horizontally / vertically (novelty lettering). Missing = false. */
@@ -191,6 +197,10 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		barOpacity: clamp(num(o.barOpacity, DEFAULT_BAR_OPACITY), 0, 1),
 		...(optionalColor(o.barColor) ? { barColor: optionalColor(o.barColor) } : {}),
 		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
+		lineHeight:
+			Math.round(
+				clamp(num(o.lineHeight, DEFAULT_LINE_HEIGHT), MIN_LINE_HEIGHT, MAX_LINE_HEIGHT) * 100
+			) / 100,
 		rotation: clamp(Math.round(num(o.rotation, 0)), -180, 180),
 		flipH: o.flipH === true,
 		flipV: o.flipV === true,

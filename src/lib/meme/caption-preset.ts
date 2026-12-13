@@ -10,7 +10,12 @@
  *     silently dropped by the clipboard (which is exactly what happened to
  *     outline width, bar opacity, alignment and karaoke).
  */
-import { DEFAULT_BAR_OPACITY, DEFAULT_STROKE_WIDTH, type MemeTextOverlay } from './schema';
+import {
+	DEFAULT_BAR_OPACITY,
+	DEFAULT_LINE_HEIGHT,
+	DEFAULT_STROKE_WIDTH,
+	type MemeTextOverlay
+} from './schema';
 import { DEFAULT_KARAOKE_COLOR, suggestedKaraokeWindow } from './karaoke';
 
 /** Every field that is appearance rather than placement. */
@@ -22,6 +27,7 @@ export const CAPTION_STYLE_FIELDS = [
 	'stroke',
 	'strokeWidth',
 	'strokeColor',
+	'lineHeight',
 	'bar',
 	'barOpacity',
 	'barColor',
@@ -43,6 +49,7 @@ export function captionStyleOf(overlay: MemeTextOverlay): CaptionStyle {
 		stroke: overlay.stroke,
 		strokeWidth: overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH,
 		strokeColor: overlay.strokeColor,
+		lineHeight: overlay.lineHeight ?? DEFAULT_LINE_HEIGHT,
 		bar: overlay.bar,
 		barOpacity: overlay.barOpacity ?? DEFAULT_BAR_OPACITY,
 		barColor: overlay.barColor,

@@ -246,3 +246,22 @@ describe('paintOverlay colours', () => {
 		expect(fill?.args[0]).toBe('rgba(0,0,0,0.5)');
 	});
 });
+
+describe('paintOverlay line spacing', () => {
+	it('uses the creator spacing for the second line', () => {
+		const narrow = { width: 60, height: 1000 };
+		const yStep = (lineHeight: number) => {
+			const { ctx, calls } = fakeCtx();
+			paintOverlay(
+				ctx,
+				makeOverlay({ text: 'ABCDE FGHIJ', size: 0.1, caps: false, lineHeight }),
+				narrow
+			);
+			const fills = calls.filter((c) => c.name === 'fillText');
+			expect(fills.length).toBe(2);
+			return (fills[1]!.args[2] as number) - (fills[0]!.args[2] as number);
+		};
+		expect(yStep(1.5)).toBeCloseTo(150, 6);
+		expect(yStep(1.12)).toBeCloseTo(112, 6);
+	});
+});
