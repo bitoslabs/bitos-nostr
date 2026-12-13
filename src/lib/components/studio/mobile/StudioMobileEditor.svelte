@@ -72,6 +72,13 @@
 		type DrawingTool
 	} from '$lib/meme/drawing';
 	import type { StudioSoundSeed } from '$lib/stores/studio-handoff.svelte';
+	import { CROP_GUIDES, captionsOutsideCrop, cropRectFor } from '$lib/meme/crop-guide';
+	import {
+		STILL_MOTIONS,
+		STILL_MOTION_DURATION_SEC,
+		composeStillMotion,
+		stillMotionAt
+	} from '$lib/meme/still-motion';
 	import {
 		CAPTION_PRESETS,
 		applyStyleToAll,
@@ -209,6 +216,7 @@
 		DESTINATIONS,
 		LICENSE_OPTIONS,
 		OUTPUT_FORMATS,
+		CROP_GUIDES_KEY,
 		STAGE_ZOOM_KEY,
 		TEMPLATES,
 		type MemeArtboardId,
@@ -606,6 +614,21 @@
 		if (mediaNatural.w > 0 && mediaNatural.h > 0) return mediaNatural.w / mediaNatural.h;
 		return 9 / 16;
 	});
+	/** Crop guides — what a 4:5 feed / 1:1 preview re-frames away. Preview-only. */
+	let showCropGuides = $state(false);
+	const captionsOutsideFeed = $derived(
+		captionsOutsideCrop(
+			overlays,
+			cropRectFor(stageAspect, 1, CROP_GUIDES.find((g) => g.id === 'feed')?.aspect ?? 0.8)
+		)
+	);
+	const cropGuideRects = $derived(
+		CROP_GUIDES.map((guide) => ({
+			...cropRectFor(stageAspect, 1, guide.aspect),
+			id: guide.id,
+			label: guide.label
+		}))
+	);
 	/** Export canvas dims — the artboard preset, or the source's own frame
 	 *  capped (mirrors the desktop studio's `renderTarget` exactly, so the
 	 *  preview stage and the burned export are the same shape). */
@@ -638,6 +661,7 @@
 	/** Restore framing prefs (shared keys with the desktop studio). */
 	$effect(() => {
 		if (!browser) return;
+		if (localStorage.getItem(CROP_GUIDES_KEY) === '1') showCropGuides = true;
 		const savedZoom = Number(localStorage.getItem(STAGE_ZOOM_KEY));
 		if (Number.isFinite(savedZoom) && savedZoom >= 1 && savedZoom <= 4) zoom = savedZoom;
 		const savedBoard = localStorage.getItem(ARTBOARD_KEY) as MemeArtboardId | null;
@@ -3680,8 +3704,9 @@
 		// drawings sit above the media, beneath the captions).
 		paintDrawingGroups(ctx, drawingGroups, canvas);
 		paintOverlaysAt(ctx, canvas, 0);
-		// Plain still: encode straight to PNG.
-		if (!sfxCues.length) {
+		// Plain still: encode straight to PNG. A Ken Burns move is a clock too,
+		// so it records instead of encoding a single frame.
+		if (!sfxCues.length && exportSettings.stillMotion === 'none') {
 			const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
 			if (!blob) throw new Error('Rendering the meme failed');
 			return {
@@ -3691,7 +3716,9 @@
 		}
 		// Sound-on-static (desktop behavior): an image with cue sounds exports
 		// as a video — the painted frame plus the mixed cue track.
-		const runtimeSec = Math.max(1, (sfxCues[sfxCues.length - 1]!.atMs + 800) / 1000);
+		const cueEndSec = sfxCues.length ? (sfxCues[sfxCues.length - 1]!.atMs + 800) / 1000 : 0;
+		const motionFloor = exportSettings.stillMotion !== 'none' ? STILL_MOTION_DURATION_SEC : 0;
+		const runtimeSec = Math.max(motionFloor, cueEndSec, 1);
 		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound, musicBed);
 		const file = await recordMeme({
 			canvas,
@@ -3707,7 +3734,13 @@
 					stageImg: img,
 					stageVideo: null,
 					lookCss: lookCss,
-					mediaTransform,
+					mediaTransform: composeStillMotion(
+						mediaTransform,
+						stillMotionAt(
+							exportSettings.stillMotion,
+							runtimeSec > 0 ? elapsedMs / (runtimeSec * 1000) : 0
+						)
+					),
 					// Static base: fx run on the sound-meme's export clock —
 					// windows fire at their times as the timeline advances.
 					fxWindows: fxWindows.length ? fxWindows : undefined,
@@ -3965,8 +3998,12 @@
 		}
 		if (gif) return renderGifVideo();
 		if (mediaKind === 'video') return renderVideo();
-		if (sfxCues.length) return renderStill(); // sound-on-static → recorder video
-		throw new Error('A video export needs a timeline — add a sound cue, or pick Image / GIF');
+		// Sound-on-static → recorder video; a Ken Burns move is a clock too, so a
+		// silent photo with a motion records instead of throwing.
+		if (sfxCues.length || exportSettings.stillMotion !== 'none') return renderStill();
+		throw new Error(
+			'A video export needs a timeline — add a sound cue, pick a still motion, or use Image / GIF'
+		);
 	}
 
 	/* ---- Export to device (functional export of image / GIF / video) ------ */
@@ -3980,7 +4017,10 @@
 		if (exportFormat === 'gif') return 'GIF';
 		if (exportFormat === 'video') return 'Video';
 		if (gif) return 'GIF';
-		if (mediaKind === 'image') return sfxCues.length ? 'Video' : 'Image';
+		// A photo with a Ken Burns move is a video export, exactly like one with
+		// sound cues — the motion is the clock.
+		if (mediaKind === 'image')
+			return sfxCues.length || exportSettings.stillMotion !== 'none' ? 'Video' : 'Image';
 		return 'Video';
 	});
 
@@ -4633,6 +4673,25 @@
 					{/if}
 				{/if}
 			{/each}
+
+			<!-- Crop guides: the centred 4:5 / 1:1 windows a feed re-frame keeps.
+			     DOM-only and pointer-transparent — they never reach the export. -->
+			{#if showCropGuides && mediaUrl}
+				<div class="pointer-events-none absolute inset-0 z-[5]" aria-hidden="true">
+					{#each cropGuideRects as guide (guide.id)}
+						<div
+							class="absolute border border-dashed border-white/75"
+							style="left:{guide.left * 100}%; top:{guide.top * 100}%; width:{guide.width *
+								100}%; height:{guide.height * 100}%; box-shadow: 0 0 0 9999px rgba(0,0,0,0.28);"
+						>
+							<span
+								class="absolute -top-4 left-1 rounded-sm bg-black/70 px-1 py-px text-[9px] font-bold text-white"
+								>{guide.label}</span
+							>
+						</div>
+					{/each}
+				</div>
+			{/if}
 
 			<!-- Overlay layer (draggable captions / text / stickers) — timing
 			     windows gate the stage exactly like the export (`overlayVisibleAt`):
@@ -7613,6 +7672,47 @@
 			</div>
 
 			<div>
+				<div class="flex items-center justify-between gap-2">
+					<div class="min-w-0">
+						<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+							Crop guides
+						</p>
+						<p class="mt-0.5 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
+							See what a 4:5 feed and 1:1 crop keep before publishing.
+							{#if captionsOutsideFeed}
+								<span class="font-bold text-[var(--tone-warning-text)]">
+									{captionsOutsideFeed} caption{captionsOutsideFeed === 1 ? '' : 's'} would be cut.
+								</span>
+							{/if}
+						</p>
+					</div>
+					<button
+						type="button"
+						role="switch"
+						aria-checked={showCropGuides}
+						aria-label="Show crop guides"
+						onclick={() => {
+							showCropGuides = !showCropGuides;
+							try {
+								localStorage.setItem(CROP_GUIDES_KEY, showCropGuides ? '1' : '0');
+							} catch {
+								/* prefs are best-effort */
+							}
+						}}
+						class="inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition {showCropGuides
+							? 'justify-end bg-warm-500'
+							: 'justify-start bg-[var(--ui-bg-accented)]'}"
+					>
+						<span
+							class="size-5 rounded-full shadow-sm {showCropGuides
+								? 'bg-white'
+								: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+						></span>
+					</button>
+				</div>
+			</div>
+
+			<div>
 				<p class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 					Background
 				</p>
@@ -8391,6 +8491,31 @@
 								</button>
 							{/each}
 						</div>
+						{#if mediaKind === 'image'}
+							<div class="mt-1.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Motion</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Still motion">
+									{#each STILL_MOTIONS as motion (motion.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setStillMotion(motion.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.stillMotion === motion.id}
+											title={motion.hint}
+											class="flex-1 rounded-full py-1.5 text-[10.5px] font-bold transition {exportSettings.stillMotion ===
+											motion.id
+												? 'bg-warm-500 text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{motion.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
 						{#if outputFormatLabel === 'Video'}
 							<!-- Recording settings: the frame rate also defines the playhead's
 							     frame grid, so it belongs next to Export. -->
@@ -8483,6 +8608,14 @@
 				{#if !signedIn}
 					<p class="px-1 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 						Publishing needs a Nostr key — save the draft or export to device meanwhile.
+					</p>
+				{/if}
+				{#if captionsOutsideFeed > 0}
+					<!-- Same count as the Canvas sheet switch and the desktop footer:
+					     the feed re-frame is decided here, so the warning is here. -->
+					<p class="mb-2 text-[11px] font-bold text-[var(--tone-warning-text)]">
+						{captionsOutsideFeed} caption{captionsOutsideFeed === 1 ? '' : 's'} outside the 4:5 feed crop
+						— {captionsOutsideFeed === 1 ? "it'll" : "they'll"} be cut in feed previews.
 					</p>
 				{/if}
 				<div class="flex gap-2">

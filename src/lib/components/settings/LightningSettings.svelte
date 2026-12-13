@@ -130,7 +130,7 @@
 			<div
 				class="flex items-start gap-3 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3.5"
 			>
-				<Icon name="i-lucide-info" class="mt-0.5 size-4 shrink-0 text-[var(--ui-text-dimmed)]" />
+				<Icon name="i-lucide-info" class="mt-0.5 size-4 shrink-0 text-[var(--ui-text-muted)]" />
 				<div class="text-[13px] leading-relaxed text-[var(--ui-text-muted)]">
 					No Lightning wallet detected. Install
 					<a
@@ -243,7 +243,7 @@
 				</button>
 			{/each}
 		</div>
-		<p class="mt-2 text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="mt-2 text-[11px] text-[var(--ui-text-muted)]">
 			This amount is pre-selected when you open the zap dialog.
 		</p>
 	</div>

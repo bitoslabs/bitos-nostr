@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROP_GUIDES, cropGuidesFor, cropRectFor } from './crop-guide';
+import { CROP_GUIDES, captionsOutsideCrop, cropGuidesFor, cropRectFor } from './crop-guide';
 
 /**
  * A meme is captioned to the edges, so these rectangles decide whether a line
@@ -61,5 +61,43 @@ describe('cropGuidesFor', () => {
 			expect(guide.left + guide.width).toBeLessThanOrEqual(1.000001);
 			expect(guide.top + guide.height).toBeLessThanOrEqual(1.000001);
 		}
+	});
+});
+
+describe('captionsOutsideCrop', () => {
+	// The 4:5 window on a 9:16 artboard: full width, 70.3% of the height.
+	const feed = cropRectFor(1080, 1920, 4 / 5);
+
+	it('counts a caption anchored in the cut band', () => {
+		expect(captionsOutsideCrop([{ x: 0.5, y: 0.05 }], feed)).toBe(1);
+		expect(captionsOutsideCrop([{ x: 0.5, y: 0.95 }], feed)).toBe(1);
+	});
+
+	it('leaves captions inside the window alone', () => {
+		expect(
+			captionsOutsideCrop(
+				[
+					{ x: 0.5, y: 0.5 },
+					{ x: 0.5, y: 0.2 }
+				],
+				feed
+			)
+		).toBe(0);
+	});
+
+	it('forgives an anchor within the tolerance of the edge', () => {
+		const edge = feed.top;
+		expect(captionsOutsideCrop([{ x: 0.5, y: edge - 0.01 }], feed)).toBe(0);
+		expect(captionsOutsideCrop([{ x: 0.5, y: edge - 0.05 }], feed)).toBe(1);
+	});
+
+	it('counts across a mixed set', () => {
+		const mixed = [
+			{ x: 0.5, y: 0.05 },
+			{ x: 0.5, y: 0.5 },
+			{ x: 0.5, y: 0.95 },
+			{ x: 0.5, y: 0.3 }
+		];
+		expect(captionsOutsideCrop(mixed, feed)).toBe(2);
 	});
 });

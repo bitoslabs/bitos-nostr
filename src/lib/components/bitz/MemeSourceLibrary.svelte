@@ -113,7 +113,7 @@
 							}}
 							title="Remove from history"
 							aria-label={`Remove ${source.label} from history`}
-							class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
+							class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
 						>
 							<Icon name="i-lucide-x" class="size-3.5" />
 						</button>

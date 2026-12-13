@@ -181,11 +181,11 @@
 					title="Sign in to unlock {item.label}"
 				>
 					<span class="relative grid shrink-0 place-items-center">
-						<Icon name={item.icon} class="size-5 text-[var(--ui-text-dimmed)]" />
+						<Icon name={item.icon} class="size-5 text-[var(--ui-text-muted)]" />
 						{#if iconsOnly}
 							<Icon
 								name="i-lucide-lock"
-								class="absolute -right-2.5 -bottom-2 size-3 text-[var(--ui-text-dimmed)]"
+								class="absolute -right-2.5 -bottom-2 size-3 text-[var(--ui-text-muted)]"
 							/>
 						{/if}
 					</span>
@@ -193,7 +193,7 @@
 						<span class="flex-1 text-[var(--ui-text-muted)]">{item.label}</span>
 						<Icon
 							name="i-lucide-lock"
-							class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
+							class="size-3.5 shrink-0 text-[var(--ui-text-muted)]"
 							title="Login required"
 						/>
 					{/if}

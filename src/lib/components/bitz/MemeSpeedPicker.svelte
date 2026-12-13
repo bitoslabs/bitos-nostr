@@ -122,7 +122,7 @@
 							type="button"
 							onclick={() => onRemove(i)}
 							aria-label="Remove speed window"
-							class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-red-500/10 hover:text-red-500"
+							class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-red-500/10 hover:text-red-500"
 						>
 							<Icon name="i-lucide-x" class="size-3" />
 						</button>

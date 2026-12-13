@@ -414,7 +414,7 @@
 		<div class="mb-3 flex items-center justify-between px-3.5">
 			<div>
 				<h2 class="font-display text-[18px] font-extrabold">Trending now</h2>
-				<p class="text-[10px] text-[var(--ui-text-dimmed)]">
+				<p class="text-[10px] text-[var(--ui-text-muted)]">
 					Observed on your relays · {trendWindowLabel}
 				</p>
 			</div>
@@ -460,7 +460,7 @@
 					>
 						<a href={`/?tag=${encodeURIComponent(trend.tag)}`} class="block">
 							<div
-								class="flex items-center justify-between gap-2 text-[10px] font-medium tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+								class="flex items-center justify-between gap-2 text-[10px] font-medium tracking-wide text-[var(--ui-text-muted)] uppercase"
 							>
 								<span>{trend.category} · #{index + 1}</span>
 								<Icon
@@ -488,7 +488,7 @@
 										toasts.success(`Following #${trend.tag} — its notes now appear in your feeds`);
 									else toasts.info(`Unfollowed #${trend.tag}`);
 								}}
-								class="grid size-6 place-items-center rounded-md text-[var(--ui-text-dimmed)] transition hover:bg-primary-500/10 hover:text-primary-600"
+								class="grid size-6 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-primary-500/10 hover:text-primary-600"
 								aria-label={hashtagFollows.has(trend.tag)
 									? `Unfollow #${trend.tag}`
 									: `Follow #${trend.tag}`}
@@ -504,7 +504,7 @@
 							<button
 								type="button"
 								onclick={() => hideTrend(trend.tag)}
-								class="grid size-6 place-items-center rounded-md text-[var(--ui-text-dimmed)] transition hover:bg-red-500/10 hover:text-red-600"
+								class="grid size-6 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-red-500/10 hover:text-red-600"
 								aria-label={`Hide #${trend.tag} from trending`}
 								title="Hide this tag"
 							>
@@ -554,7 +554,7 @@
 											<Icon name="i-lucide-badge-check" class="size-3 shrink-0 text-primary-500" />
 										{/if}
 									</p>
-									<p class="truncate font-mono text-[9.5px] text-[var(--ui-text-dimmed)]">
+									<p class="truncate font-mono text-[9.5px] text-[var(--ui-text-muted)]">
 										{shortKey(person.pubkey, 8, 4)}
 									</p>
 								</a>
@@ -565,7 +565,7 @@
 								{profileNote(person.pubkey, person.count)}
 							</p>
 							<div class="mt-2 flex items-center justify-between gap-2">
-								<span class="font-mono text-[9.5px] text-[var(--ui-text-dimmed)]"
+								<span class="font-mono text-[9.5px] text-[var(--ui-text-muted)]"
 									>{formatCompact(person.count)} notes</span
 								>
 								<button

@@ -371,7 +371,7 @@
 								class="group w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] text-left transition hover:border-warm-500/60 disabled:opacity-50"
 							>
 								<span class="relative block h-12 w-full bg-black/20" aria-hidden="true">
-									<span class="grid size-full place-items-center text-[var(--ui-text-dimmed)]">
+									<span class="grid size-full place-items-center text-[var(--ui-text-muted)]">
 										<Icon name="i-lucide-clapperboard" class="size-4" />
 									</span>
 									{#if source.thumb}
@@ -653,7 +653,7 @@
 											aria-label={`Delete ${entry.label} from My sounds`}
 											title="Delete from My sounds"
 											onclick={() => onRemoveLibrary(entry.soundId!)}
-											class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-red-500/10 hover:text-red-500 disabled:opacity-30"
+											class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-red-500/10 hover:text-red-500 disabled:opacity-30"
 										>
 											<Icon name="i-lucide-trash-2" class="size-3.5" />
 										</button>

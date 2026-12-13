@@ -179,7 +179,7 @@
 			<div
 				class="hex-clip grid size-11 shrink-0 place-items-center {cfg.enabled
 					? 'bg-primary-500/12 text-primary-500'
-					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]'}"
+					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 			>
 				<Icon name={meta.icon} class="size-[20px]" />
 			</div>
@@ -188,7 +188,7 @@
 					<h3 class="text-[17px] font-extrabold tracking-tight">{meta.label}</h3>
 					{#if !cfg.enabled}
 						<span
-							class="rounded-full border border-[var(--ui-border-muted)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+							class="rounded-full border border-[var(--ui-border-muted)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 						>
 							Chronological
 						</span>
@@ -254,7 +254,7 @@
 								type="button"
 								class="hex-clip grid size-8 shrink-0 place-items-center transition {active
 									? 'bg-primary-500/12 text-primary-500'
-									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text-muted)]'}"
+									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text-muted)]'}"
 								aria-label={`Toggle ${def.label}`}
 								aria-pressed={state?.enabled}
 								onclick={() => algorithmPreferences.toggleSignal(surface, def.id, !state?.enabled)}
@@ -324,7 +324,7 @@
 					<span
 						class="grid size-8 shrink-0 place-items-center rounded-lg transition {cfg.diversityEnabled
 							? 'bg-primary-500/12 text-primary-500'
-							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]'}"
+							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 					>
 						<Icon name="i-lucide-shuffle" class="size-[17px]" />
 					</span>
@@ -366,7 +366,7 @@
 					Re-fetch follow-of-follows used by the trust signal.
 				</p>
 			</div>
-			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-dimmed)]" />
+			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-muted)]" />
 		</button>
 
 		<!-- Smooth ranking: anti-jump toggle -->
@@ -456,7 +456,7 @@
 					Reset affinity, topics, and “show less” signals you've trained.
 				</p>
 			</div>
-			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-dimmed)]" />
+			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-muted)]" />
 		</button>
 		<button
 			type="button"

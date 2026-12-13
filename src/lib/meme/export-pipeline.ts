@@ -121,6 +121,11 @@ export async function recordMeme(opts: {
 	const mimeType = pickRecorderMime();
 	if (!mimeType)
 		throw new Error(opts.unsupportedMessage ?? 'This browser cannot record meme videos');
+	// Paint frame 0 BEFORE the recorder starts: otherwise the first captured
+	// frame is the blank canvas and every export opens on black (measured on a
+	// Ken Burns still — the clip lost its opening ~0.35s).
+	const firstCtx = opts.canvas.getContext('2d');
+	if (firstCtx) opts.paint(firstCtx, 0);
 	const session = new RecorderSession({
 		canvas: opts.canvas,
 		mimeType,

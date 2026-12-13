@@ -165,7 +165,7 @@
 		<div
 			class="rounded-xl border border-dashed border-[var(--ui-border)] px-4 py-8 text-center"
 		>
-			<Icon name="i-lucide-key-round" class="mx-auto size-6 text-[var(--ui-text-dimmed)]" />
+			<Icon name="i-lucide-key-round" class="mx-auto size-6 text-[var(--ui-text-muted)]" />
 			<p class="mt-2 text-[13px] font-semibold">No API keys yet</p>
 			<p class="mt-0.5 text-[12px] text-[var(--ui-text-muted)]">
 				Create one, then paste it into your CLI's OpenAI-compatible provider settings.
@@ -192,7 +192,7 @@
 						<p class="mt-0.5 font-mono text-[12px] text-[var(--ui-text-muted)]">
 							{key.prefix}…
 						</p>
-						<p class="mt-0.5 text-[11.5px] text-[var(--ui-text-dimmed)]">
+						<p class="mt-0.5 text-[11.5px] text-[var(--ui-text-muted)]">
 							Created {created(key.createdAt)} · {lastUsed(key.lastUsedAt)} · {expiryLabel(
 								key.expiresAt
 							)}
@@ -212,7 +212,7 @@
 		</div>
 	{/if}
 
-	<p class="mt-3 text-[11.5px] text-[var(--ui-text-dimmed)]">
+	<p class="mt-3 text-[11.5px] text-[var(--ui-text-muted)]">
 		Keys only work with AI endpoints ({baseUrl}/chat/completions and /models). They cannot manage
 		apps, keys, or billing.
 	</p>
@@ -243,7 +243,7 @@
 					<option value={app.id}>{app.name} ({app.id})</option>
 				{/each}
 			</select>
-			<span class="text-[11px] text-[var(--ui-text-dimmed)]">
+			<span class="text-[11px] text-[var(--ui-text-muted)]">
 				The app controls the system prompt, rate limits, and allowed models. CLI is the neutral
 				default.
 			</span>
@@ -309,7 +309,7 @@
 			</div>
 		</div>
 
-		<p class="text-[11.5px] text-[var(--ui-text-dimmed)]">
+		<p class="text-[11.5px] text-[var(--ui-text-muted)]">
 			In ZCode, Pi, or any OpenAI-compatible tool, set the base URL above and use this key as the
 			API key. Pick a model id from <code class="font-mono">{baseUrl}/models</code>.
 		</p>

@@ -51,7 +51,7 @@
 			aria-expanded={showShortcuts}
 			aria-label={showShortcuts ? 'Hide keyboard shortcuts' : 'Show keyboard shortcuts'}
 			title="Keyboard shortcuts"
-			class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] {showShortcuts
+			class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] {showShortcuts
 				? 'bg-[var(--ui-bg-muted)] text-[var(--ui-text)]'
 				: ''}"
 		>
@@ -63,7 +63,7 @@
 			aria-expanded={!collapsed}
 			aria-label={collapsed ? 'Show timeline' : 'Hide timeline'}
 			title={collapsed ? 'Show the timeline' : 'Hide the timeline — more stage'}
-			class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+			class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 		>
 			<Icon name={collapsed ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'} class="size-4" />
 		</button>

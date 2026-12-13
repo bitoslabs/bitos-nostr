@@ -160,7 +160,7 @@
 						disabled={busy || li === layers.length - 1}
 						aria-label={`Bring layer ${li + 1} forward`}
 						title="Bring forward (on top)"
-						class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+						class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 					>
 						<Icon name="i-lucide-chevron-up" class="size-3" />
 					</button>
@@ -170,7 +170,7 @@
 						disabled={busy || li === 0}
 						aria-label={`Send layer ${li + 1} backward`}
 						title="Send backward (behind)"
-						class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+						class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 					>
 						<Icon name="i-lucide-chevron-down" class="size-3" />
 					</button>
@@ -199,7 +199,7 @@
 						onclick={() => onReplace(layer.id)}
 						aria-label={`Replace layer ${li + 1} image`}
 						title="Replace this layer's image (keeps position + timing)"
-						class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+						class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 					>
 						<Icon name="i-lucide-image-up" class="size-3.5" />
 					</button>

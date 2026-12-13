@@ -94,7 +94,7 @@
 				<span
 					class="relative flex w-full max-w-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-[10.5px] font-semibold transition-colors {active
 						? 'text-primary-600 dark:text-primary-300'
-						: 'text-[var(--ui-text-dimmed)]'}"
+						: 'text-[var(--ui-text-muted)]'}"
 				>
 					<span class="relative">
 						<Icon
@@ -132,7 +132,7 @@
 			<span
 				class="relative flex w-full max-w-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-2 text-[10.5px] font-semibold transition-colors {youActive
 					? 'text-primary-600 dark:text-primary-300'
-					: 'text-[var(--ui-text-dimmed)]'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				<span
 					class="relative grid size-7 place-items-center transition-transform duration-200 {youActive
@@ -168,7 +168,7 @@
 							name="i-lucide-user-round"
 							class="relative size-[15px] transition-colors duration-200 {youActive
 								? 'text-primary-500 dark:text-primary-300'
-								: 'text-[var(--ui-text-dimmed)]'}"
+								: 'text-[var(--ui-text-muted)]'}"
 						/>
 					{/if}
 				</span>

@@ -7,6 +7,7 @@
 		EXPORT_QUALITY_OPTIONS,
 		exportSettings
 	} from '$lib/stores/export-settings.svelte';
+	import { STILL_MOTIONS } from '$lib/meme/still-motion';
 	import {
 		OUTPUT_FORMATS,
 		type MemeExportFormat,
@@ -17,6 +18,7 @@
 
 	let {
 		captionCount,
+		captionsOutsideFeed = 0,
 		kindLabel,
 		mediaKind,
 		width,
@@ -38,6 +40,8 @@
 		onPublish
 	}: {
 		captionCount: number;
+		/** Captions whose anchor sits outside the 4:5 feed crop (0 = clean). */
+		captionsOutsideFeed?: number;
 		kindLabel: string;
 		mediaKind: 'image' | 'video' | null;
 		width: number;
@@ -80,6 +84,13 @@
 		<span class="truncate">
 			{captionCount} caption{captionCount === 1 ? '' : 's'} · {kindLabel}
 			{width}×{height}
+			{#if captionsOutsideFeed > 0}
+				<!-- The same count the stage's crop toggle badges, moved to where
+				     the export actually happens. -->
+				<span class="font-bold text-[var(--tone-warning-text)]">
+					· {captionsOutsideFeed} cut in 4:5
+				</span>
+			{/if}
 		</span>
 	</div>
 	<div
@@ -183,6 +194,30 @@
 						</button>
 					{/each}
 				</div>
+				<p
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+				>
+					Still motion (photos)
+				</p>
+				<div class="grid grid-cols-3 gap-1" role="group" aria-label="Still motion">
+					{#each STILL_MOTIONS as motion (motion.id)}
+						<button
+							type="button"
+							onclick={() => exportSettings.setStillMotion(motion.id)}
+							aria-pressed={exportSettings.stillMotion === motion.id}
+							title={motion.hint}
+							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.stillMotion ===
+							motion.id
+								? 'bg-warm-500 text-white'
+								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						>
+							{motion.label}
+						</button>
+					{/each}
+				</div>
+				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-muted)]">
+					A slow camera move for photo memes. Picking one lets a silent still export as video.
+				</p>
 				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-muted)]">
 					Applies to exports and publishing. GIF timing follows the source frames.
 				</p>

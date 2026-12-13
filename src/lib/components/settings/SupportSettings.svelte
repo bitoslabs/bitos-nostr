@@ -29,7 +29,7 @@
 		},
 		{
 			i: 'i-lucide-headset',
-			c: 'text-accent-500',
+			c: 'text-[var(--tone-success-text)]',
 			t: 'Contact Support',
 			d: 'Chat with our team 24/7'
 		},
@@ -69,7 +69,7 @@
 			label: 'Privacy Policy',
 			href: '/privacy',
 			icon: 'i-lucide-lock',
-			color: 'text-accent-500',
+			color: 'text-[var(--tone-success-text)]',
 			external: false,
 			hint: ''
 		},
@@ -184,7 +184,7 @@
 					</span>
 					<Icon
 						name="i-lucide-chevron-right"
-						class="size-4 shrink-0 text-[var(--ui-text-dimmed)] opacity-60 transition group-hover:translate-x-0.5"
+						class="size-4 shrink-0 text-[var(--ui-text-muted)] opacity-60 transition group-hover:translate-x-0.5"
 					/>
 				</button>
 			{/each}
@@ -198,7 +198,7 @@
 					class="flex w-full items-center justify-between rounded-lg p-3 text-left transition hover:bg-[var(--interactive-hover-bg)]"
 				>
 					<span class="text-[13px] font-semibold">{a}</span>
-					<Icon name="i-lucide-arrow-right" class="size-3.5 text-[var(--ui-text-dimmed)]" />
+					<Icon name="i-lucide-arrow-right" class="size-3.5 text-[var(--ui-text-muted)]" />
 				</button>
 			{/each}
 		</div>
@@ -273,7 +273,7 @@
 					? 'border-t border-[var(--ui-border-muted)]'
 					: ''}"
 			>
-				<Icon name={d.icon} class="size-4 shrink-0 text-[var(--ui-text-dimmed)]" />
+				<Icon name={d.icon} class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 				<dt class="text-[13px] text-[var(--ui-text-muted)]">{d.label}</dt>
 				<dd class="ml-auto text-right text-[13px] font-semibold text-[var(--ui-text)]">
 					{d.value}
@@ -296,7 +296,7 @@
 			>
 				<Icon name={l.icon} class="size-4 shrink-0 {l.color}" />
 				<span class="text-[13.5px] font-semibold text-[var(--ui-text)]">{l.label}</span>
-				<span class="ml-auto flex items-center gap-1 text-[11.5px] text-[var(--ui-text-dimmed)]">
+				<span class="ml-auto flex items-center gap-1 text-[11.5px] text-[var(--ui-text-muted)]">
 					{#if l.hint}{l.hint}{/if}
 					<Icon
 						name={l.external ? 'i-lucide-external-link' : 'i-lucide-chevron-right'}
@@ -311,7 +311,7 @@
 		<p class="text-[12px] text-[var(--ui-text-muted)]">
 			Built on NIP-01 · NIP-04 · NIP-19 · NIP-25 · NIP-38 · NIP-57
 		</p>
-		<p class="mt-1 text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="mt-1 text-[11px] text-[var(--ui-text-muted)]">
 			Decentralized · censorship-resistant · yours.
 		</p>
 	</div>

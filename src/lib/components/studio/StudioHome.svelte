@@ -252,7 +252,7 @@
 							type="button"
 							onclick={() => removeSlot(slot.id)}
 							aria-label="Delete {slot.label}"
-							class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] opacity-0 transition group-hover:opacity-100 hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)] focus-visible:opacity-100"
+							class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] opacity-0 transition group-hover:opacity-100 hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)] focus-visible:opacity-100"
 						>
 							<Icon name="i-lucide-trash-2" class="size-3.5" />
 						</button>
@@ -309,7 +309,7 @@
 							type="button"
 							onclick={() => removeTemplate(tpl.id)}
 							aria-label="Delete template {tpl.label}"
-							class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-[var(--ui-bg)]/80 text-[var(--ui-text-dimmed)] opacity-0 backdrop-blur transition group-hover:opacity-100 hover:text-[var(--tone-error-text)] focus-visible:opacity-100"
+							class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-[var(--ui-bg)]/80 text-[var(--ui-text-muted)] opacity-0 backdrop-blur transition group-hover:opacity-100 hover:text-[var(--tone-error-text)] focus-visible:opacity-100"
 						>
 							<Icon name="i-lucide-trash-2" class="size-3" />
 						</button>

@@ -50,7 +50,7 @@
 		<label class="relative block min-w-0 flex-1">
 			<Icon
 				name="i-lucide-search"
-				class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--ui-text-dimmed)]"
+				class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
 			/>
 			<input
 				name="search"
@@ -86,7 +86,7 @@
 
 	{#if extra}{@render extra()}{/if}
 
-	<div class="px-3.5 py-2 text-[11px] leading-relaxed text-[var(--ui-text-dimmed)]">
+	<div class="px-3.5 py-2 text-[11px] leading-relaxed text-[var(--ui-text-muted)]">
 		<div class="mb-2 flex flex-wrap gap-3">
 			<a
 				href="/about"

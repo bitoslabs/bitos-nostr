@@ -520,7 +520,7 @@
 							type="button"
 							onclick={() => (emojiQuery = '')}
 							aria-label="Clear sticker search"
-							class="grid size-4 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
+							class="grid size-4 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
 						>
 							<Icon name="i-lucide-x" class="size-3" />
 						</button>
@@ -748,7 +748,7 @@
 											}}
 											title="Remove this pack from the device"
 											aria-label={`Uninstall ${pack.title}`}
-											class="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--tone-error-text)]"
+											class="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--tone-error-text)]"
 										>
 											<Icon name="i-lucide-trash-2" class="size-4" />
 										</button>
@@ -967,7 +967,7 @@
 										type="button"
 										onclick={() => removeFromBasket(i)}
 										aria-label={`Remove :${entry.name}: from the pack`}
-										class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--tone-error-text)]"
+										class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--tone-error-text)]"
 									>
 										<Icon name="i-lucide-x" class="size-3.5" />
 									</button>

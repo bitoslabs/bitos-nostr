@@ -94,7 +94,7 @@
 					type="button"
 					onclick={onclose}
 					aria-label="Close"
-					class="grid size-8 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] active:scale-95"
+					class="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] active:scale-95"
 				>
 					<svg
 						viewBox="0 0 24 24"

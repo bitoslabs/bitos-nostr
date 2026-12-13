@@ -314,7 +314,7 @@
 				disabled={busy}
 				onclick={() => setSize(sizePct - 5)}
 				aria-label="Shrink layer 5 percent"
-				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-minus" class="size-3" />
 			</button>
@@ -323,7 +323,7 @@
 				disabled={busy}
 				onclick={() => setSize(sizePct + 5)}
 				aria-label="Grow layer 5 percent"
-				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-plus" class="size-3" />
 			</button>
@@ -394,7 +394,7 @@
 			disabled={busy || !layer.rotate}
 			onclick={() => onPatch(layer.id, { rotate: undefined })}
 			title="Reset rotation"
-			class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+			class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 		>
 			<Icon name="i-lucide-undo-2" class="size-3" />
 		</button>

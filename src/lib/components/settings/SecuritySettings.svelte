@@ -274,7 +274,7 @@
 			{settingsSync.restoring ? 'Restoring' : 'Restore from Nostr'}
 		</Button>
 	</div>
-	<div class="mt-3 grid gap-1 text-[11px] text-[var(--ui-text-dimmed)] sm:grid-cols-2">
+	<div class="mt-3 grid gap-1 text-[11px] text-[var(--ui-text-muted)] sm:grid-cols-2">
 		<p>Last synced: {formatSyncTime(settingsSync.lastSyncedAt)}</p>
 		<p>Last remote: {formatSyncTime(settingsSync.lastRemoteAt)}</p>
 	</div>
@@ -287,7 +287,7 @@
 	class="mb-5"
 >
 	{#snippet actions()}
-		<span class="text-[11px] text-[var(--ui-text-dimmed)]">{relays.list.length} configured</span>
+		<span class="text-[11px] text-[var(--ui-text-muted)]">{relays.list.length} configured</span>
 	{/snippet}
 	<div class="mb-3 flex gap-2">
 		<Input
@@ -324,11 +324,11 @@
 								? 'bg-[var(--tone-error-text)]'
 								: r.status === 'connecting'
 									? 'animate-pulse bg-primary-500'
-									: 'bg-[var(--ui-text-dimmed)]'}"
+									: 'bg-[var(--ui-text-muted)]'}"
 					></span>
 					<div class="min-w-0 flex-1 leading-tight">
 						<div class="truncate font-mono text-[12px]">{r.url}</div>
-						<div class="text-[10.5px] text-[var(--ui-text-dimmed)]">
+						<div class="text-[10.5px] text-[var(--ui-text-muted)]">
 							{r.read ? 'read' : '—'} · {r.write ? 'write' : '—'} · {r.primary
 								? 'primary'
 								: 'secondary'} · {r.writePrimary
@@ -355,7 +355,7 @@
 							onclick={() => makePrimaryRelay(r.url)}
 							class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold transition {r.primary
 								? 'bg-primary-500/10 text-primary-600'
-								: 'text-[var(--ui-text-dimmed)] hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500'}"
+								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500'}"
 							title={r.primary ? 'Primary relay' : 'Set as primary relay'}
 							aria-label={r.primary ? `Primary relay ${r.url}` : `Set ${r.url} as primary relay`}
 						>
@@ -367,21 +367,21 @@
 							onclick={() => relays.toggle(r.url, 'read')}
 							class="rounded-md px-1.5 py-1 text-[10.5px] font-semibold transition {r.read
 								? 'text-primary-500'
-								: 'text-[var(--ui-text-dimmed)] hover:bg-[var(--interactive-hover-bg)]'}">R</button
+								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}">R</button
 						>
 						<button
 							type="button"
 							onclick={() => relays.toggle(r.url, 'write')}
 							class="rounded-md px-1.5 py-1 text-[10.5px] font-semibold transition {r.write
 								? 'text-primary-500'
-								: 'text-[var(--ui-text-dimmed)] hover:bg-[var(--interactive-hover-bg)]'}">W</button
+								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}">W</button
 						>
 						<button
 							type="button"
 							onclick={() => makeWritePrimaryRelay(r.url)}
 							class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-semibold transition {r.writePrimary
 								? 'bg-primary-500/10 text-primary-600'
-								: 'text-[var(--ui-text-dimmed)] hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500'}"
+								: 'text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-primary-500'}"
 							title={r.writePrimary ? 'Preferred write relay' : 'Set as preferred write relay'}
 							aria-label={r.writePrimary
 								? `Preferred write relay ${r.url}`
@@ -414,7 +414,7 @@
 	class="mb-5"
 >
 	{#snippet actions()}
-		<span class="text-[11px] text-[var(--ui-text-dimmed)]"
+		<span class="text-[11px] text-[var(--ui-text-muted)]"
 			>{recommendedNotAdded.length} available</span
 		>
 	{/snippet}
@@ -448,7 +448,7 @@
 	</div>
 	{#if recommendedNotAdded.length === 0}
 		<p
-			class="rounded-lg border border-dashed border-[var(--ui-border-muted)] px-3 py-4 text-center text-[12px] text-[var(--ui-text-dimmed)]"
+			class="rounded-lg border border-dashed border-[var(--ui-border-muted)] px-3 py-4 text-center text-[12px] text-[var(--ui-text-muted)]"
 		>
 			You've added all recommended relays 🎉
 		</p>
@@ -466,16 +466,16 @@
 								? 'bg-[var(--tone-error-text)]'
 								: h?.status === 'connecting'
 									? 'animate-pulse bg-primary-500'
-									: 'bg-[var(--ui-text-dimmed)]'}"
+									: 'bg-[var(--ui-text-muted)]'}"
 					></span>
 					<div class="min-w-0 flex-1 leading-tight">
 						<div class="flex items-center gap-1.5">
 							<span class="truncate text-[12.5px] font-bold">{rec.name}</span>
 							{#if h?.status === 'ok' && h.latency != null}
-								<span class="text-[10px] text-[var(--ui-text-dimmed)]">· {h.latency}ms</span>
+								<span class="text-[10px] text-[var(--ui-text-muted)]">· {h.latency}ms</span>
 							{/if}
 						</div>
-						<div class="truncate text-[10.5px] text-[var(--ui-text-dimmed)]">
+						<div class="truncate text-[10.5px] text-[var(--ui-text-muted)]">
 							{rec.description} · <span class="font-mono">{rec.url}</span>
 						</div>
 					</div>
@@ -498,7 +498,7 @@
 				onclick={() => (recPage = Math.max(0, recPage - 1))}
 				class="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition {recPage ===
 				0
-					? 'cursor-not-allowed text-[var(--ui-text-dimmed)]'
+					? 'cursor-not-allowed text-[var(--ui-text-muted)]'
 					: 'text-primary-500 hover:bg-primary-500/10'}"
 			>
 				<Icon name="i-lucide-chevron-left" class="size-3.5" />Prev
@@ -511,10 +511,10 @@
 						aria-label="Go to page {i + 1}"
 						class="size-1.5 rounded-full transition {i === recPage
 							? 'scale-110 bg-primary-500'
-							: 'bg-[var(--ui-border-accented)] hover:bg-[var(--ui-text-dimmed)]'}"
+							: 'bg-[var(--ui-border-accented)] hover:bg-[var(--ui-text-muted)]'}"
 					></button>
 				{/each}
-				<span class="ml-1.5 text-[11px] font-medium text-[var(--ui-text-dimmed)] tabular-nums">
+				<span class="ml-1.5 text-[11px] font-medium text-[var(--ui-text-muted)] tabular-nums">
 					{recPage + 1}/{recTotalPages}
 				</span>
 			</div>
@@ -524,7 +524,7 @@
 				onclick={() => (recPage = Math.min(recTotalPages - 1, recPage + 1))}
 				class="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition {recPage >=
 				recTotalPages - 1
-					? 'cursor-not-allowed text-[var(--ui-text-dimmed)]'
+					? 'cursor-not-allowed text-[var(--ui-text-muted)]'
 					: 'text-primary-500 hover:bg-primary-500/10'}"
 			>
 				Next<Icon name="i-lucide-chevron-right" class="size-3.5" />

@@ -61,3 +61,34 @@ export function cropGuidesFor(
 		label: guide.label
 	}));
 }
+
+/** Small tolerance so a caption anchored a hair outside still counts as cut. */
+export const CROP_TOLERANCE = 0.02;
+
+/**
+ * Is this caption's anchor outside the crop window? Anchor-based on purpose:
+ * it's the one number both shells and the renderer agree on, and a caption
+ * anchored outside is the case worth warning about. `tolerance` forgives an
+ * anchor that sits within a hair of the edge.
+ */
+export function anchorOutsideCrop(
+	point: { x: number; y: number },
+	rect: CropRect,
+	tolerance = CROP_TOLERANCE
+): boolean {
+	return (
+		point.x < rect.left - tolerance ||
+		point.x > rect.left + rect.width + tolerance ||
+		point.y < rect.top - tolerance ||
+		point.y > rect.top + rect.height + tolerance
+	);
+}
+
+/** How many captions sit outside the crop — the number to warn about. */
+export function captionsOutsideCrop(
+	captions: Array<{ x: number; y: number }>,
+	rect: CropRect,
+	tolerance = CROP_TOLERANCE
+): number {
+	return captions.filter((caption) => anchorOutsideCrop(caption, rect, tolerance)).length;
+}

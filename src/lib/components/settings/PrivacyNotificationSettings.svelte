@@ -50,7 +50,7 @@
 		[
 			'comments',
 			'i-lucide-message-circle',
-			'text-accent-500',
+			'text-[var(--tone-success-text)]',
 			'Comments',
 			'When someone comments on your post'
 		],
@@ -62,7 +62,7 @@
 			'When you get a new follower'
 		],
 		['dms', 'i-lucide-send', 'text-primary-500', 'Direct messages', 'When you receive a message'],
-		['mentions', 'i-lucide-at-sign', 'text-accent-500', 'Mentions', 'When someone mentions you']
+		['mentions', 'i-lucide-at-sign', 'text-[var(--tone-success-text)]', 'Mentions', 'When someone mentions you']
 	] as const;
 
 	const blockedPubkeys = $derived([...blocks.blocked]);

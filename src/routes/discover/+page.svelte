@@ -1166,13 +1166,13 @@
 		<div class="relative mb-6">
 			<Icon
 				name="i-lucide-search"
-				class="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[var(--ui-text-dimmed)]"
+				class="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[var(--ui-text-muted)]"
 			/>
 			<input
 				type="text"
 				bind:value={query}
 				placeholder="Search creators, hashtags, images, or videos..."
-				class="w-full rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] py-3.5 pr-12 pl-12 text-[14px] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:ring-2 focus:ring-primary-500/30"
+				class="w-full rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] py-3.5 pr-12 pl-12 text-[14px] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:ring-2 focus:ring-primary-500/30"
 			/>
 			{#if searchingRelays}
 				<div
@@ -1333,7 +1333,7 @@
 								<a href={`/?tag=${encodeURIComponent(item.tag)}`} class="trend-tag">
 									<Icon name="i-lucide-hash" class="size-3.5 text-primary-500" />
 									#{item.tag}
-									<span class="font-normal text-[var(--ui-text-dimmed)]">{item.count}</span>
+									<span class="font-normal text-[var(--ui-text-muted)]">{item.count}</span>
 								</a>
 								<button
 									type="button"
@@ -1347,7 +1347,7 @@
 											item.tag
 										)
 											? 'bg-primary-500/15 text-primary-600'
-											: 'text-[var(--ui-text-dimmed)] hover:bg-primary-500/10 hover:text-primary-600'}"
+											: 'text-[var(--ui-text-muted)] hover:bg-primary-500/10 hover:text-primary-600'}"
 									aria-label={hashtagFollows.has(item.tag)
 										? `Unfollow #${item.tag}`
 										: `Follow #${item.tag}`}
@@ -1376,7 +1376,7 @@
 								: 'Load older tags'}
 						</button>
 					{:else}
-						<p class="mt-4 text-center text-[11px] font-semibold text-[var(--ui-text-dimmed)]">
+						<p class="mt-4 text-center text-[11px] font-semibold text-[var(--ui-text-muted)]">
 							All available tags are shown
 						</p>
 					{/if}
@@ -1435,7 +1435,7 @@
 												/>
 											{/if}
 										</p>
-										<p class="truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+										<p class="truncate font-mono text-[10px] text-[var(--ui-text-muted)]">
 											{shortKey(npubEncode(creator.pubkey), 12, 4)}
 										</p>
 									</a>
@@ -1447,7 +1447,7 @@
 										`${creator.count} recent ${creator.count === 1 ? 'note' : 'notes'} from relays.`}
 								</p>
 								<div class="mt-3 flex items-center justify-between gap-3">
-									<span class="font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+									<span class="font-mono text-[10px] text-[var(--ui-text-muted)]">
 										{creator.count} notes · {timeAgo(creator.latest)}
 									</span>
 									<button
@@ -1474,7 +1474,7 @@
 								: 'Load older people'}
 						</button>
 					{:else}
-						<p class="mt-5 text-center text-[11px] font-semibold text-[var(--ui-text-dimmed)]">
+						<p class="mt-5 text-center text-[11px] font-semibold text-[var(--ui-text-muted)]">
 							All available people are shown
 						</p>
 					{/if}
@@ -1653,7 +1653,7 @@
 										: 'All available media is shown'}
 						</button>
 						{#if !hasUnrevealedMedia && (!hasMoreMedia || hasActiveRelaySearch) && !loadingMoreMedia}
-							<p class="text-center text-[11px] font-semibold text-[var(--ui-text-dimmed)]">
+							<p class="text-center text-[11px] font-semibold text-[var(--ui-text-muted)]">
 								No additional media from these relay results
 							</p>
 						{/if}

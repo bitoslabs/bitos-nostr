@@ -173,7 +173,12 @@
 		type CaptionStyle
 	} from '$lib/meme/caption-preset';
 	import { groupNudgeDelta, nudgeDeltaFor, nudgeLayer, nudgeOverlay } from '$lib/meme/stage-nudge';
-	import { CROP_GUIDES, cropRectFor } from '$lib/meme/crop-guide';
+	import { CROP_GUIDES, captionsOutsideCrop, cropRectFor } from '$lib/meme/crop-guide';
+	import {
+		STILL_MOTION_DURATION_SEC,
+		composeStillMotion,
+		stillMotionAt
+	} from '$lib/meme/still-motion';
 	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import {
 		DEFAULT_ADJUST,
@@ -308,7 +313,8 @@
 		type MemeExportFormat,
 		type MemeStudioPhase as Phase,
 		type MemeStudioTemplate as Template,
-		type MemeImageLayout
+		type MemeImageLayout,
+		CROP_GUIDES_KEY
 	} from '$lib/components/bitz/meme-studio-config';
 
 	const DRAWING_RECENT_COLORS_KEY = 'bitos.meme-drawing-recent-colors.v1';
@@ -1696,6 +1702,21 @@
 		const [w, h] = stageAspect.split('/').map((part) => Number(part.trim()));
 		return w && h && w > 0 && h > 0 ? w / h : 9 / 16;
 	});
+	/** The 4:5 feed window, and how many captions fall outside it. */
+	const feedCrop = $derived(
+		cropRectFor(stageAspectRatio, 1, CROP_GUIDES.find((g) => g.id === 'feed')?.aspect ?? 0.8)
+	);
+	const captionsOutsideFeed = $derived(captionsOutsideCrop(overlays, feedCrop));
+
+	/** Flip the guides and remember it — you leave them on while working a batch. */
+	function toggleCropGuides(): void {
+		showCropGuides = !showCropGuides;
+		try {
+			localStorage.setItem(CROP_GUIDES_KEY, showCropGuides ? '1' : '0');
+		} catch {
+			/* prefs are best-effort */
+		}
+	}
 	const cropGuides = $derived(
 		CROP_GUIDES.map((guide) => ({
 			...cropRectFor(stageAspectRatio, 1, guide.aspect),
@@ -5341,8 +5362,12 @@
 			}
 			if (gif) return exportGifMeme();
 			if (mediaKind === 'image') {
-				if (!sfxCues.length) {
-					throw new Error('A video export needs a timeline — add a sound cue, or pick Image / GIF');
+				// A sound cue is the usual clock for a still, but a Ken Burns move
+				// is one too — otherwise having motion picked would still refuse.
+				if (!sfxCues.length && exportSettings.stillMotion === 'none') {
+					throw new Error(
+						'A video export needs a timeline — add a sound cue, pick a still motion, or use Image / GIF'
+					);
 				}
 				return exportStaticVideoMeme();
 			}
@@ -5535,8 +5560,11 @@
 		a.height = Math.max(2, size.height - (size.height % 2));
 		// Duration: last cue end + tail. A pinned Length overrides —
 		// shorter drops late cues, longer holds the last frame in silence.
+		// A motion-only still has no cues to time it, so it gets a real length
+		// (0.5s would barely move); a pinned Length still wins over everything.
+		const motionFloor = exportSettings.stillMotion !== 'none' ? STILL_MOTION_DURATION_SEC : 0;
 		const durationSec = Math.max(
-			pinnedLengthSec ?? cueTrackDurationSec(sfxCues, cueLengthSec),
+			pinnedLengthSec ?? Math.max(cueTrackDurationSec(sfxCues, cueLengthSec), motionFloor),
 			0.5
 		);
 		track('rendering', 'Recording sound meme…', 0);
@@ -5564,9 +5592,14 @@
 					stageImg,
 					stageVideo,
 					lookCss,
-					mediaTransform: composeZoomWithFraming(
-						mediaTransform,
-						zoomTransformAt(zoomWindows, elapsedMs)
+					// The still's Ken Burns move rides on top of the creator's framing
+					// and any zoom windows: base → windows → motion.
+					mediaTransform: composeStillMotion(
+						composeZoomWithFraming(mediaTransform, zoomTransformAt(zoomWindows, elapsedMs)),
+						stillMotionAt(
+							exportSettings.stillMotion,
+							durationSec > 0 ? elapsedMs / (durationSec * 1000) : 0
+						)
 					),
 					fxWindows: fxWindows.length ? fxWindows : undefined,
 					fxAtMs: elapsedMs
@@ -6257,6 +6290,11 @@
 
 		// Stage zoom preference (per device) — tolerant parse, snapped to a step.
 		try {
+			if (localStorage.getItem(CROP_GUIDES_KEY) === '1') showCropGuides = true;
+		} catch {
+			/* ignore */
+		}
+		try {
 			const saved = Number(localStorage.getItem(STAGE_ZOOM_KEY));
 			if (STAGE_ZOOM_STEPS.some((z) => Math.abs(z - saved) < 0.001)) stageZoom = saved;
 		} catch {
@@ -6562,15 +6600,25 @@
 									     preview re-frames away. Preview-only. -->
 									<button
 										type="button"
-										onclick={() => (showCropGuides = !showCropGuides)}
+										onclick={toggleCropGuides}
 										aria-pressed={showCropGuides}
-										aria-label="Show crop guides"
-										title="Show what a feed (4:5) and square (1:1) crop keep"
-										class="grid size-6 place-items-center rounded-full transition {showCropGuides
+										aria-label={captionsOutsideFeed
+											? `Show crop guides — ${captionsOutsideFeed} caption${captionsOutsideFeed === 1 ? '' : 's'} outside the 4:5 feed crop`
+											: 'Show crop guides'}
+										title={captionsOutsideFeed
+											? `${captionsOutsideFeed} caption${captionsOutsideFeed === 1 ? '' : 's'} would be cut in a 4:5 feed crop`
+											: 'Show what a feed (4:5) and square (1:1) crop keep'}
+										class="relative grid size-6 place-items-center rounded-full transition {showCropGuides
 											? 'bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
 											: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 									>
 										<Icon name="i-lucide-crop" class="size-3.5" />
+										{#if captionsOutsideFeed}
+											<span
+												class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--tone-warning-text)]"
+												aria-hidden="true"
+											></span>
+										{/if}
 									</button>
 									<div class="flex items-center gap-0.5" role="group" aria-label="Undo and redo">
 										<button
@@ -6579,7 +6627,7 @@
 											disabled={historyIndex <= 0}
 											aria-label="Undo"
 											title="Undo (⌘Z)"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-undo-2" class="size-3.5" />
 										</button>
@@ -6589,7 +6637,7 @@
 											disabled={historyIndex >= projectHistory.length - 1}
 											aria-label="Redo"
 											title="Redo (⇧⌘Z)"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-redo-2" class="size-3.5" />
 										</button>
@@ -6603,7 +6651,7 @@
 											disabled={stageZoom <= STAGE_ZOOM_STEPS[0] + 0.001}
 											aria-label="Zoom out stage"
 											title="Zoom out the preview canvas"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-zoom-out" class="size-3.5" />
 										</button>
@@ -6622,7 +6670,7 @@
 											disabled={stageZoom >= STAGE_ZOOM_STEPS[STAGE_ZOOM_STEPS.length - 1] - 0.001}
 											aria-label="Zoom in stage"
 											title="Zoom in the preview canvas — pan by scrolling the stage"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-zoom-in" class="size-3.5" />
 										</button>
@@ -8571,6 +8619,7 @@
 			{#if file}
 				<MemeStudioFooter
 					captionCount={overlays.length}
+					{captionsOutsideFeed}
 					kindLabel={kindInfo?.label ?? 'Meme'}
 					{mediaKind}
 					width={renderTarget.width}

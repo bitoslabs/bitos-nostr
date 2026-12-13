@@ -294,7 +294,7 @@
 				<a href="/welcome" class="settings-nav-item w-full text-primary-500 hover:bg-primary-500/5">
 					<Icon name="i-lucide-log-in" class="size-[18px] shrink-0" /><span>Sign in</span>
 				</a>
-				<p class="mt-2 px-3.5 text-[11.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+				<p class="mt-2 px-3.5 text-[11.5px] leading-relaxed text-[var(--ui-text-muted)]">
 					Account, privacy, security, and lightning settings unlock with a key.
 				</p>
 			{/if}
@@ -346,7 +346,7 @@
 						</div>
 						<Icon
 							name="i-lucide-chevron-right"
-							class="ml-auto size-5 shrink-0 text-[var(--ui-text-dimmed)] opacity-60"
+							class="ml-auto size-5 shrink-0 text-[var(--ui-text-muted)] opacity-60"
 						/>
 					</a>
 				{/if}
@@ -381,7 +381,7 @@
 										>
 										<Icon
 											name="i-lucide-chevron-right"
-											class="size-[18px] shrink-0 text-[var(--ui-text-dimmed)] opacity-60"
+											class="size-[18px] shrink-0 text-[var(--ui-text-muted)] opacity-60"
 										/>
 									</a>
 								{/each}
@@ -533,7 +533,7 @@
 								maxlength="300"
 								class="w-full resize-none rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-4 py-2.5 text-[14px] transition outline-none focus:border-primary-500 focus:bg-[var(--surface-bg)]"
 							></textarea>
-							<p class="mt-1 text-[11px] text-[var(--ui-text-dimmed)]">
+							<p class="mt-1 text-[11px] text-[var(--ui-text-muted)]">
 								{editingAbout.length} / 300 characters
 							</p>
 						</div>
@@ -661,7 +661,7 @@
 
 				<SectionCard title="Accounts" icon="i-lucide-users-round" class="mb-5">
 					{#snippet actions()}
-						<span class="text-[11px] text-[var(--ui-text-dimmed)]">
+						<span class="text-[11px] text-[var(--ui-text-muted)]">
 							{identity.accounts.length} saved
 						</span>
 					{/snippet}

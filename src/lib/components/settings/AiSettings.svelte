@@ -260,7 +260,7 @@
 			</button>
 		{/each}
 	</div>
-	<p class="mt-2 text-[11px] text-[var(--ui-text-dimmed)]">
+	<p class="mt-2 text-[11px] text-[var(--ui-text-muted)]">
 		Provider keys are stored on this device only and are never included in the encrypted settings
 		backup.
 	</p>
@@ -285,7 +285,7 @@
 						placeholder="https://your-host/v1"
 						class="rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-2.5 py-2 text-[12.5px] text-[var(--ui-text)]"
 					/>
-					<span class="text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<span class="text-[10.5px] text-[var(--ui-text-muted)]">
 						Must speak the OpenAI /chat/completions protocol. Include the version segment (usually
 						/v1).
 					</span>
@@ -325,7 +325,7 @@
 					</button>
 				</div>
 				{#if providerKeys.has(provider.id)}
-					<span class="text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<span class="text-[10.5px] text-[var(--ui-text-muted)]">
 						Stored: {providerKeys.hint(provider.id)}
 					</span>
 				{/if}
@@ -364,7 +364,7 @@
 					<button
 						type="button"
 						onclick={clearKey}
-						class="px-2 py-1.5 text-[11.5px] font-semibold text-[var(--ui-text-dimmed)] transition hover:text-red-500"
+						class="px-2 py-1.5 text-[11.5px] font-semibold text-[var(--ui-text-muted)] transition hover:text-red-500"
 					>
 						Remove key
 					</button>
@@ -377,7 +377,7 @@
 				</p>
 			{/if}
 
-			<p class="text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+			<p class="text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 				Requests go straight from this browser to {provider.label}; they are billed by that vendor,
 				not with Bitdigo credits. Keys never enter the NIP-78 settings backup or any Nostr event.
 			</p>
@@ -471,7 +471,7 @@
 					<div class="flex items-center gap-2">
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-[12.5px] font-bold text-[var(--ui-text)]">{server.name}</p>
-							<p class="truncate text-[10.5px] text-[var(--ui-text-dimmed)]">{server.url}</p>
+							<p class="truncate text-[10.5px] text-[var(--ui-text-muted)]">{server.url}</p>
 						</div>
 						<Badge tone={badge.tone}>{badge.label}</Badge>
 					</div>
@@ -490,7 +490,7 @@
 						<button
 							type="button"
 							onclick={() => mcpRegistry.removeServer(server.id)}
-							class="px-2 py-1.5 text-[11px] font-semibold text-[var(--ui-text-dimmed)] transition hover:text-red-500"
+							class="px-2 py-1.5 text-[11px] font-semibold text-[var(--ui-text-muted)] transition hover:text-red-500"
 						>
 							Remove
 						</button>
@@ -546,7 +546,7 @@
 	>
 		Add & connect
 	</button>
-	<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+	<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 		Tokens stay on this device and are never synced. Tool lists are fetched when you connect or send
 		a message; no project data is sent until a tool runs.
 	</p>
@@ -657,7 +657,7 @@
 			</span>
 		</label>
 	</div>
-	<p class="mt-2 text-[11px] text-[var(--ui-text-dimmed)]">
+	<p class="mt-2 text-[11px] text-[var(--ui-text-muted)]">
 		These scopes are part of the consent grant — changing them takes effect immediately.
 	</p>
 </SectionCard>
@@ -679,7 +679,7 @@
 		<button
 			type="button"
 			onclick={() => aiSettings.reset()}
-			class="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-text-muted)]"
+			class="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text-muted)]"
 		>
 			Reset preferences
 		</button>

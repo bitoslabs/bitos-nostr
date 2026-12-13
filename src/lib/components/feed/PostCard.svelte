@@ -832,7 +832,7 @@
 					<PowBadge bits={comment.pow} micro id={comment.id} />
 				{/if}
 				<time
-					class="shrink-0 text-[10.5px] text-[var(--ui-text-dimmed)]"
+					class="shrink-0 text-[10.5px] text-[var(--ui-text-muted)]"
 					title={timeFull(comment.createdAt)}>{timeAgo(comment.createdAt)}</time
 				>
 			</div>
@@ -843,7 +843,7 @@
 					onclick={() => reactToComment(comment)}
 					class="inline-flex items-center gap-1 {commentLiked(comment)
 						? 'text-[var(--tone-error-text)]'
-						: 'text-[var(--ui-text-dimmed)] hover:text-[var(--tone-error-text)]'}"
+						: 'text-[var(--ui-text-muted)] hover:text-[var(--tone-error-text)]'}"
 				>
 					<Icon
 						name={commentLiked(comment) ? 'i-solar-heart-bold' : 'i-solar-heart-linear'}
@@ -857,7 +857,7 @@
 				<button
 					type="button"
 					onclick={() => zapComment(comment)}
-					class="inline-flex items-center gap-1 text-[var(--ui-text-dimmed)] transition hover:text-warm-500"
+					class="inline-flex items-center gap-1 text-[var(--ui-text-muted)] transition hover:text-warm-500"
 					aria-label="Zap sats to this reply"
 				>
 					<Icon name="i-lucide-zap" class="size-3" />
@@ -869,14 +869,14 @@
 					type="button"
 					onclick={() => startCommentReply(comment)}
 					disabled={!privacyNotificationSettings.canCommentOn(comment.pubkey)}
-					class="text-[var(--ui-text-dimmed)] hover:text-primary-500 disabled:pointer-events-none disabled:opacity-40"
+					class="text-[var(--ui-text-muted)] hover:text-primary-500 disabled:pointer-events-none disabled:opacity-40"
 				>
 					Reply
 				</button>
 				<button
 					type="button"
 					onclick={() => hideComment(comment)}
-					class="text-[var(--ui-text-dimmed)] hover:text-primary-500"
+					class="text-[var(--ui-text-muted)] hover:text-primary-500"
 				>
 					Hide
 				</button>
@@ -884,7 +884,7 @@
 					<button
 						type="button"
 						onclick={() => reportComment(comment)}
-						class="text-[var(--ui-text-dimmed)] hover:text-[var(--tone-error-text)]"
+						class="text-[var(--ui-text-muted)] hover:text-[var(--tone-error-text)]"
 					>
 						Report
 					</button>
@@ -893,7 +893,7 @@
 					<button
 						type="button"
 						onclick={() => askDeleteComment(comment)}
-						class="text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
+						class="text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
 					>
 						Delete
 					</button>
@@ -956,7 +956,7 @@
 						>
 					{/if}
 				</p>
-				<p class="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--ui-text-dimmed)]">
+				<p class="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--ui-text-muted)]">
 					<span class="truncate font-mono">{shortKey(note.pubkey, 8, 6)}</span>
 					<span>·</span>
 					<time class="shrink-0" title={timeFull(note.createdAt)}>{timeAgo(note.createdAt)}</time>
@@ -1408,7 +1408,7 @@
 		<!-- Reactions summary -->
 		{#if reactionCount > 0 || visibleZapCount > 0 || note.repostCount > 0}
 			<div
-				class="flex items-center justify-between gap-2 pt-1 pb-1.5 text-[12px] text-[var(--ui-text-dimmed)]"
+				class="flex items-center justify-between gap-2 pt-1 pb-1.5 text-[12px] text-[var(--ui-text-muted)]"
 			>
 				<div class="flex min-w-0 items-center gap-1.5">
 					{#if reactionCount > 0}
@@ -1520,7 +1520,7 @@
 		{#if directReplies.length}
 			<div class="mb-3 space-y-3 rounded-xl bg-[var(--ui-bg-muted)] p-3">
 				<div class="flex items-center justify-between">
-					<span class="text-[11px] font-bold text-[var(--ui-text-dimmed)] uppercase">Comments</span>
+					<span class="text-[11px] font-bold text-[var(--ui-text-muted)] uppercase">Comments</span>
 					<button
 						type="button"
 						onclick={refreshComments}
@@ -1575,7 +1575,7 @@
 									<PowBadge bits={reply.pow} micro id={reply.id} />
 								{/if}
 								<time
-									class="shrink-0 text-[11px] text-[var(--ui-text-dimmed)]"
+									class="shrink-0 text-[11px] text-[var(--ui-text-muted)]"
 									title={timeFull(reply.createdAt)}>{timeAgo(reply.createdAt)}</time
 								>
 							</div>
@@ -1586,7 +1586,7 @@
 									onclick={() => reactToComment(reply)}
 									class="inline-flex items-center gap-1 {commentLiked(reply)
 										? 'text-[var(--tone-error-text)]'
-										: 'text-[var(--ui-text-dimmed)] hover:text-[var(--tone-error-text)]'}"
+										: 'text-[var(--ui-text-muted)] hover:text-[var(--tone-error-text)]'}"
 								>
 									<Icon
 										name={commentLiked(reply) ? 'i-solar-heart-bold' : 'i-solar-heart-linear'}
@@ -1600,7 +1600,7 @@
 								<button
 									type="button"
 									onclick={() => zapComment(reply)}
-									class="inline-flex items-center gap-1 text-[var(--ui-text-dimmed)] transition hover:text-warm-500"
+									class="inline-flex items-center gap-1 text-[var(--ui-text-muted)] transition hover:text-warm-500"
 									aria-label="Zap sats to this comment"
 								>
 									<Icon name="i-lucide-zap" class="size-3.5" />
@@ -1612,14 +1612,14 @@
 									type="button"
 									onclick={() => startCommentReply(reply)}
 									disabled={!privacyNotificationSettings.canCommentOn(reply.pubkey)}
-									class="text-[var(--ui-text-dimmed)] hover:text-primary-500 disabled:pointer-events-none disabled:opacity-40"
+									class="text-[var(--ui-text-muted)] hover:text-primary-500 disabled:pointer-events-none disabled:opacity-40"
 								>
 									Reply
 								</button>
 								<button
 									type="button"
 									onclick={() => hideComment(reply)}
-									class="text-[var(--ui-text-dimmed)] hover:text-primary-500"
+									class="text-[var(--ui-text-muted)] hover:text-primary-500"
 								>
 									Hide
 								</button>
@@ -1627,7 +1627,7 @@
 									<button
 										type="button"
 										onclick={() => reportComment(reply)}
-										class="text-[var(--ui-text-dimmed)] hover:text-[var(--tone-error-text)]"
+										class="text-[var(--ui-text-muted)] hover:text-[var(--tone-error-text)]"
 									>
 										Report
 									</button>
@@ -1636,7 +1636,7 @@
 									<button
 										type="button"
 										onclick={() => askDeleteComment(reply)}
-										class="text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
+										class="text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
 									>
 										Delete
 									</button>

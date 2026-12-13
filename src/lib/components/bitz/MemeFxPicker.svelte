@@ -124,7 +124,7 @@
 							type="button"
 							onclick={() => onRemove(i)}
 							aria-label={`Remove ${FRAME_FX_LABELS[win.fx]}`}
-							class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-red-500/10 hover:text-red-500"
+							class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-red-500/10 hover:text-red-500"
 						>
 							<Icon name="i-lucide-x" class="size-3.5" />
 						</button>

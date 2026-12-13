@@ -13,25 +13,27 @@ describe('parseExportSettings', () => {
 		expect(parseExportSettings(null)).toEqual({
 			fps: 30,
 			quality: 'standard',
-			imageQuality: 'standard'
+			imageQuality: 'standard',
+			stillMotion: 'none'
 		});
 		expect(parseExportSettings('{not json')).toEqual({
 			fps: 30,
 			quality: 'standard',
-			imageQuality: 'standard'
+			imageQuality: 'standard',
+			stillMotion: 'none'
 		});
 	});
 
 	it('keeps valid saved values', () => {
 		expect(
 			parseExportSettings(JSON.stringify({ fps: 24, quality: 'high', imageQuality: 'small' }))
-		).toEqual({ fps: 24, quality: 'high', imageQuality: 'small' });
+		).toEqual({ fps: 24, quality: 'high', imageQuality: 'small', stillMotion: 'none' });
 	});
 
 	it('drops unknown values instead of trusting storage', () => {
 		expect(
 			parseExportSettings(JSON.stringify({ fps: 60, quality: 'ultra', imageQuality: 1080 }))
-		).toEqual({ fps: 30, quality: 'standard', imageQuality: 'standard' });
+		).toEqual({ fps: 30, quality: 'standard', imageQuality: 'standard', stillMotion: 'none' });
 	});
 });
 
@@ -46,5 +48,15 @@ describe('quality mapping', () => {
 		expect(jpegQualityFor('small')).toBe(0.7);
 		expect(jpegQualityFor('standard')).toBe(0.9);
 		expect(jpegQualityFor('high')).toBe(0.97);
+	});
+});
+
+describe('stillMotion', () => {
+	it('round-trips a real motion and defaults to none', () => {
+		expect(parseExportSettings(JSON.stringify({ stillMotion: 'pan-left' })).stillMotion).toBe(
+			'pan-left'
+		);
+		expect(parseExportSettings(JSON.stringify({ stillMotion: 'spin' })).stillMotion).toBe('none');
+		expect(parseExportSettings(null).stillMotion).toBe('none');
 	});
 });
