@@ -483,7 +483,7 @@
 					</p>
 				{/if}
 				<div class="zap-countdown-bar w-full max-w-[260px]"></div>
-				<p class="text-[10.5px] text-[var(--ui-text-dimmed)]">Closing…</p>
+				<p class="text-[10.5px] text-[var(--ui-text-muted)]">Closing…</p>
 			</div>
 		{:else if invoice}
 			<!-- Invoice step -->
@@ -598,18 +598,18 @@
 				</div>
 				{#if walletBalance !== null}
 					<p
-						class="mt-2 flex items-center justify-center gap-1 text-[10.5px] font-semibold text-[var(--ui-text-dimmed)]"
+						class="mt-2 flex items-center justify-center gap-1 text-[10.5px] font-semibold text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-wallet" class="size-3" />
 						Wallet balance: {walletBalance.toLocaleString()} sats
 					</p>
 				{/if}
 				{#if isZap}
-					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-muted)]">
 						Listening for the zap receipt on Nostr…
 					</p>
 				{:else}
-					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-muted)]">
 						This payment will not appear in the public zap total because the recipient does not
 						support zap receipts.
 					</p>
@@ -628,7 +628,7 @@
 						{#snippet row(label: string, value: string, key: string)}
 							<div class="flex items-baseline justify-between gap-3">
 								<dt
-									class="shrink-0 font-mono text-[10px] tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+									class="shrink-0 font-mono text-[10px] tracking-wide text-[var(--ui-text-muted)] uppercase"
 								>
 									{label}
 								</dt>
@@ -641,7 +641,7 @@
 											type="button"
 											onclick={() => copy(value, key)}
 											title="Copy {label}"
-											class="shrink-0 text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-text)]"
+											class="shrink-0 text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
 										>
 											<Icon
 												name={copied === key ? 'i-lucide-check' : 'i-lucide-copy'}
@@ -677,7 +677,7 @@
 						{@render row('invoice', `${invoice.slice(0, 24)}…`, invoice)}
 					</dl>
 					<p
-						class="border-t border-[var(--ui-border-muted)] px-3 py-2 text-[10px] leading-relaxed text-[var(--ui-text-dimmed)]"
+						class="border-t border-[var(--ui-border-muted)] px-3 py-2 text-[10px] leading-relaxed text-[var(--ui-text-muted)]"
 					>
 						Self-custodial: sats move peer-to-peer over Lightning. BitOS never holds your funds or
 						your keys.
@@ -706,7 +706,7 @@
 			<label
 				class="flex items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 py-2"
 			>
-				<Icon name="i-lucide-pencil" class="size-4 text-[var(--ui-text-dimmed)]" />
+				<Icon name="i-lucide-pencil" class="size-4 text-[var(--ui-text-muted)]" />
 				<input
 					aria-label="Custom zap amount"
 					type="text"
@@ -715,14 +715,14 @@
 					oninput={(e) => setCustomAmount(e.currentTarget.value)}
 					onkeydown={submitFromInput}
 					placeholder="Custom sats amount"
-					class="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-dimmed)]"
+					class="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-muted)]"
 				/>
 				{#if customAmount}<span class="text-base">{zapEmoji(amount)}</span>{/if}
 			</label>
 			<label
 				class="flex items-start gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 py-2"
 			>
-				<Icon name="i-lucide-message-circle" class="mt-0.5 size-4 text-[var(--ui-text-dimmed)]" />
+				<Icon name="i-lucide-message-circle" class="mt-0.5 size-4 text-[var(--ui-text-muted)]" />
 				<div class="min-w-0 flex-1">
 					<input
 						aria-label="Zap message"
@@ -732,10 +732,10 @@
 						oninput={(e) => setComment(e.currentTarget.value)}
 						onkeydown={submitFromInput}
 						placeholder="Say something nice (optional)"
-						class="w-full bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-dimmed)]"
+						class="w-full bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-muted)]"
 					/>
 					{#if comment}
-						<p class="mt-0.5 text-right text-[10px] text-[var(--ui-text-dimmed)]">
+						<p class="mt-0.5 text-right text-[10px] text-[var(--ui-text-muted)]">
 							{comment.length}/{MAX_COMMENT}
 						</p>
 					{/if}
@@ -748,7 +748,7 @@
 					<div class="flex items-center gap-2">
 						<Icon
 							name={walletPrefs.state.anonymousZaps ? 'i-lucide-eye-off' : 'i-lucide-user-round'}
-							class="size-4 text-[var(--ui-text-dimmed)]"
+							class="size-4 text-[var(--ui-text-muted)]"
 						/>
 						<div>
 							<p class="text-[12.5px] font-bold">Anonymous zap</p>
@@ -764,7 +764,7 @@
 					/>
 				</div>
 			{:else}
-				<p class="flex items-center gap-1.5 px-1 text-[10.5px] text-[var(--ui-text-dimmed)]">
+				<p class="flex items-center gap-1.5 px-1 text-[10.5px] text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-eye-off" class="size-3" />Zaps sent while signed out are anonymous.
 				</p>
 			{/if}

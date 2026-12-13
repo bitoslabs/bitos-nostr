@@ -809,16 +809,13 @@
 		</a>
 		<div class="min-w-0 flex-1">
 			<div class="flex min-w-0 items-center gap-1.5">
-				<a
-					href={`/profile/${comment.pubkey}`}
-					class="truncate text-[12px] font-bold hover:text-primary-500"
-				>
+				<a href={`/profile/${comment.pubkey}`} class="hover:ui-link truncate text-[12px] font-bold">
 					{commentName}
 				</a>
 				{#if hasNip05(commentProfile)}
 					<Icon
 						name="i-lucide-badge-check"
-						class="size-3 shrink-0 text-primary-500"
+						class="ui-link size-3 shrink-0"
 						title="NIP-05 verified: {commentProfile?.nip05}"
 					/>
 				{/if}
@@ -869,14 +866,14 @@
 					type="button"
 					onclick={() => startCommentReply(comment)}
 					disabled={!privacyNotificationSettings.canCommentOn(comment.pubkey)}
-					class="text-[var(--ui-text-muted)] hover:text-primary-500 disabled:pointer-events-none disabled:opacity-40"
+					class="hover:ui-link text-[var(--ui-text-muted)] disabled:pointer-events-none disabled:opacity-40"
 				>
 					Reply
 				</button>
 				<button
 					type="button"
 					onclick={() => hideComment(comment)}
-					class="text-[var(--ui-text-muted)] hover:text-primary-500"
+					class="hover:ui-link text-[var(--ui-text-muted)]"
 				>
 					Hide
 				</button>
@@ -946,7 +943,7 @@
 					<span class="truncate">{displayName}</span>
 					{#if hasNip05(profile)}<Icon
 							name="i-lucide-badge-check"
-							class="size-4 shrink-0 text-primary-500"
+							class="ui-link size-4 shrink-0"
 							title="NIP-05 verified: {profile?.nip05}"
 						/>{/if}
 					{#if isMe}
@@ -962,16 +959,14 @@
 					<time class="shrink-0" title={timeFull(note.createdAt)}>{timeAgo(note.createdAt)}</time>
 					{#if note.source === 'discovery'}
 						<span>·</span>
-						<span
-							class="shrink-0 text-primary-500"
-							title="Found through an optional discovery relay">discovery</span
+						<span class="ui-link shrink-0" title="Found through an optional discovery relay"
+							>discovery</span
 						>
 					{/if}
 					{#if followedTagMatches.length || note.source === 'followed-tag'}
 						<span>·</span>
-						<span
-							class="shrink-0 text-primary-500"
-							title="In your feed because you follow this hashtag">{followedTagLabel}</span
+						<span class="ui-link shrink-0" title="In your feed because you follow this hashtag"
+							>{followedTagLabel}</span
 						>
 					{/if}
 				</p>
@@ -1121,7 +1116,8 @@
 						{:else if token.type === 'hashtag'}
 							<a
 								href={`/?tag=${encodeURIComponent(token.tag)}`}
-								class="font-bold text-primary-500 transition hover:text-primary-600 hover:underline"
+								class="font-bold transition hover:underline"
+								style="color: var(--ui-link)"
 							>
 								{token.value}
 							</a>
@@ -1147,7 +1143,7 @@
 					<button
 						type="button"
 						onclick={() => (expanded = !expanded)}
-						class="mt-2 text-[13px] font-bold text-primary-500 transition hover:text-primary-600"
+						class="ui-link mt-2 text-[13px] font-bold transition hover:text-primary-600"
 					>
 						{expanded ? 'Show less' : 'Show more'}
 					</button>
@@ -1185,7 +1181,7 @@
 								class="{tileClass} flex min-h-32 items-center gap-3 p-4 transition hover:bg-[var(--interactive-hover-bg)]"
 							>
 								<span
-									class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-500/15 text-primary-500"
+									class="ui-link grid size-10 shrink-0 place-items-center rounded-xl bg-primary-500/15"
 								>
 									<Icon name="i-lucide-image-off" class="size-5" />
 								</span>
@@ -1374,7 +1370,7 @@
 					{:else if media.type === 'audio'}
 						<div class="{tileClass} flex min-h-28 flex-col justify-center gap-3 p-4">
 							<div class="flex items-center gap-2 text-[13px] font-bold text-[var(--ui-text)]">
-								<Icon name="i-lucide-audio-lines" class="size-4 text-primary-500" />
+								<Icon name="i-lucide-audio-lines" class="ui-link size-4" />
 								<span class="truncate">{media.host}</span>
 							</div>
 							<MediaPlayer src={media.url} kind="audio" label={`Audio from ${media.host}`} />
@@ -1387,7 +1383,7 @@
 							class="{tileClass} flex min-h-28 items-center gap-3 p-4 transition hover:bg-[var(--interactive-hover-bg)]"
 						>
 							<span
-								class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-500/15 text-primary-500"
+								class="ui-link grid size-10 shrink-0 place-items-center rounded-xl bg-primary-500/15"
 							>
 								<Icon name="i-lucide-external-link" class="size-5" />
 							</span>
@@ -1468,7 +1464,7 @@
 				type="button"
 				onclick={startReply}
 				disabled={!canCommentOnNote}
-				class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[12.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-primary-500/10 hover:text-primary-500 active:scale-90 disabled:pointer-events-none disabled:opacity-40 md:flex-none md:px-3"
+				class="hover:ui-link flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[12.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-primary-500/10 active:scale-90 disabled:pointer-events-none disabled:opacity-40 md:flex-none md:px-3"
 				aria-label={directReplies.length
 					? `${directReplies.length} ${directReplies.length === 1 ? 'comment' : 'comments'}`
 					: 'Comment'}
@@ -1508,7 +1504,7 @@
 				type="button"
 				onclick={toggleSaved}
 				class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[12.5px] font-bold transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)] active:scale-90 md:flex-none md:px-3 {saved
-					? 'text-primary-500'
+					? 'ui-link'
 					: 'text-[var(--ui-text-muted)]'}"
 				aria-label={saved ? 'Unsave note' : 'Save note'}
 				title={saved ? 'Unsave note' : 'Save note'}
@@ -1554,14 +1550,14 @@
 							<div class="flex min-w-0 items-center gap-1.5">
 								<a
 									href={`/profile/${reply.pubkey}`}
-									class="truncate text-[12.5px] font-bold hover:text-primary-500"
+									class="hover:ui-link truncate text-[12.5px] font-bold"
 								>
 									{replyName}
 								</a>
 								{#if hasNip05(replyProfile)}
 									<Icon
 										name="i-lucide-badge-check"
-										class="size-3.5 shrink-0 text-primary-500"
+										class="ui-link size-3.5 shrink-0"
 										title="NIP-05 verified: {replyProfile?.nip05}"
 									/>
 								{/if}
@@ -1612,14 +1608,14 @@
 									type="button"
 									onclick={() => startCommentReply(reply)}
 									disabled={!privacyNotificationSettings.canCommentOn(reply.pubkey)}
-									class="text-[var(--ui-text-muted)] hover:text-primary-500 disabled:pointer-events-none disabled:opacity-40"
+									class="hover:ui-link text-[var(--ui-text-muted)] disabled:pointer-events-none disabled:opacity-40"
 								>
 									Reply
 								</button>
 								<button
 									type="button"
 									onclick={() => hideComment(reply)}
-									class="text-[var(--ui-text-muted)] hover:text-primary-500"
+									class="hover:ui-link text-[var(--ui-text-muted)]"
 								>
 									Hide
 								</button>
@@ -1673,7 +1669,7 @@
 					<button
 						type="button"
 						onclick={() => (showAllReplies = true)}
-						class="text-[12.5px] font-bold text-primary-500 transition hover:text-primary-600"
+						class="ui-link text-[12.5px] font-bold transition hover:text-primary-600"
 					>
 						View {hiddenReplyCount} more {hiddenReplyCount === 1 ? 'comment' : 'comments'}
 					</button>
@@ -1681,7 +1677,7 @@
 					<button
 						type="button"
 						onclick={() => (showAllReplies = false)}
-						class="text-[12.5px] font-bold text-primary-500 transition hover:text-primary-600"
+						class="ui-link text-[12.5px] font-bold transition hover:text-primary-600"
 					>
 						Show fewer comments
 					</button>
@@ -1693,7 +1689,7 @@
 			<div
 				class="mb-3 flex items-center gap-2 rounded-xl bg-[var(--ui-bg-muted)] px-3 py-2 text-[11px] font-semibold text-[var(--ui-text-muted)]"
 			>
-				<Icon name="i-lucide-loader-circle" class="size-3.5 animate-spin text-primary-500" />
+				<Icon name="i-lucide-loader-circle" class="ui-link size-3.5 animate-spin" />
 				Loading comments…
 			</div>
 		{/if}
@@ -1777,7 +1773,7 @@
 			type="button"
 			onclick={cancelDelete}
 			disabled={deleting}
-			class="inline-flex h-9 items-center justify-center rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-4 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500 hover:text-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
+			class="hover:ui-link inline-flex h-9 items-center justify-center rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-4 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
 		>
 			Cancel
 		</button>

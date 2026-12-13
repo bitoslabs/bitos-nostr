@@ -7,13 +7,13 @@
 	import type { ScoreBreakdown } from '$lib/algorithm';
 
 	const SIGNAL_COLORS: Record<string, string> = {
-		recency: '#3b82f6',
-		engagement: '#f97316',
-		zaps: '#eab308',
-		affinity: '#ec4899',
-		wot: '#22c55e',
-		topics: '#14b8a6',
-		novelty: '#8b5cf6'
+		recency: 'var(--signal-recency)',
+		engagement: 'var(--signal-engagement)',
+		zaps: 'var(--signal-zaps)',
+		affinity: 'var(--signal-affinity)',
+		wot: 'var(--signal-wot)',
+		topics: 'var(--signal-topics)',
+		novelty: 'var(--signal-novelty)'
 	};
 	const SIGNAL_ICONS: Record<string, string> = {
 		recency: 'i-lucide-clock',

@@ -361,7 +361,7 @@
 
 <div class={variant === 'popover' ? 'w-72 max-w-[80vw] sm:w-80' : 'w-full'}>
 	<div class="flex items-center gap-2 border-b border-[var(--ui-border-muted)] p-2">
-		<Icon name="i-lucide-search" class="size-4 shrink-0 text-[var(--ui-text-dimmed)]" />
+		<Icon name="i-lucide-search" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 		<input
 			bind:this={searchInput}
 			type="search"
@@ -369,7 +369,7 @@
 			oninput={onInput}
 			onclick={(e) => e.stopPropagation()}
 			placeholder={kind === 'packs' ? 'Search installed packs…' : 'Search GIFs…'}
-			class="w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+			class="w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ui-text-muted)]"
 		/>
 		{#if loading}
 			<Icon name="i-lucide-loader-circle" class="size-4 shrink-0 animate-spin text-primary-500" />
@@ -388,7 +388,7 @@
 				}}
 				class="rounded-md px-2 py-1 text-[11px] {tab === 'recent'
 					? 'bg-[var(--ui-bg-muted)] font-medium text-[var(--ui-text)]'
-					: 'text-[var(--ui-text-dimmed)]'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				Recent
 			</button>
@@ -400,7 +400,7 @@
 				}}
 				class="rounded-md px-2 py-1 text-[11px] {tab === 'trending' && kind === 'gifs'
 					? 'bg-[var(--ui-bg-muted)] font-medium text-[var(--ui-text)]'
-					: 'text-[var(--ui-text-dimmed)]'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				Trending
 			</button>
@@ -417,7 +417,7 @@
 				class="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition {kind ===
 				'gifs'
 					? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
-					: 'text-[var(--ui-text-dimmed)]'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				<Icon name="iconoven:gif" class="size-3" />
 				GIFs
@@ -433,7 +433,7 @@
 				class="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition {kind ===
 				'stickers'
 					? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
-					: 'text-[var(--ui-text-dimmed)]'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				<Icon name="i-lucide-sticker" class="size-3" />
 				Stickers
@@ -449,7 +449,7 @@
 				class="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition {kind ===
 				'packs'
 					? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
-					: 'text-[var(--ui-text-dimmed)]'}"
+					: 'text-[var(--ui-text-muted)]'}"
 			>
 				<Icon name="i-lucide-package" class="size-3" />
 				P
@@ -465,7 +465,7 @@
 		{#if kind === 'packs'}
 			{#if !filteredPacks.length}
 				<p
-					class="grid place-items-center gap-2 py-10 text-center text-[12px] text-[var(--ui-text-dimmed)]"
+					class="grid place-items-center gap-2 py-10 text-center text-[12px] text-[var(--ui-text-muted)]"
 				>
 					<Icon name="i-lucide-package-open" class="size-6" />
 					{query.trim()
@@ -487,7 +487,7 @@
 								<p class="min-w-0 truncate text-[11px] font-bold text-[var(--ui-text)]">
 									{pack.title}
 								</p>
-								<span class="text-[10px] text-[var(--ui-text-dimmed)]">{emojis.length}</span>
+								<span class="text-[10px] text-[var(--ui-text-muted)]">{emojis.length}</span>
 							</div>
 							<div class="grid grid-cols-4 gap-2 sm:grid-cols-5">
 								{#each emojis as emoji (`${pack.eventId}:${emoji.name}`)}
@@ -537,13 +537,13 @@
 			{/if}
 		{:else if error}
 			<p
-				class="grid place-items-center gap-2 py-10 text-center text-[12px] text-[var(--ui-text-dimmed)]"
+				class="grid place-items-center gap-2 py-10 text-center text-[12px] text-[var(--ui-text-muted)]"
 			>
 				<Icon name="i-lucide-image-off" class="size-6" />
 				{error}
 			</p>
 		{:else if !loading && !items.length}
-			<p class="py-10 text-center text-[12px] text-[var(--ui-text-dimmed)]">
+			<p class="py-10 text-center text-[12px] text-[var(--ui-text-muted)]">
 				{query.trim() ? 'No GIFs found' : 'No GIFs to show yet'}
 			</p>
 		{:else}
@@ -673,7 +673,7 @@
 		</div>
 	{/if}
 	<p
-		class="flex items-center justify-between gap-1 border-t border-[var(--ui-border-muted)] p-1.5 text-[10px] text-[var(--ui-text-dimmed)]"
+		class="flex items-center justify-between gap-1 border-t border-[var(--ui-border-muted)] p-1.5 text-[10px] text-[var(--ui-text-muted)]"
 	>
 		{#if onbrowse}
 			<!-- Device browse lives next to the library — one picker, every source.

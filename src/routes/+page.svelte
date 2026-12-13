@@ -596,13 +596,15 @@
 		explainerOpen = true;
 	}
 
+	// Inline styles carry `var()` so a theme toggle re-resolves them — a hex
+	// here froze the light-mode colour into dark mode.
 	const RANK_TAG_COLORS: Record<string, string> = {
-		recency: '#3b82f6',
-		engagement: '#f97316',
-		zaps: '#eab308',
-		affinity: '#ec4899',
-		wot: '#22c55e',
-		novelty: '#14b8a6'
+		recency: 'var(--signal-recency)',
+		engagement: 'var(--signal-engagement)',
+		zaps: 'var(--signal-zaps)',
+		affinity: 'var(--signal-affinity)',
+		wot: 'var(--signal-wot)',
+		novelty: 'var(--signal-topics)'
 	};
 	const RANK_TAG_ICONS: Record<string, string> = {
 		recency: 'i-lucide-clock',

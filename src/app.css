@@ -118,6 +118,18 @@
 		   text on the sheet's #f7fafd, where neutral-500 lands at 4.42. This is
 		   4.55 there (and 4.79 on pure white), same hue. */
 		--ui-text-muted: #677484;
+		/* Rank-signal accents (feed explainer + settings mix bar). These are
+		   rendered as TEXT on cards, so the light steps are the 700-ish hues
+		   (4.5:1+ on white) while dark keeps the brighter 500s. */
+		/* Accent as TEXT — resolved from the picked palette (`applyAccent`). */
+		--ui-link: var(--ui-link-light, var(--color-primary-700));
+		--signal-recency: #1d4ed8;
+		--signal-engagement: #c2410c;
+		--signal-zaps: #a16207;
+		--signal-affinity: #be185d;
+		--signal-wot: #15803d;
+		--signal-topics: #0f766e;
+		--signal-novelty: #6d28d9;
 		--ui-text-toned: var(--color-neutral-500);
 		--ui-text: var(--color-neutral-800);
 		--ui-text-highlighted: var(--color-neutral-900);
@@ -193,6 +205,14 @@
 		/* Two steps lighter than neutral-400: on the elevated sheet (#12121a)
 		   neutral-400 measures 4.39 for 11px bold labels. This is 4.52. */
 		--ui-text-muted: #7c7c87;
+		--ui-link: var(--ui-link-dark, var(--color-primary-300));
+		--signal-recency: #60a5fa;
+		--signal-engagement: #fb923c;
+		--signal-zaps: #facc15;
+		--signal-affinity: #f472b6;
+		--signal-wot: #4ade80;
+		--signal-topics: #2dd4bf;
+		--signal-novelty: #a78bfa;
 		--ui-text-toned: var(--color-neutral-400);
 		--ui-text: color-mix(in oklab, var(--color-neutral-50) 92%, #ffffff);
 		--ui-text-highlighted: #ffffff;
@@ -436,6 +456,14 @@
 	.tone-neutral {
 		background-color: var(--tone-neutral-bg);
 		color: var(--tone-neutral-text);
+	}
+
+	/* Accent text that follows the theme. A Tailwind arbitrary value
+	   (`text-[var(--ui-link)]`) compiles to a STATIC colour here — measured: it
+	   kept the light step in dark mode while the variable itself resolved
+	   correctly — so the indirection lives in a plain utility instead. */
+	.ui-link {
+		color: var(--ui-link);
 	}
 
 	.focus-brand {
@@ -2118,6 +2146,14 @@ html[data-reduced-motion='true'] *::after {
 		--ui-text: #f5f5f7;
 		--ui-text-highlighted: #ffffff;
 		--ui-text-muted: #7c7c87;
+		--ui-link: var(--ui-link-dark, var(--color-primary-300));
+		--signal-recency: #60a5fa;
+		--signal-engagement: #fb923c;
+		--signal-zaps: #facc15;
+		--signal-affinity: #f472b6;
+		--signal-wot: #4ade80;
+		--signal-topics: #2dd4bf;
+		--signal-novelty: #a78bfa;
 		--ui-text-toned: #c8c8d0;
 		--ui-text-dimmed: #4a4a55;
 		--ui-text-inverted: #050507;
@@ -2166,6 +2202,14 @@ html[data-reduced-motion='true'] *::after {
 		--ui-text: #f5f5f7;
 		--ui-text-highlighted: #ffffff;
 		--ui-text-muted: #7c7c87;
+		--ui-link: var(--ui-link-dark, var(--color-primary-300));
+		--signal-recency: #60a5fa;
+		--signal-engagement: #fb923c;
+		--signal-zaps: #facc15;
+		--signal-affinity: #f472b6;
+		--signal-wot: #4ade80;
+		--signal-topics: #2dd4bf;
+		--signal-novelty: #a78bfa;
 		--ui-text-toned: #c8c8d0;
 		--ui-text-dimmed: #4a4a55;
 		--ui-text-inverted: #050507;

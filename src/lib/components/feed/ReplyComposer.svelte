@@ -478,7 +478,7 @@
 			onclick={syncMention}
 			onkeyup={syncMention}
 			onblur={() => setTimeout(() => (mention = null), 120)}
-			class="max-h-40 min-h-[36px] w-full resize-none rounded-2xl bg-[var(--ui-bg-muted)] px-3.5 py-2 text-[13px] leading-relaxed text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+			class="max-h-40 min-h-[36px] w-full resize-none rounded-2xl bg-[var(--ui-bg-muted)] px-3.5 py-2 text-[13px] leading-relaxed text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60"
 		></textarea>
 
 		<!-- @mention dropdown -->
@@ -514,14 +514,14 @@
 							<span class="block truncate text-[12.5px] font-bold text-[var(--ui-text)]">
 								{candidate.name}
 							</span>
-							<span class="block truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+							<span class="block truncate font-mono text-[10px] text-[var(--ui-text-muted)]">
 								{shortKey(candidate.npub, 10, 6)}
 							</span>
 						</span>
 						{#if i === mentionIndex}
 							<Icon
 								name="i-lucide-corner-down-left"
-								class="size-3.5 text-[var(--ui-text-dimmed)]"
+								class="size-3.5 text-[var(--ui-text-muted)]"
 							/>
 						{/if}
 					</button>
@@ -544,7 +544,7 @@
 								<Icon name="i-lucide-play" class="size-5 text-white/90" />
 							</div>
 						{:else}
-							<div class="grid size-full place-items-center text-[var(--ui-text-dimmed)]">
+							<div class="grid size-full place-items-center text-[var(--ui-text-muted)]">
 								<Icon name="i-lucide-file" class="size-5" />
 							</div>
 						{/if}
@@ -671,7 +671,7 @@
 				</button>
 
 				<span
-					class="ml-1 hidden items-center gap-1 text-[10px] text-[var(--ui-text-dimmed)] sm:inline-flex"
+					class="ml-1 hidden items-center gap-1 text-[10px] text-[var(--ui-text-muted)] sm:inline-flex"
 				>
 					<Icon name="i-lucide-cloud-upload" class="size-3" />
 					{providerLabelValue}

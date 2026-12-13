@@ -283,12 +283,12 @@
 							<Icon name={stat.icon} class="size-3.5 text-primary-500" />
 							<span class="text-[14px] leading-none font-extrabold tabular-nums">{stat.value}</span>
 							<span
-								class="text-[9.5px] font-semibold tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+								class="text-[9.5px] font-semibold tracking-wide text-[var(--ui-text-muted)] uppercase"
 								>{stat.label}</span
 							>
 						</div>
 					{/each}
-					<p class="col-span-4 mt-0.5 text-center text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<p class="col-span-4 mt-0.5 text-center text-[10.5px] text-[var(--ui-text-muted)]">
 						{analytics.slideCount} active slide{analytics.slideCount === 1 ? '' : 's'} ·
 						{analytics.viewsPerHour}/hour
 						{#if analytics.topSlide && analytics.slideCount > 1}
@@ -331,7 +331,7 @@
 								'rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums',
 								activeTab === tab
 									? 'bg-[var(--active-badge-bg)] text-[var(--active-badge-text)]'
-									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]'
+									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'
 							)}
 						>
 							{m.count}
@@ -367,7 +367,7 @@
 														class="truncate text-[12.5px] font-bold text-[var(--ui-text)] transition hover:text-primary-500"
 														>{nameOf(reply.pubkey)}</a
 													>
-													<time class="ml-auto shrink-0 text-[11px] text-[var(--ui-text-dimmed)]"
+													<time class="ml-auto shrink-0 text-[11px] text-[var(--ui-text-muted)]"
 														>{timeAgo(reply.createdAt)}</time
 													>
 												</div>
@@ -408,7 +408,7 @@
 													>
 														{nameOf(like.pubkey)}
 													</p>
-													<p class="truncate text-[11px] text-[var(--ui-text-dimmed)]">
+													<p class="truncate text-[11px] text-[var(--ui-text-muted)]">
 														{handleOf(like.pubkey)}
 													</p>
 												</div>
@@ -450,13 +450,13 @@
 													>
 														{nameOf(viewer)}
 													</p>
-													<p class="truncate text-[11px] text-[var(--ui-text-dimmed)]">
+													<p class="truncate text-[11px] text-[var(--ui-text-muted)]">
 														{handleOf(viewer)}
 													</p>
 												</div>
 												<Icon
 													name="i-lucide-eye"
-													class="size-4 shrink-0 text-[var(--ui-text-dimmed)]"
+													class="size-4 shrink-0 text-[var(--ui-text-muted)]"
 												/>
 											</a>
 										</li>
@@ -496,7 +496,7 @@
 									void submitReply();
 								}
 							}}
-							class="h-10 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-4 text-[13px] text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-primary-500/40 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/25 disabled:opacity-60"
+							class="h-10 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-4 text-[13px] text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:border-primary-500/40 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/25 disabled:opacity-60"
 						/>
 						<button
 							type="button"
@@ -536,7 +536,7 @@
 				</div>
 			{:else}
 				<div
-					class="shrink-0 border-t border-[var(--ui-border)] bg-[var(--surface-bg)] px-4 py-3 text-center text-[12px] text-[var(--ui-text-dimmed)]"
+					class="shrink-0 border-t border-[var(--ui-border)] bg-[var(--surface-bg)] px-4 py-3 text-center text-[12px] text-[var(--ui-text-muted)]"
 				>
 					Create or import a key to reply or react.
 				</div>
@@ -548,13 +548,13 @@
 {#snippet emptyState(opts: { icon: string; title: string; hint: string })}
 	<div class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
 		<div
-			class="grid size-14 place-items-center rounded-full bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+			class="grid size-14 place-items-center rounded-full bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 		>
 			<Icon name={opts.icon} class="size-6" />
 		</div>
 		<div class="space-y-1">
 			<p class="text-[13px] font-bold text-[var(--ui-text-muted)]">{opts.title}</p>
-			<p class="max-w-[224px] text-[11.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+			<p class="max-w-[224px] text-[11.5px] leading-relaxed text-[var(--ui-text-muted)]">
 				{opts.hint}
 			</p>
 		</div>

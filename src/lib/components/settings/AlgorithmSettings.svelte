@@ -1,11 +1,11 @@
 <script lang="ts">
 	// Stable per-signal accent colors for the live mix bar.
 	const SIGNAL_COLORS: Record<string, string> = {
-		recency: '#3b82f6',
-		engagement: '#f97316',
-		zaps: '#eab308',
-		affinity: '#ec4899',
-		wot: '#22c55e'
+		recency: 'var(--signal-recency)',
+		engagement: 'var(--signal-engagement)',
+		zaps: 'var(--signal-zaps)',
+		affinity: 'var(--signal-affinity)',
+		wot: 'var(--signal-wot)'
 	};
 
 	import Icon from '$lib/components/ui/Icon.svelte';

@@ -748,7 +748,7 @@
 					</button>
 				{/if}
 			{:else}
-				<p class="text-[13.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+				<p class="text-[13.5px] leading-relaxed text-[var(--ui-text-muted)]">
 					{isMe ? 'You haven’t added a bio yet.' : 'No profile bio published yet.'}
 				</p>
 			{/if}
@@ -866,7 +866,7 @@
 						>
 							<Icon
 								name="i-lucide-hash"
-								class="size-3.5 text-[var(--ui-text-dimmed)] group-hover:text-primary-500"
+								class="size-3.5 text-[var(--ui-text-muted)] group-hover:text-primary-500"
 							/>
 							{h.tag}
 							<span
@@ -876,7 +876,7 @@
 						</button>
 					{/each}
 				{:else}
-					<div class="flex items-center gap-2 py-1 text-[12.5px] text-[var(--ui-text-dimmed)]">
+					<div class="flex items-center gap-2 py-1 text-[12.5px] text-[var(--ui-text-muted)]">
 						<Icon name="i-lucide-sparkles" class="size-4" />
 						No hashtags yet — tags this profile posts with will collect here.
 					</div>
@@ -903,7 +903,7 @@
 					</span>
 					<strong class="text-[var(--ui-text)]">{compactSats(satsReceived)}</strong> sats received
 				</div>
-				<span class="ml-auto text-[11px] text-[var(--ui-text-dimmed)]">From loaded notes</span>
+				<span class="ml-auto text-[11px] text-[var(--ui-text-muted)]">From loaded notes</span>
 			</div>
 		{/if}
 
@@ -957,7 +957,7 @@
 							<span
 								class="text-[11px] tabular-nums {activeTab === tab
 									? 'text-primary-500'
-									: 'text-[var(--ui-text-dimmed)]'}">{tabCounts.get(tab as Tab) ?? 0}</span
+									: 'text-[var(--ui-text-muted)]'}">{tabCounts.get(tab as Tab) ?? 0}</span
 							>
 						</button>
 					{/each}
@@ -1026,23 +1026,23 @@
 			<div class="space-y-2 pb-8">
 				{#if zapsLoading && !zapEntries.length}
 					<div
-						class="flex items-center justify-center gap-2 py-10 text-[13px] font-semibold text-[var(--ui-text-dimmed)]"
+						class="flex items-center justify-center gap-2 py-10 text-[13px] font-semibold text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
 						Loading zap history…
 					</div>
 				{:else if !zapEntries.length}
 					<div class="flex flex-col items-center gap-2 py-10 text-center">
-						<Icon name="i-lucide-zap" class="size-6 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-zap" class="size-6 text-[var(--ui-text-muted)]" />
 						<p class="text-[13px] font-semibold text-[var(--ui-text-muted)]">No zaps yet</p>
-						<p class="text-[12px] text-[var(--ui-text-dimmed)]">
+						<p class="text-[12px] text-[var(--ui-text-muted)]">
 							{isMe
 								? 'Zaps you receive will show up here.'
 								: `${displayName} has not received any zaps yet.`}
 						</p>
 					</div>
 				{:else}
-					<p class="px-1 text-[12px] font-semibold text-[var(--ui-text-dimmed)]">
+					<p class="px-1 text-[12px] font-semibold text-[var(--ui-text-muted)]">
 						{compactSats(zapEntries.reduce((sum, z) => sum + z.amountSats, 0))} sats received ·
 						{zapEntries.length} zap{zapEntries.length === 1 ? '' : 's'}
 					</p>
