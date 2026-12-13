@@ -3127,7 +3127,7 @@
 									{#if conversation.kind === 'group'}
 										<Icon
 											name="i-lucide-users"
-											class="size-3 shrink-0 text-[var(--ui-text-dimmed)]"
+											class="size-3 shrink-0 text-[var(--ui-text-muted)]"
 										/>
 									{/if}
 								</h3>
@@ -3168,7 +3168,7 @@
 							placement="bottom-end"
 							width="sm"
 							rootClass="shrink-0 self-start pt-2 pr-2"
-							triggerClass="grid size-8 place-items-center rounded-lg text-[var(--ui-text-dimmed)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
+							triggerClass="grid size-8 place-items-center rounded-lg text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
 							label={`Options for ${conversation.name}`}
 						>
 							{#snippet trigger()}
@@ -3210,12 +3210,12 @@
 					<span class="text-[12.5px] font-bold text-[var(--ui-text-muted)]"
 						>Create a private group</span
 					>
-					<span class="text-[11px] text-[var(--ui-text-dimmed)]"
+					<span class="text-[11px] text-[var(--ui-text-muted)]"
 						>End-to-end encrypted, invite by DM</span
 					>
 				</button>
 			{:else if !filtered.length}
-				<p class="px-4 py-10 text-center text-[12.5px] text-[var(--ui-text-dimmed)]">
+				<p class="px-4 py-10 text-center text-[12.5px] text-[var(--ui-text-muted)]">
 					No conversations match this view.
 				</p>
 			{/if}
@@ -3281,7 +3281,7 @@
 										>GROUP</span
 									>
 								{:else}
-									<span class="font-mono text-[11px] text-[var(--ui-text-dimmed)]">
+									<span class="font-mono text-[11px] text-[var(--ui-text-muted)]">
 										{shortKey(active.id, 6, 6)}
 									</span>
 								{/if}
@@ -3397,7 +3397,7 @@
 													: 'justify-start'}"
 											>
 												{#if msg.mine}
-													<span class="text-[10px] text-[var(--ui-text-dimmed)]">
+													<span class="text-[10px] text-[var(--ui-text-muted)]">
 														{new Date(msg.createdAt * 1000).toLocaleTimeString(undefined, {
 															hour: '2-digit',
 															minute: '2-digit'
@@ -3419,7 +3419,7 @@
 													{:else}
 														<span class="text-[12px] font-bold">{msg.author}</span>
 													{/if}
-													<span class="text-[10px] text-[var(--ui-text-dimmed)]">
+													<span class="text-[10px] text-[var(--ui-text-muted)]">
 														{new Date(msg.createdAt * 1000).toLocaleTimeString(undefined, {
 															hour: '2-digit',
 															minute: '2-digit'
@@ -3560,7 +3560,7 @@
 							</div>
 						{:else}
 							<div class="flex h-full flex-col items-center justify-center gap-2 text-center">
-								<Icon name="i-lucide-users" class="size-8 text-[var(--ui-text-dimmed)]" />
+								<Icon name="i-lucide-users" class="size-8 text-[var(--ui-text-muted)]" />
 								<p class="text-[13px] text-[var(--ui-text-muted)]">Start the group conversation.</p>
 							</div>
 						{/if}
@@ -3823,7 +3823,7 @@
 											<div
 												class="mt-0.5 flex items-center justify-end gap-1.5 text-[10px] {msg.mine
 													? 'text-white/60'
-													: 'text-[var(--ui-text-dimmed)]'}"
+													: 'text-[var(--ui-text-muted)]'}"
 											>
 														{#if isSecureDm(msg)}
 													<span
@@ -3850,7 +3850,7 @@
 						</div>
 					{:else}
 						<div class="flex h-full flex-col items-center justify-center gap-2 text-center">
-							<Icon name="i-lucide-message-circle" class="size-8 text-[var(--ui-text-dimmed)]" />
+							<Icon name="i-lucide-message-circle" class="size-8 text-[var(--ui-text-muted)]" />
 							<p class="text-[13px] text-[var(--ui-text-muted)]">
 								Say hello. It will be encrypted.
 							</p>
@@ -3959,7 +3959,7 @@
 								bind:value={draft}
 								onkeydown={onKey}
 								placeholder="Type a message..."
-								class="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+								class="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--ui-text-muted)]"
 							/>
 							<button
 								type="button"
@@ -4158,7 +4158,7 @@
 									{#if currentUserIsGroupAdmin(activeGroup) && !member.admin}
 										<button
 											type="button"
-											class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-dimmed)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
+											class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-muted)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
 											aria-label={`Remove ${member.name}`}
 											onclick={() => void removeMemberFromGroup(activeGroup.id, memberKey(member))}
 										>
@@ -4189,7 +4189,7 @@
 										<p class="truncate text-[12px] font-semibold">{file.name}</p>
 										<p class="text-[10px] text-[var(--ui-text-muted)]">{file.meta}</p>
 									</div>
-									<Icon name="i-lucide-download" class="size-3.5 text-[var(--ui-text-dimmed)]" />
+									<Icon name="i-lucide-download" class="size-3.5 text-[var(--ui-text-muted)]" />
 								</div>
 							{/each}
 						</div>
@@ -4232,7 +4232,7 @@
 		{:else}
 			<div class="hidden flex-1 flex-col items-center justify-center gap-3 text-center sm:flex">
 				<div
-					class="grid size-16 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+					class="grid size-16 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 				>
 					<Icon name="i-lucide-message-circle" class="size-8" />
 				</div>
@@ -4294,7 +4294,7 @@
 					Members get an encrypted invite by DM. Only BitOS members can join — messages stay end-to-end
 					encrypted.
 				</p>
-				<p class="flex items-start gap-1.5 text-[12px] leading-snug text-[var(--ui-text-dimmed)]">
+				<p class="flex items-start gap-1.5 text-[12px] leading-snug text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-users-round" class="mt-0.5 size-3.5 shrink-0" />
 					Want a public room anyone (from any Nostr app) can join? Create a
 					<span class="font-semibold text-[var(--ui-text-muted)]">Community</span> — see Communities in
@@ -4398,7 +4398,7 @@
 									<p class="truncate text-[12px] font-semibold">{file.name}</p>
 									<p class="text-[10px] text-[var(--ui-text-muted)]">{file.meta}</p>
 								</div>
-								<Icon name="i-lucide-download" class="size-3.5 text-[var(--ui-text-dimmed)]" />
+								<Icon name="i-lucide-download" class="size-3.5 text-[var(--ui-text-muted)]" />
 							</div>
 						{/each}
 					</div>
@@ -4495,7 +4495,7 @@
 							{#if currentUserIsGroupAdmin(activeGroup) && !member.admin}
 								<button
 									type="button"
-									class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-dimmed)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
+									class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-muted)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
 									aria-label={`Remove ${member.name}`}
 									onclick={() => void removeMemberFromGroup(activeGroup.id, memberKey(member))}
 								>
@@ -5343,7 +5343,7 @@
 				class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2 text-[13px] outline-none focus:border-primary-500"
 			/>
 		</label>
-		<p class="flex items-start gap-1.5 text-[11.5px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="flex items-start gap-1.5 text-[11.5px] leading-snug text-[var(--ui-text-muted)]">
 			<Icon name="i-lucide-info" class="mt-px size-3.5 shrink-0" />
 			Members receive an encrypted rename update, so the new name syncs across everyone's devices.
 		</p>

@@ -467,13 +467,13 @@
 					<div
 						class="ml-auto hidden w-[180px] shrink-0 items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-3 py-1.5 sm:flex"
 					>
-						<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-muted)]" />
 						<input
 							type="search"
 							bind:value={searchText}
 							placeholder="Search activity…"
 							aria-label="Search notifications"
-							class="w-full bg-transparent text-[12px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+							class="w-full bg-transparent text-[12px] outline-none placeholder:text-[var(--ui-text-muted)]"
 						/>
 					</div>
 				</div>
@@ -484,12 +484,12 @@
 				<div
 					class="flex items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-3 py-2"
 				>
-					<Icon name="i-lucide-search" class="size-4 shrink-0 text-[var(--ui-text-dimmed)]" />
+					<Icon name="i-lucide-search" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 					<input
 						type="search"
 						bind:value={searchText}
 						placeholder="Search activity…"
-						class="w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+						class="w-full bg-transparent text-[13px] outline-none placeholder:text-[var(--ui-text-muted)]"
 					/>
 				</div>
 			</div>
@@ -498,7 +498,7 @@
 			<div class="mb-5">
 				<div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
 					<span
-						class="shrink-0 text-[11px] font-bold tracking-[0.06em] text-[var(--ui-text-dimmed)] uppercase"
+						class="shrink-0 text-[11px] font-bold tracking-[0.06em] text-[var(--ui-text-muted)] uppercase"
 						>Activity types</span
 					>
 					<div
@@ -564,7 +564,7 @@
 			{:else if !filtered.length}
 				<div class="post-card flex flex-col items-center gap-3 py-16 text-center">
 					<div
-						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 					>
 						<Icon
 							name={searchText || filter !== 'all' ? 'i-lucide-search-x' : 'i-lucide-bell'}
@@ -588,7 +588,7 @@
 					{#each sections as section (section.label)}
 						<section>
 							<h2
-								class="mb-2 text-[11px] font-bold tracking-[0.08em] text-[var(--ui-text-dimmed)] uppercase"
+								class="mb-2 text-[11px] font-bold tracking-[0.08em] text-[var(--ui-text-muted)] uppercase"
 							>
 								{section.label}
 							</h2>
@@ -743,7 +743,7 @@
 													</p>
 													<div class="mt-0.5 flex shrink-0 items-center gap-2">
 														<time
-															class="text-[11px] text-[var(--ui-text-dimmed)]"
+															class="text-[11px] text-[var(--ui-text-muted)]"
 															title={timeFull(item.createdAt)}
 														>
 															{timeAgo(item.createdAt)}

@@ -203,7 +203,7 @@
 				</span>
 				<Icon
 					name="i-lucide-chevron-right"
-					class="size-5 shrink-0 text-[var(--ui-text-dimmed)] transition group-hover:translate-x-0.5"
+					class="size-5 shrink-0 text-[var(--ui-text-muted)] transition group-hover:translate-x-0.5"
 				/>
 			</a>
 
@@ -281,14 +281,14 @@
 					</span>
 					<Icon
 						name="i-lucide-chevron-right"
-						class="size-4 shrink-0 text-[var(--ui-text-dimmed)]"
+						class="size-4 shrink-0 text-[var(--ui-text-muted)]"
 					/>
 				{/if}
 			</a>
 
 			<!-- Explore -->
 			<p
-				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				style="--d:4"
 			>
 				Explore
@@ -312,7 +312,7 @@
 
 			<!-- Library -->
 			<p
-				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				style="--d:6"
 			>
 				Your library
@@ -336,7 +336,7 @@
 
 			<!-- Account -->
 			<p
-				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				style="--d:8"
 			>
 				Account
@@ -407,7 +407,7 @@
 								{:else}
 									<Icon
 										name="i-lucide-arrow-left-right"
-										class="size-4 text-[var(--ui-text-dimmed)]"
+										class="size-4 text-[var(--ui-text-muted)]"
 									/>
 								{/if}
 							</button>
@@ -439,7 +439,7 @@
 					Create or import a key
 				</a>
 				<p
-					class="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[var(--ui-text-dimmed)]"
+					class="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[var(--ui-text-muted)]"
 				>
 					<Icon name="i-lucide-lock" class="size-3.5" />
 					Your keys never leave this device
@@ -484,7 +484,7 @@
 					{item.label}
 					<Icon
 						name="i-lucide-chevron-right"
-						class="ml-auto size-4 shrink-0 text-[var(--ui-text-dimmed)]"
+						class="ml-auto size-4 shrink-0 text-[var(--ui-text-muted)]"
 					/>
 				</a>
 			{/each}
@@ -494,7 +494,7 @@
 			>
 				<HexIcon icon="i-lucide-git-branch" size="32" iconClass="size-[15px]" />
 				Version
-				<span class="ml-auto font-mono text-[11.5px] text-[var(--ui-text-dimmed)]">
+				<span class="ml-auto font-mono text-[11.5px] text-[var(--ui-text-muted)]">
 					v{APP_VERSION}
 				</span>
 			</a>
@@ -512,7 +512,7 @@
 			</button>
 		{/if}
 
-		<p class="mt-6 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="mt-6 text-center text-[11px] text-[var(--ui-text-muted)]">
 			BitOS · a free and open Nostr client
 		</p>
 	</div>
@@ -534,7 +534,7 @@
 				/>
 			</div>
 			<p
-				class="mx-auto mt-4 max-w-[300px] font-mono text-[10.5px] break-all text-[var(--ui-text-dimmed)]"
+				class="mx-auto mt-4 max-w-[300px] font-mono text-[10.5px] break-all text-[var(--ui-text-muted)]"
 			>
 				{me.npub}
 			</p>

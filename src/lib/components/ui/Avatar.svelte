@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { initialsFrom, hueFromKey } from '$lib/utils/format';
+	import { avatarInkForHue } from '$lib/theme/contrast';
 	import { cn } from '$lib/utils/cn';
 
 	/**
@@ -50,6 +51,9 @@
 	const showImg = $derived(!!picture && !failed);
 	const hue = $derived(hueFromKey(pubkey));
 	const fallbackBg = $derived(`hsl(${hue} 70% 50%)`);
+	// White initials measured 1.7:1 on the pale hues (lime); pick the
+	// readable foreground for whatever hue this identity landed on.
+	const ink = $derived(avatarInkForHue(hue));
 	const initials = $derived(initialsFrom(name));
 	const shapeClass = $derived(
 		shape === 'hex' ? 'hex-clip' : shape === 'circle' ? 'rounded-full' : 'mask-squircle'
@@ -76,7 +80,7 @@
 			shapeClass,
 			frame ? 'absolute inset-[2px]' : 'absolute inset-0'
 		)}
-		style="font-size:{Math.round(size * 0.38)}px;background:{fallbackBg};color:#fff"
+		style="font-size:{Math.round(size * 0.38)}px;background:{fallbackBg};color:{ink}"
 	>
 		{#if showImg}
 			<img

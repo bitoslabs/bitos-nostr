@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	AVATAR_INK,
 	LINK_CONTRAST_MIN,
+	avatarInkForHue,
+	hslToHex,
 	contrastRatio,
 	readableAccentColor,
 	readableAccentShade,
@@ -76,4 +79,32 @@ describe('every shipped accent', () => {
 			expect(picked!.ratio).toBeGreaterThanOrEqual(LINK_CONTRAST_MIN);
 		});
 	}
+});
+
+describe('avatar initials', () => {
+	it('converts HSL to hex at the reference points', () => {
+		expect(hslToHex(0, 0, 0)).toBe('#000000');
+		expect(hslToHex(0, 0, 100)).toBe('#ffffff');
+		expect(hslToHex(0, 100, 50)).toBe('#ff0000');
+		expect(hslToHex(120, 100, 50)).toBe('#00ff00');
+	});
+
+	it('picks the readable foreground for pale and deep hues', () => {
+		// Lime (the hue that measured 1.7:1 with white) takes the dark ink.
+		expect(avatarInkForHue(72)).toBe(AVATAR_INK.dark);
+		// Deep blue keeps white.
+		expect(avatarInkForHue(240)).toBe(AVATAR_INK.light);
+	});
+
+	it('never picks the worse of the two options, for any hue', () => {
+		for (let hue = 0; hue < 360; hue += 10) {
+			const bg = hslToHex(hue, 70, 50);
+			const ink = avatarInkForHue(hue);
+			const chosen = contrastRatio(ink, bg)!;
+			const other = ink === AVATAR_INK.light ? AVATAR_INK.dark : AVATAR_INK.light;
+			expect(chosen).toBeGreaterThanOrEqual(contrastRatio(other, bg)!);
+			// And the worst case still clears the 3:1 non-text floor.
+			expect(chosen).toBeGreaterThanOrEqual(3);
+		}
+	});
 });
