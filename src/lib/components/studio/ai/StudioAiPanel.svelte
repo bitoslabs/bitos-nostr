@@ -12,7 +12,7 @@
 	import { toasts } from '$lib/stores/toasts.svelte';
 	import { AI_ENABLED, AI_MOCK, AI_SERVICE_URL } from '$lib/ai/config';
 	import { aiApprovals } from '$lib/ai/approval.svelte';
-	import { aiBilling, formatMinor } from '$lib/ai/billing.svelte';
+	import { aiBilling, formatPackPrice } from '$lib/ai/billing.svelte';
 	import { parseMarkdown, type InlineToken } from '$lib/ai/format/markdown';
 	import { allowCloudAi, setConsentScope } from '$lib/ai/consent';
 	import { aiConsent } from '$lib/ai/consent-state.svelte';
@@ -546,7 +546,7 @@
 								</span>
 							</span>
 							<span class="shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
-								{formatMinor(
+								{formatPackPrice(
 									aiBilling.rail === 'lightning'
 										? pack.prices.SAT
 										: pack.prices[aiBilling.currency],

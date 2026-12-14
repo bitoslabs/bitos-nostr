@@ -49,12 +49,20 @@ function asGiftAdapter(): AiBillingAdapter {
 	return adapter as AiBillingAdapter;
 }
 
-export function formatMinor(amount: string, currency: 'SAT' | TopUpCurrency): string {
+/**
+ * Format a credit PACK price.
+ *
+ * The service's pack prices are WHOLE currency units for LAK/THB — verified
+ * against its own `fx.btcPriceMinor` (1,000 sats ≈ ฿16 ≈ ₭11,000; the FX table
+ * is the one that is in minor units). Dividing THB by 100 made a ฿16 pack read
+ * ฿0.16 — a 100× underquote. Sats are sats.
+ */
+export function formatPackPrice(amount: string, currency: 'SAT' | TopUpCurrency): string {
 	const value = Number(amount);
 	if (!Number.isFinite(value)) return amount;
 	if (currency === 'SAT') return `${value.toLocaleString()} sats`;
 	if (currency === 'THB')
-		return `${(value / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })} ฿`;
+		return `${value.toLocaleString(undefined, { minimumFractionDigits: 2 })} ฿`;
 	return `${value.toLocaleString()} ₭`;
 }
 
@@ -115,8 +123,8 @@ class AiBillingStore {
 	get priceLabel(): string {
 		const pack = this.selectedPack;
 		if (!pack) return '';
-		if (this.rail === 'lightning') return formatMinor(pack.prices.SAT, 'SAT');
-		return formatMinor(pack.prices[this.currency], this.currency);
+		if (this.rail === 'lightning') return formatPackPrice(pack.prices.SAT, 'SAT');
+		return formatPackPrice(pack.prices[this.currency], this.currency);
 	}
 
 	get creditsLabel(): string {
