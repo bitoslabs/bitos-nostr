@@ -8264,7 +8264,12 @@
 						class="relative h-32 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)]"
 					>
 						{#if mediaUrl}
-							<img src={mediaUrl} alt="" class="size-full object-cover" style="filter:{lookCss}" />
+							<img
+								src={mediaUrl}
+								alt={altText.trim() || altSuggestion}
+								class="size-full object-cover"
+								style="filter:{lookCss}"
+							/>
 							{#if mediaKind === 'video'}
 								<span
 									class="absolute inset-0 grid place-items-center bg-[var(--ui-bg-muted)]"

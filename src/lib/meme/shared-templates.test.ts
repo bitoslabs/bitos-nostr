@@ -284,3 +284,69 @@ describe('rankSharedTemplates', () => {
 		expect(ranked.map((t) => t.templateId)).toEqual(['t2', 't3', 't1']);
 	});
 });
+
+describe('template style contract', () => {
+	it('round-trips every caption style field through a shared template', () => {
+		const overlay = makeOverlay({
+			text: 'every field',
+			size: 0.14,
+			color: '#fde047',
+			font: 'serif',
+			caps: false,
+			stroke: false,
+			strokeWidth: 0.15,
+			strokeColor: '#000000',
+			lineHeight: 1.4,
+			bar: true,
+			barOpacity: 0.7,
+			barColor: '#ffffff',
+			barFull: true,
+			align: 'right',
+			rotation: -12,
+			flipH: true,
+			flipV: true,
+			fx: 'pop',
+			karaoke: true,
+			karaokeColor: '#22d3ee',
+			startMs: 0,
+			endMs: 1200
+		});
+		const parts = sharedTemplateEventParts({
+			templateId: 'full',
+			label: 'Full',
+			icon: 'i-lucide-bookmark',
+			overlays: [overlay],
+			clientTag: CLIENT()
+		});
+		const tpl = parseSharedTemplate({
+			id: 'ee'.repeat(32),
+			pubkey: 'aa'.repeat(32),
+			created_at: 1_800_000_000,
+			kind: 30078,
+			content: parts.content,
+			tags: parts.tags
+		})!;
+		const o = tpl.overlays[0]!;
+		expect(o.size).toBeCloseTo(0.14, 2);
+		expect(o.color).toBe('#fde047');
+		expect(o.font).toBe('serif');
+		expect(o.caps).toBe(false);
+		expect(o.stroke).toBe(false);
+		expect(o.strokeWidth).toBeCloseTo(0.15, 2);
+		expect(o.strokeColor).toBe('#000000');
+		expect(o.lineHeight).toBeCloseTo(1.4, 2);
+		expect(o.bar).toBe(true);
+		expect(o.barOpacity).toBeCloseTo(0.7, 2);
+		expect(o.barColor).toBe('#ffffff');
+		expect(o.barFull).toBe(true);
+		expect(o.align).toBe('right');
+		expect(o.rotation).toBe(-12);
+		expect(o.flipH).toBe(true);
+		expect(o.flipV).toBe(true);
+		expect(o.fx).toBe('pop');
+		expect(o.karaoke).toBe(true);
+		expect(o.karaokeColor).toBe('#22d3ee');
+		expect(o.startMs).toBe(0);
+		expect(o.endMs).toBe(1200);
+	});
+});

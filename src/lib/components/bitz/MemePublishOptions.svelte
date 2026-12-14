@@ -200,13 +200,13 @@
 									muted
 									playsinline
 									preload="metadata"
-									aria-label="Video cover preview"
+									aria-label={altText.trim() || altSuggestion || 'Video cover preview'}
 									class="aspect-[4/5] max-h-64 w-full object-contain"
 								></video>
 							{:else}
 								<img
 									src={previewUrl}
-									alt="Meme preview"
+									alt={altText.trim() || altSuggestion || 'Meme preview'}
 									class="aspect-[4/5] max-h-64 w-full object-contain"
 								/>
 							{/if}
