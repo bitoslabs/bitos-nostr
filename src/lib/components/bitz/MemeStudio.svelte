@@ -90,7 +90,13 @@
 		type MemeFont,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
-	import { captionBarFill, captionOutlineColor } from '$lib/meme/caption-visual';
+	import {
+		CAPTION_BAR,
+		CAPTION_OUTLINE_RING,
+		captionAlignLayout,
+		captionBarFill,
+		captionOutlineColor
+	} from '$lib/meme/caption-visual';
 	import type {
 		MemeToolHost,
 		StudioAudioClip,
@@ -3999,31 +4005,21 @@
 	function overlayCss(overlay: MemeTextOverlay): string {
 		const px = overlayPx(overlay);
 		const align = overlay.align ?? 'center';
-		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
+		const { shiftX, origin } = captionAlignLayout(align);
 		// 8-neighbour offset ring ≈ canvas strokeText (which centres the line).
 		const edge = Math.max(1, (px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH)) / 2);
 		// Outline colour follows the canvas rule (shared helper — the DOM used
 		// to hard-code black while the export inverted).
 		const outline = captionOutlineColor(overlay);
 		const shadow = overlay.stroke
-			? `text-shadow:${[
-					[-1, -1],
-					[1, -1],
-					[-1, 1],
-					[1, 1],
-					[0, -1],
-					[0, 1],
-					[-1, 0],
-					[1, 0]
-				]
-					.map(([dx, dy]) => `${dx! * edge}px ${dy! * edge}px 0 ${outline}`)
-					.join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
+			? `text-shadow:${CAPTION_OUTLINE_RING.map(
+					([dx, dy]) => `${dx * edge}px ${dy * edge}px 0 ${outline}`
+				).join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
 			: '';
 		const barFill = captionBarFill(overlay);
 		const bar = overlay.bar
-			? `background:${barFill}; border-radius: 0.25em; padding: 0.1em 0.35em;`
+			? `background:${barFill}; border-radius: ${CAPTION_BAR.radius}em; padding: ${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
 			: '';
-		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
 		const lineHeight = (overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
 		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}

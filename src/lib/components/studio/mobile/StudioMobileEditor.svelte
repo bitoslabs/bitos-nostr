@@ -106,7 +106,13 @@
 		type MemeSfxId,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
-	import { captionBarFill, captionOutlineColor } from '$lib/meme/caption-visual';
+	import {
+		CAPTION_BAR,
+		CAPTION_OUTLINE_RING,
+		captionAlignLayout,
+		captionBarFill,
+		captionOutlineColor
+	} from '$lib/meme/caption-visual';
 	import { SFX_BUCKETS, SFX_DURATIONS, SFX_LABELS } from '$lib/meme/sound-catalog';
 	import CueTrimWaveform from '$lib/components/bitz/CueTrimWaveform.svelte';
 	import { soundLibrary, type LibrarySound } from '$lib/stores/meme-sounds.svelte';
@@ -4439,25 +4445,18 @@
 	 *  follows the text colour + opacity like the export does. */
 	function overlayStyle(o: MemeTextOverlay): string {
 		const align = o.align ?? 'center';
-		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
+		const { shiftX, origin } = captionAlignLayout(align);
 		const edge = Math.max(0.01, (o.strokeWidth ?? DEFAULT_STROKE_WIDTH) / 2);
 		const outline = captionOutlineColor(o);
 		const shadow = o.stroke
-			? `text-shadow:${[
-					[-1, -1],
-					[1, -1],
-					[-1, 1],
-					[1, 1],
-					[0, -1],
-					[0, 1],
-					[-1, 0],
-					[1, 0]
-				]
-					.map(([dx, dy]) => `${dx! * edge}em ${dy! * edge}em 0 ${outline}`)
-					.join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
+			? `text-shadow:${CAPTION_OUTLINE_RING.map(
+					([dx, dy]) => `${dx * edge}em ${dy * edge}em 0 ${outline}`
+				).join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
 			: '';
 		const barFill = captionBarFill(o);
-		const bar = o.bar ? `background:${barFill}; border-radius:0.25em; padding:0.08em 0.3em;` : '';
+		const bar = o.bar
+			? `background:${barFill}; border-radius:${CAPTION_BAR.radius}em; padding:${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+			: '';
 		// Motion: the same transform/alpha the export paints (fxTransformAt). A
 		// still image has no clock, so entrances render settled — a pop caption
 		// at t=0 would otherwise be scale-0 and look missing.
@@ -4478,7 +4477,6 @@
 		if (o.flipV) parts.push('scaleY(-1)');
 		if (parts.length) motion += `transform:${parts.join(' ')};`;
 		if (fx && fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
-		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
 		const lineHeight = (o.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
 		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
@@ -5914,6 +5912,7 @@
 					<button
 						type="button"
 						onclick={() => patchOverlay(editing.id, { stroke: !editing.stroke })}
+						aria-pressed={editing.stroke}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.stroke
 							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
@@ -5923,6 +5922,7 @@
 					<button
 						type="button"
 						onclick={() => patchOverlay(editing.id, { bar: !editing.bar })}
+						aria-pressed={editing.bar}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.bar
 							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"

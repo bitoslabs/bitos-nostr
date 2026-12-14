@@ -15,7 +15,7 @@ import {
 	type MemeFont,
 	type MemeTextOverlay
 } from './schema';
-import { captionBarFill, captionOutlineColor } from './caption-visual';
+import { CAPTION_BAR, captionBarFill, captionOutlineColor } from './caption-visual';
 import { imageOverlayVisibleAt, type MemeImageOverlay } from './image-overlay';
 import { layerMotionTransform } from './layer-motion';
 import { memeLookCss } from './look';
@@ -296,8 +296,8 @@ export function paintOverlay(
 		const lineWords = line.split(/\s+/).filter(Boolean);
 		if (overlay.bar) {
 			const metrics = ctx.measureText(line);
-			const padX = px * 0.35;
-			const padY = px * 0.22;
+			const padX = px * CAPTION_BAR.padX;
+			const padY = px * CAPTION_BAR.padY;
 			// Bar colour: the creator's pick, else auto (dark pill for white
 			// text, light pill for colour) at the creator's opacity.
 			ctx.save();
@@ -308,7 +308,7 @@ export function paintOverlay(
 				y - lineHeight / 2 - padY / 2,
 				metrics.width + padX * 2,
 				lineHeight * 0.92 + padY,
-				px * 0.18
+				px * CAPTION_BAR.radius
 			);
 			ctx.fill();
 			ctx.restore();

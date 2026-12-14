@@ -37,12 +37,12 @@ export default defineConfig({
 	server: {
 		host: '127.0.0.1',
 		port: 5173,
-		allowedHosts: ['social.bitos.space', 'www.social.bitos.space']
+		allowedHosts: ['social.bitos.space', 'www.social.bitos.space', 'bitz.bitos.space', 'www.bitz.bitos.space', 'bitz.bitos.app', 'www.bitz.bitos.app']
 	},
 	preview: {
 		host: '127.0.0.1',
 		port: 5173,
-		allowedHosts: ['social.bitos.space', 'www.social.bitos.space']
+		allowedHosts: ['social.bitos.space', 'www.social.bitos.space', 'bitz.bitos.space', 'www.bitz.bitos.space', 'bitz.bitos.app', 'www.bitz.bitos.app']
 	},
 	plugins: [
 		tailwindcss(),
