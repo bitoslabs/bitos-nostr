@@ -100,6 +100,54 @@ describe('credit top-ups', () => {
 	});
 });
 
+/**
+ * The live service returns `rails: ["lightning"]` with `bankQr.enabled: false`
+ * (and `currencies: []`). The UI must offer exactly that: no Bank QR button, no
+ * fiat chooser, and no order posted on a rail the service never offered.
+ */
+describe('payment rails follow the service allow-list', () => {
+	const liveShape = {
+		rails: ['lightning'],
+		lightning: { enabled: true, provider: 'blink', currency: 'SAT' },
+		bankQr: { enabled: false, currencies: [] as string[], schemes: { LAK: null, THB: null } }
+	};
+
+	it('offers only the rails the service lists and enables', () => {
+		aiBilling.methods = liveShape;
+		expect(aiBilling.rails).toEqual(['lightning']);
+		expect(aiBilling.bankCurrencies).toEqual([]);
+		expect(aiBilling.canTopUp).toBe(true);
+		expect(aiBilling.priceLabel).toBe('1,000 sats');
+
+		// A stale tap from elsewhere must not switch to a disabled rail.
+		aiBilling.selectRail('bank_qr');
+		expect(aiBilling.rail).toBe('lightning');
+		aiBilling.selectCurrency('THB');
+		expect(aiBilling.currency).toBe('LAK');
+	});
+
+	it('drops a listed bank QR rail that has no usable currency', () => {
+		aiBilling.methods = {
+			rails: ['lightning', 'bank_qr'],
+			lightning: { enabled: true, provider: 'blink', currency: 'SAT' },
+			bankQr: { enabled: true, currencies: [], schemes: {} }
+		};
+		expect(aiBilling.rails).toEqual(['lightning']);
+	});
+
+	it('offers no top-up when every rail is disabled', async () => {
+		aiBilling.methods = {
+			rails: [],
+			lightning: { enabled: false, provider: 'blink', currency: 'SAT' },
+			bankQr: { enabled: false, currencies: [], schemes: {} }
+		};
+		expect(aiBilling.rails).toEqual([]);
+		expect(aiBilling.canTopUp).toBe(false);
+		await aiBilling.create();
+		expect(aiBilling.order).toBeNull();
+	});
+});
+
 describe('formatPackPrice', () => {
 	/**
 	 * The service quotes pack prices in WHOLE LAK/THB (its `fx.btcPriceMinor`

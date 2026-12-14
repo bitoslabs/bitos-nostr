@@ -37,8 +37,6 @@
 		'Write a short post caption'
 	];
 
-	const BANK_CURRENCIES = ['LAK', 'THB'] as const;
-
 	let draft = $state('');
 	let localNote = $state(false);
 	let balanceBusy = $state(false);
@@ -546,51 +544,46 @@
 								</span>
 							</span>
 							<span class="shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
-								{formatPackPrice(
-									aiBilling.rail === 'lightning'
-										? pack.prices.SAT
-										: pack.prices[aiBilling.currency],
-									aiBilling.rail === 'lightning' ? 'SAT' : aiBilling.currency
-								)}
+								{formatPackPrice(pack.prices[aiBilling.priceCurrency], aiBilling.priceCurrency)}
 							</span>
 						</button>
 					{/each}
 				</div>
 
-				<!-- Rail -->
-				<div class="grid grid-cols-2 gap-1.5">
-					{#if aiBilling.rails.includes('lightning')}
-						<button
-							type="button"
-							onclick={() => aiBilling.selectRail('lightning')}
-							aria-pressed={aiBilling.rail === 'lightning'}
-							class="rounded-lg border px-2 py-1.5 text-[11px] font-bold transition {aiBilling.rail ===
-							'lightning'
-								? 'border-warm-500 bg-warm-500/10 text-warm-600'
-								: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)]'}"
-						>
-							Lightning
-						</button>
-					{/if}
-					{#if aiBilling.rails.includes('bank_qr')}
-						<button
-							type="button"
-							onclick={() => aiBilling.selectRail('bank_qr')}
-							aria-pressed={aiBilling.rail === 'bank_qr'}
-							class="rounded-lg border px-2 py-1.5 text-[11px] font-bold transition {aiBilling.rail ===
-							'bank_qr'
-								? 'border-warm-500 bg-warm-500/10 text-warm-600'
-								: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)]'}"
-						>
-							Bank QR
-						</button>
-					{/if}
-				</div>
+				<!-- Rail: only what the service's paymentMethods allow-list offers -->
+				{#if aiBilling.rails.length}
+					<div class="grid gap-1.5 {aiBilling.rails.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}">
+						{#if aiBilling.rails.includes('lightning')}
+							<button
+								type="button"
+								onclick={() => aiBilling.selectRail('lightning')}
+								aria-pressed={aiBilling.rail === 'lightning'}
+								class="rounded-lg border px-2 py-1.5 text-[11px] font-bold transition {aiBilling.rail ===
+								'lightning'
+									? 'border-warm-500 bg-warm-500/10 text-warm-600'
+									: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)]'}"
+							>
+								Lightning
+							</button>
+						{/if}
+						{#if aiBilling.rails.includes('bank_qr')}
+							<button
+								type="button"
+								onclick={() => aiBilling.selectRail('bank_qr')}
+								aria-pressed={aiBilling.rail === 'bank_qr'}
+								class="rounded-lg border px-2 py-1.5 text-[11px] font-bold transition {aiBilling.rail ===
+								'bank_qr'
+									? 'border-warm-500 bg-warm-500/10 text-warm-600'
+									: 'border-[var(--ui-border-muted)] text-[var(--ui-text-muted)]'}"
+							>
+								Bank QR
+							</button>
+						{/if}
+					</div>
 
-				{#if aiBilling.rail === 'bank_qr'}
-					<div class="flex gap-1.5">
-						{#each BANK_CURRENCIES as currency (currency)}
-							{#if aiBilling.methods?.bankQr?.currencies?.includes(currency)}
+					{#if aiBilling.rail === 'bank_qr'}
+						<div class="flex gap-1.5">
+							{#each aiBilling.bankCurrencies as currency (currency)}
 								<button
 									type="button"
 									onclick={() => aiBilling.selectCurrency(currency)}
@@ -602,23 +595,29 @@
 								>
 									{currency}
 								</button>
-							{/if}
-						{/each}
-					</div>
-				{/if}
+							{/each}
+						</div>
+					{/if}
 
-				<button
-					type="button"
-					onclick={() => void aiBilling.create()}
-					disabled={aiBilling.creating || !aiBilling.selectedPack}
-					class="mt-auto rounded-lg bg-[var(--brand-fill)] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
-				>
-					{aiBilling.creating
-						? 'Creating…'
-						: aiBilling.rail === 'lightning'
-							? `Pay ${aiBilling.priceLabel}`
-							: `Show ${aiBilling.currency} QR · ${aiBilling.priceLabel}`}
-				</button>
+					<button
+						type="button"
+						onclick={() => void aiBilling.create()}
+						disabled={aiBilling.creating || !aiBilling.canTopUp}
+						class="mt-auto rounded-lg bg-[var(--brand-fill)] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+					>
+						{aiBilling.creating
+							? 'Creating…'
+							: aiBilling.rail === 'lightning'
+								? `Pay ${aiBilling.priceLabel}`
+								: `Show ${aiBilling.currency} QR · ${aiBilling.priceLabel}`}
+					</button>
+				{:else}
+					<p
+						class="rounded-lg border border-dashed border-[var(--ui-border-muted)] px-2.5 py-2 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]"
+					>
+						Top-ups are unavailable right now — the service has not enabled a payment rail.
+					</p>
+				{/if}
 				{#if aiBilling.error}
 					<p class="text-[10.5px] text-red-500">{aiBilling.error}</p>
 				{/if}
