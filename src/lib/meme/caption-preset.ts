@@ -92,6 +92,7 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: true,
 			stroke: true,
 			strokeWidth: DEFAULT_STROKE_WIDTH,
+			lineHeight: DEFAULT_LINE_HEIGHT,
 			bar: false,
 			barOpacity: DEFAULT_BAR_OPACITY,
 			align: 'center',
@@ -111,6 +112,7 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: false,
 			stroke: false,
 			strokeWidth: DEFAULT_STROKE_WIDTH,
+			lineHeight: 1.3,
 			bar: true,
 			barOpacity: 0.62,
 			align: 'center',
@@ -130,6 +132,7 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: false,
 			stroke: true,
 			strokeWidth: DEFAULT_STROKE_WIDTH,
+			lineHeight: 1.15,
 			bar: false,
 			barOpacity: DEFAULT_BAR_OPACITY,
 			align: 'center',
@@ -149,6 +152,7 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: true,
 			stroke: true,
 			strokeWidth: 0.11,
+			lineHeight: 0.95,
 			bar: false,
 			barOpacity: DEFAULT_BAR_OPACITY,
 			align: 'center',
@@ -172,7 +176,13 @@ export function captionPresetPatch(
 	preset: CaptionPreset,
 	overlay: Pick<MemeTextOverlay, 'text' | 'startMs' | 'endMs'>
 ): Partial<CaptionStyle> & { startMs?: number; endMs?: number } {
-	return ensureKaraokeWindow(overlay, { ...preset.style });
+	return ensureKaraokeWindow(overlay, {
+		...preset.style,
+		// Presets are complete looks: a custom edge/fill from the previous
+		// style would otherwise survive and make the preset look wrong.
+		strokeColor: undefined,
+		barColor: undefined
+	});
 }
 
 /**
