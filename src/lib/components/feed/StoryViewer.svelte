@@ -466,6 +466,7 @@
 				<video
 					src={videoUrl}
 					poster={slide.videoPoster}
+					aria-label={slide.alt ?? 'Story video'}
 					bind:this={videoEl}
 					class="size-full object-cover {hidden ? 'scale-110 blur-2xl brightness-50' : ''}"
 					autoplay

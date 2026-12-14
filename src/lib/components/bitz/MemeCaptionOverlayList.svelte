@@ -168,6 +168,8 @@
 								type="button"
 								onclick={() => patchOverlay(overlay.id, { font })}
 								disabled={busy}
+								aria-pressed={overlay.font === font}
+								aria-label={`Caption ${i + 1} font ${font}`}
 								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.font ===
 								font
 									? 'bg-[var(--brand-fill)] text-white'
@@ -706,6 +708,7 @@
 											patchOverlay(overlay.id, { fx: opt.id });
 											fxId = null;
 										}}
+										aria-pressed={(overlay.fx ?? 'none') === opt.id}
 										title={opt.hint}
 										class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {(overlay.fx ??
 											'none') === opt.id

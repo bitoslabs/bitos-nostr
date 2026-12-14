@@ -1275,7 +1275,7 @@
 									(X-style). Mounted on first tap so the feed stays light to scan. -->
 								<MediaPlayer
 									src={media.url}
-									label={`Video from ${media.host}`}
+									label={media.alt ?? note.alt ?? `Video from ${media.host}`}
 									fallbackSrcs={media.fallbacks}
 									variant="reel"
 									autoplay
@@ -1863,7 +1863,7 @@
 			{#if selectedViewerMedia.type === 'video'}
 				<MediaPlayer
 					src={selectedViewerMedia.url}
-					label={`Video from ${selectedViewerMedia.host}`}
+					label={selectedViewerMedia.alt ?? note.alt ?? `Video from ${selectedViewerMedia.host}`}
 					fallbackSrcs={selectedViewerMedia.fallbacks}
 					class="relative mx-auto w-full max-w-5xl"
 					mediaClass="mx-auto max-h-[76vh] max-w-full bg-black object-contain"

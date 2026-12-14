@@ -5705,6 +5705,7 @@
 						<button
 							type="button"
 							onclick={() => patchOverlay(editing.id, { font: font as MemeFont })}
+							aria-pressed={editing.font === font}
 							class="flex-1 rounded-lg bg-[var(--ui-bg-accented)] py-2 text-sm transition {editing.font ===
 							font
 								? 'ring-2 ring-warm-500'
