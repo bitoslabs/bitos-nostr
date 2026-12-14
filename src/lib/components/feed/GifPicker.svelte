@@ -583,9 +583,12 @@
 							? 'background-image:repeating-conic-gradient(rgba(127,127,127,0.18) 0% 25%, transparent 0% 50%); background-size:12px 12px;'
 							: ''}
 					>
+						<!-- Single-pick buttons carry no aria-label (the multi branch
+						     names them "Select …"), so the image must name itself or
+						     every GIF in the picker is an unnamed button. -->
 						<img
 							src={item.preview}
-							alt=""
+							alt={multiple ? '' : (item.title ?? 'GIF')}
 							loading="lazy"
 							class="w-full object-cover transition group-hover:opacity-90"
 							style="aspect-ratio:{item.w}/{item.h};"

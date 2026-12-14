@@ -414,7 +414,13 @@ export function ensureConnected() {
 	if (!browser) return;
 	for (const url of relays.urls) {
 		try {
-			getPool().ensureRelay(url);
+			// ensureRelay returns a promise; an unreachable relay rejects with
+			// "connection failed". Left unhandled it becomes an unhandled
+			// rejection (console noise, error-report noise) for a condition the
+			// UI already surfaces as failed subscriptions.
+			void getPool()
+				.ensureRelay(url)
+				.catch(() => undefined);
 		} catch {
 			/* connection issues surface as failed subscriptions */
 		}

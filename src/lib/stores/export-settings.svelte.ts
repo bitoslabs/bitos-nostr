@@ -25,10 +25,19 @@ export const EXPORT_IMAGE_QUALITY_OPTIONS = [
 ] as const;
 export type ExportImageQualityId = (typeof EXPORT_IMAGE_QUALITY_OPTIONS)[number]['id'];
 
+/** Still-image container. PNG avoids JPEG ringing around caption glyphs. */
+export const STILL_FORMAT_OPTIONS = [
+	{ id: 'jpeg', label: 'JPEG', hint: 'Smaller file — fine for photos' },
+	{ id: 'png', label: 'PNG', hint: 'Crisp text, no JPEG ringing — bigger file' }
+] as const;
+export type StillFormat = (typeof STILL_FORMAT_OPTIONS)[number]['id'];
+
 export interface ExportSettings {
 	fps: ExportFps;
 	quality: ExportQualityId;
 	imageQuality: ExportImageQualityId;
+	/** Still container: JPEG (default) or PNG for crisp burned-in text. */
+	stillFormat: StillFormat;
 	/** Ken Burns move for still exports (photos exported as video). */
 	stillMotion: StillMotionId;
 }
@@ -38,6 +47,7 @@ const DEFAULTS: ExportSettings = {
 	fps: 30,
 	quality: 'standard',
 	imageQuality: 'standard',
+	stillFormat: 'jpeg',
 	stillMotion: 'none'
 };
 
@@ -55,6 +65,9 @@ export function parseExportSettings(raw: string | null): ExportSettings {
 			imageQuality: EXPORT_IMAGE_QUALITY_OPTIONS.some((option) => option.id === data.imageQuality)
 				? (data.imageQuality as ExportImageQualityId)
 				: DEFAULTS.imageQuality,
+			stillFormat: STILL_FORMAT_OPTIONS.some((option) => option.id === data.stillFormat)
+				? (data.stillFormat as StillFormat)
+				: DEFAULTS.stillFormat,
 			stillMotion: stillMotionOf(data.stillMotion)
 		};
 	} catch {
@@ -67,6 +80,16 @@ export function videoBitsPerSecondFor(quality: ExportQualityId): number {
 	return (EXPORT_QUALITY_OPTIONS.find((option) => option.id === quality)?.mbps ?? 6) * 1_000_000;
 }
 
+/** Encode parameters for a still export — PNG ignores the JPEG quality. */
+export function stillEncode(
+	format: StillFormat,
+	jpegQuality: number
+): { mime: string; ext: string; quality?: number } {
+	return format === 'png'
+		? { mime: 'image/png', ext: 'png' }
+		: { mime: 'image/jpeg', ext: 'jpg', quality: jpegQuality };
+}
+
 /** JPEG quality for a still-quality pick. */
 export function jpegQualityFor(imageQuality: ExportImageQualityId): number {
 	return EXPORT_IMAGE_QUALITY_OPTIONS.find((option) => option.id === imageQuality)?.quality ?? 0.9;
@@ -76,6 +99,7 @@ class ExportSettingsStore {
 	fps = $state<ExportFps>(DEFAULTS.fps);
 	quality = $state<ExportQualityId>(DEFAULTS.quality);
 	imageQuality = $state<ExportImageQualityId>(DEFAULTS.imageQuality);
+	stillFormat = $state<StillFormat>(DEFAULTS.stillFormat);
 	stillMotion = $state<StillMotionId>(DEFAULTS.stillMotion);
 
 	constructor() {
@@ -84,6 +108,7 @@ class ExportSettingsStore {
 		this.fps = saved.fps;
 		this.quality = saved.quality;
 		this.imageQuality = saved.imageQuality;
+		this.stillFormat = saved.stillFormat;
 		this.stillMotion = saved.stillMotion;
 	}
 
@@ -109,6 +134,10 @@ class ExportSettingsStore {
 		this.imageQuality = imageQuality;
 		this.persist();
 	}
+	setStillFormat(stillFormat: StillFormat): void {
+		this.stillFormat = stillFormat;
+		this.persist();
+	}
 	setStillMotion(stillMotion: StillMotionId): void {
 		this.stillMotion = stillMotion;
 		this.persist();
@@ -123,6 +152,7 @@ class ExportSettingsStore {
 					fps: this.fps,
 					quality: this.quality,
 					imageQuality: this.imageQuality,
+					stillFormat: this.stillFormat,
 					stillMotion: this.stillMotion
 				})
 			);

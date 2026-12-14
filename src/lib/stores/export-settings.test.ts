@@ -5,6 +5,7 @@ vi.mock('$app/environment', () => ({ browser: false }));
 import {
 	jpegQualityFor,
 	parseExportSettings,
+	stillEncode,
 	videoBitsPerSecondFor
 } from './export-settings.svelte';
 
@@ -14,12 +15,14 @@ describe('parseExportSettings', () => {
 			fps: 30,
 			quality: 'standard',
 			imageQuality: 'standard',
+			stillFormat: 'jpeg',
 			stillMotion: 'none'
 		});
 		expect(parseExportSettings('{not json')).toEqual({
 			fps: 30,
 			quality: 'standard',
 			imageQuality: 'standard',
+			stillFormat: 'jpeg',
 			stillMotion: 'none'
 		});
 	});
@@ -27,13 +30,25 @@ describe('parseExportSettings', () => {
 	it('keeps valid saved values', () => {
 		expect(
 			parseExportSettings(JSON.stringify({ fps: 24, quality: 'high', imageQuality: 'small' }))
-		).toEqual({ fps: 24, quality: 'high', imageQuality: 'small', stillMotion: 'none' });
+		).toEqual({
+			fps: 24,
+			quality: 'high',
+			imageQuality: 'small',
+			stillFormat: 'jpeg',
+			stillMotion: 'none'
+		});
 	});
 
 	it('drops unknown values instead of trusting storage', () => {
 		expect(
 			parseExportSettings(JSON.stringify({ fps: 60, quality: 'ultra', imageQuality: 1080 }))
-		).toEqual({ fps: 30, quality: 'standard', imageQuality: 'standard', stillMotion: 'none' });
+		).toEqual({
+			fps: 30,
+			quality: 'standard',
+			imageQuality: 'standard',
+			stillFormat: 'jpeg',
+			stillMotion: 'none'
+		});
 	});
 });
 
@@ -58,5 +73,18 @@ describe('stillMotion', () => {
 		);
 		expect(parseExportSettings(JSON.stringify({ stillMotion: 'spin' })).stillMotion).toBe('none');
 		expect(parseExportSettings(null).stillMotion).toBe('none');
+	});
+});
+
+describe('still format', () => {
+	it('keeps a valid pick and drops junk', () => {
+		expect(parseExportSettings(JSON.stringify({ stillFormat: 'png' })).stillFormat).toBe('png');
+		expect(parseExportSettings(JSON.stringify({ stillFormat: 'webp' })).stillFormat).toBe('jpeg');
+		expect(parseExportSettings(null).stillFormat).toBe('jpeg');
+	});
+
+	it('encodes PNG without a quality argument', () => {
+		expect(stillEncode('png', 0.7)).toEqual({ mime: 'image/png', ext: 'png' });
+		expect(stillEncode('jpeg', 0.7)).toEqual({ mime: 'image/jpeg', ext: 'jpg', quality: 0.7 });
 	});
 });

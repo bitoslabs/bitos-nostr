@@ -477,6 +477,25 @@
 		color: var(--ui-link);
 	}
 
+	/*
+	 * Keyboard focus must be visible everywhere. Zero specificity on purpose:
+	 * any component `focus-visible:*` utility still wins, but a control with no
+	 * ring of its own never focuses into nothing (icon-only buttons used to).
+	 */
+	:where(
+		a[href],
+		button,
+		[role='button'],
+		input,
+		select,
+		textarea,
+		summary,
+		[tabindex]:not([tabindex='-1'])
+	):focus-visible {
+		outline: 2px solid var(--ui-link);
+		outline-offset: 2px;
+	}
+
 	.focus-brand {
 		outline: none;
 	}

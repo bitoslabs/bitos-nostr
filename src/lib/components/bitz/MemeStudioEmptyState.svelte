@@ -177,7 +177,7 @@
 			type="button"
 			disabled={busy}
 			onclick={onOpenSoundStudio}
-			class="flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-semibold text-primary-600 transition hover:bg-primary-500/10 disabled:opacity-40"
+			class="flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-semibold text-[var(--ui-link)] transition hover:bg-primary-500/10 disabled:opacity-40"
 		>
 			<Icon name="i-lucide-music" class="size-3.5" />
 			My sounds

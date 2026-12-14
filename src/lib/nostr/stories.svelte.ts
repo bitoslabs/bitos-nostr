@@ -542,6 +542,10 @@ class StoriesStore {
 		if (options.sensitive && (list.length || video))
 			tags.push(['content-warning', 'Sensitive media']);
 		const alt = options.alt?.trim().slice(0, 280);
+		// NIP-31 event-level alt, like every other publish path — the imeta line
+		// below covers NIP-92 readers, this covers the rest (and our own
+		// notification fallback, which reads the tag).
+		if (alt) tags.push(['alt', alt]);
 		list.forEach((url, i) => {
 			const imeta = [`url ${url}`];
 			// Alt text describes the whole set — attach it to the first image only.

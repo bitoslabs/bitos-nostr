@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCueMixBuffer } from './cue-mix';
+import { SFX_CUSTOM_EDGE_FADE_SEC } from './sfx';
 import { CUSTOM_SOUND_KEY, type MemeSfxCue } from './schema';
 
 // A minimal fake OfflineAudioContext: records createBuffer/start calls so we
@@ -94,6 +95,28 @@ describe('buildCueMixBuffer', () => {
 		// One PCM buffer (custom) + boom's three oscillator notes were scheduled.
 		expect(fakeBuffers).toHaveLength(1);
 		expect(fakeStarts.length).toBeGreaterThanOrEqual(4);
+	});
+
+	it('de-clicks custom cue edges with a short attack and release', async () => {
+		resetFake();
+		// A flat (constant) source makes the envelope visible sample by sample.
+		const flat = new Float32Array(44100).fill(0.5);
+		await buildCueMixBuffer(
+			[{ id: 'a', sfx: CUSTOM_SOUND_KEY, soundId: 'flat', atMs: 0, gain: 1 }],
+			0.5,
+			{ offlineCtor, decodeSound: async () => ({ pcm: flat, sampleRate: 44100 }) }
+		);
+		const data = fakeBuffers[0]!.data;
+		const edge = Math.floor(SFX_CUSTOM_EDGE_FADE_SEC * 44100);
+		// Starts and ends at silence, full level in the middle.
+		expect(data[0]).toBe(0);
+		expect(data[data.length - 1]).toBe(0);
+		expect(data[Math.floor(data.length / 2)]).toBeGreaterThan(0.2);
+		// The attack is a monotonic ramp (a step would click).
+		for (let i = 1; i < edge; i++) {
+			expect(data[i]!).toBeGreaterThanOrEqual(data[i - 1]!);
+		}
+		expect(data[edge]!).toBeGreaterThan(0.2);
 	});
 
 	it('returns null for empty cues or zero duration', async () => {

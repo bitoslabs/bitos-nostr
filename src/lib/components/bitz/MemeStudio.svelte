@@ -29,7 +29,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import { identity } from '$lib/nostr/identity.svelte';
@@ -210,7 +210,7 @@
 		rectContainsBox,
 		type StageRect
 	} from '$lib/meme/stage-marquee';
-	import { exportSettings } from '$lib/stores/export-settings.svelte';
+	import { exportSettings, stillEncode } from '$lib/stores/export-settings.svelte';
 	import { stepFrames } from '$lib/meme/timecode';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
 	import {
@@ -1948,6 +1948,10 @@
 			stageVideo.currentTime = mapped?.sourceSec ?? clamped;
 			stageSeconds = clamped;
 		} else {
+			// Same contract as the video branch: a running GIF clock immediately
+			// overwrites the scrubbed playhead, so freeze it and hold the frame
+			// under the pointer. Play resumes from here via the transport.
+			if (gif) previewPlaying = false;
 			previewSeconds = clamped;
 			stageSeconds = clamped;
 		}
@@ -4017,11 +4021,21 @@
 				).join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
 			: '';
 		const barFill = captionBarFill(overlay);
-		const bar = overlay.bar
-			? `background:${barFill}; border-radius: ${CAPTION_BAR.radius}em; padding: ${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
-			: '';
+		const hasText = overlay.text.trim().length > 0;
+		const bar =
+			overlay.bar && hasText
+				? overlay.barFull
+					? `background:${barFill}; border-radius:0; padding: ${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+					: `background:${barFill}; border-radius: ${CAPTION_BAR.radius}em; padding: ${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+				: '';
 		const lineHeight = (overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
-		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
+		// A full-width subtitle bar spans the stage; the anchor/translate pair
+		// that positions a hugging caption no longer applies.
+		const fullBar = overlay.bar && overlay.barFull && hasText;
+		const box = fullBar
+			? `left:0; width:100%; max-width:100%; translate:0 -50%; top:${overlay.y * 100}%;`
+			: `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%;`;
+		return `${box} transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`
@@ -4096,6 +4110,17 @@
 		gif = null;
 	}
 
+	/** A staged GIF/WebP reel starts on the artboard immediately: video bases
+	 *  autoplay and the mobile editor runs its GIF clock from the pick, so a
+	 *  decoded base used to look broken on desktop (frame 0 until Play). The
+	 *  transport still pauses/scrubs it; this only covers the moment a source
+	 *  lands. Single-frame files stay parked on their only frame. */
+	function autoplayGifPreview(decoded: DecodedGif) {
+		previewSeconds = 0;
+		stageSeconds = 0;
+		previewPlaying = decoded.frames.length > 1;
+	}
+
 	// Static + sound-cue stage: no media element drives the clock, so a plain
 	// ticker advances stageSeconds through cue-track duration while playing.
 	// (Same contract as the GIF effect below: pause → scrub repaints, play →
@@ -4131,8 +4156,12 @@
 		canvas.height = decoded.height;
 		let raf = 0;
 		if (playing) {
-			// Real-time clock, looped to the GIF duration.
-			const startedAt = performance.now() - previewSeconds * 1000;
+			// Real-time clock, looped to the GIF duration. Start from the current
+			// playhead WITHOUT tracking it: the paint loop writes previewSeconds
+			// every frame, and a tracked read re-ran this effect each frame —
+			// resetting canvas.width (clearing the drawn frame) before the
+			// browser could composite it, so a playing GIF rendered black.
+			const startedAt = performance.now() - untrack(() => previewSeconds) * 1000;
 			const paint = () => {
 				const elapsed = (performance.now() - startedAt) / 1000;
 				const looped = elapsed % decoded.duration;
@@ -4239,6 +4268,7 @@
 				resetGif();
 				gif = decoded;
 				meta = { width: decoded.width, height: decoded.height, duration: decoded.duration };
+				autoplayGifPreview(decoded);
 			} catch (e) {
 				resetGif();
 				toasts.warning(`${(e as Error).message} — publishing it as a static image`);
@@ -4257,6 +4287,7 @@
 						resetGif();
 						gif = decoded;
 						meta = { width: decoded.width, height: decoded.height, duration: decoded.duration };
+						autoplayGifPreview(decoded);
 					} catch (e) {
 						resetGif();
 						toasts.warning(`${(e as Error).message} — publishing it as a static image`);
@@ -5229,9 +5260,10 @@
 		);
 		paintDrawingGroups(ctx, drawingGroups, a);
 		paintAll(ctx, overlays, a);
-		const blob = await new Promise<Blob | null>((res) => a.toBlob(res, 'image/jpeg', 0.92));
+		const enc = stillEncode(exportSettings.stillFormat, exportSettings.jpegQuality);
+		const blob = await new Promise<Blob | null>((res) => a.toBlob(res, enc.mime, enc.quality));
 		if (!blob) throw new Error('Could not encode the still');
-		return new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' });
+		return new File([blob], `meme-${Date.now()}.${enc.ext}`, { type: enc.mime });
 	}
 
 	/** True looping GIF — offline (not recorder-bound): repaint the whole
@@ -5417,13 +5449,15 @@
 				bitmaps: layerAssets.bitmaps,
 				target: renderTarget,
 				quality: exportSettings.jpegQuality,
+				stillFormat: exportSettings.stillFormat,
 				mediaTransform,
 				fxWindows: fxWindows.length ? fxWindows : undefined,
 				// The still is the CURRENT frame — fx evaluate at the stage
 				// playhead (media time), not a hardcoded 0.
 				fxAtMs: stageMediaMs()
 			});
-			return new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' });
+			const enc = stillEncode(exportSettings.stillFormat, exportSettings.jpegQuality);
+			return new File([blob], `meme-${Date.now()}.${enc.ext}`, { type: enc.mime });
 		}
 		if (!stageVideo) throw new Error('The preview is still loading');
 		if (!canRenderVideoMeme()) {

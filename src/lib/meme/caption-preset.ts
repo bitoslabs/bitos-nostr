@@ -31,6 +31,7 @@ export const CAPTION_STYLE_FIELDS = [
 	'bar',
 	'barOpacity',
 	'barColor',
+	'barFull',
 	'align',
 	'fx',
 	'karaoke',
@@ -53,6 +54,7 @@ export function captionStyleOf(overlay: MemeTextOverlay): CaptionStyle {
 		bar: overlay.bar,
 		barOpacity: overlay.barOpacity ?? DEFAULT_BAR_OPACITY,
 		barColor: overlay.barColor,
+		barFull: !!overlay.barFull,
 		align: overlay.align ?? 'center',
 		fx: overlay.fx ?? 'none',
 		karaoke: !!overlay.karaoke,
@@ -92,8 +94,10 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: true,
 			stroke: true,
 			strokeWidth: DEFAULT_STROKE_WIDTH,
+			lineHeight: DEFAULT_LINE_HEIGHT,
 			bar: false,
 			barOpacity: DEFAULT_BAR_OPACITY,
+			barFull: false,
 			align: 'center',
 			fx: 'none',
 			karaoke: false,
@@ -111,8 +115,10 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: false,
 			stroke: false,
 			strokeWidth: DEFAULT_STROKE_WIDTH,
+			lineHeight: 1.3,
 			bar: true,
 			barOpacity: 0.62,
+			barFull: false,
 			align: 'center',
 			fx: 'none',
 			karaoke: false,
@@ -130,8 +136,10 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: false,
 			stroke: true,
 			strokeWidth: DEFAULT_STROKE_WIDTH,
+			lineHeight: 1.15,
 			bar: false,
 			barOpacity: DEFAULT_BAR_OPACITY,
+			barFull: false,
 			align: 'center',
 			fx: 'none',
 			karaoke: true,
@@ -149,8 +157,10 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 			caps: true,
 			stroke: true,
 			strokeWidth: 0.11,
+			lineHeight: 0.95,
 			bar: false,
 			barOpacity: DEFAULT_BAR_OPACITY,
+			barFull: false,
 			align: 'center',
 			fx: 'pop',
 			karaoke: false,
@@ -172,7 +182,13 @@ export function captionPresetPatch(
 	preset: CaptionPreset,
 	overlay: Pick<MemeTextOverlay, 'text' | 'startMs' | 'endMs'>
 ): Partial<CaptionStyle> & { startMs?: number; endMs?: number } {
-	return ensureKaraokeWindow(overlay, { ...preset.style });
+	return ensureKaraokeWindow(overlay, {
+		...preset.style,
+		// Presets are complete looks: a custom edge/fill from the previous
+		// style would otherwise survive and make the preset look wrong.
+		strokeColor: undefined,
+		barColor: undefined
+	});
 }
 
 /**

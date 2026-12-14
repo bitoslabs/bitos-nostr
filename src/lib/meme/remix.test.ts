@@ -509,6 +509,35 @@ describe('typography on the wire', () => {
 		expect(tight).not.toContain('"lh"');
 	});
 
+	it('carries the caption entrance motion, omitted at none', () => {
+		const spin = makeOverlay({ text: 'pop', fx: 'spin' });
+		const encoded = encodeRemixPayload({ overlays: [spin], sfxCues: [] });
+		expect(encoded).toContain('"fx":"spin"');
+		expect(decodeRemixPayload(encoded)!.overlays[0]!.fx).toBe('spin');
+		const plain = encodeRemixPayload({ overlays: [makeOverlay({ text: 'still' })], sfxCues: [] });
+		expect(plain).not.toContain('"fx"');
+		expect(decodeRemixPayload(plain)!.overlays[0]!.fx).toBe('none');
+	});
+
+	it('ignores unknown motion ids from a foreign payload', () => {
+		const encoded = encodeRemixPayload({ overlays: [makeOverlay({ text: 'x' })], sfxCues: [] });
+		const tampered = encoded.replace('"o":[{', '"o":[{"fx":"explode",');
+		const back = decodeRemixPayload(tampered)!;
+		expect(back.overlays[0]!.fx).toBe('none');
+	});
+
+	it('carries the full-width bar flag, omitted when hugging', () => {
+		const wide = makeOverlay({ text: 'subtitle', bar: true, barFull: true });
+		const encoded = encodeRemixPayload({ overlays: [wide], sfxCues: [] });
+		expect(encoded).toContain('"bf":true');
+		expect(decodeRemixPayload(encoded)!.overlays[0]!.barFull).toBe(true);
+		const hugged = encodeRemixPayload({
+			overlays: [makeOverlay({ text: 'hug', bar: true })],
+			sfxCues: []
+		});
+		expect(hugged).not.toContain('"bf"');
+	});
+
 	it('carries explicit outline/bar colours, omitted at auto', () => {
 		const tinted = makeOverlay({
 			text: 'edge',
@@ -610,5 +639,51 @@ describe('wire budget with every field set', () => {
 			sfxCues: []
 		});
 		expect(encoded.length).toBeLessThan(700);
+	});
+});
+
+describe('caption style contract on the wire', () => {
+	it('round-trips every style field in one payload', () => {
+		const overlay = makeOverlay({
+			text: 'every field',
+			size: 0.14,
+			color: '#fde047',
+			font: 'serif',
+			caps: false,
+			stroke: false,
+			strokeWidth: 0.15,
+			strokeColor: '#000000',
+			lineHeight: 1.4,
+			bar: true,
+			barOpacity: 0.7,
+			barColor: '#ffffff',
+			barFull: true,
+			align: 'left',
+			fx: 'pop',
+			karaoke: true,
+			karaokeColor: '#22d3ee',
+			startMs: 0,
+			endMs: 1200
+		});
+		const back = decodeRemixPayload(encodeRemixPayload({ overlays: [overlay], sfxCues: [] }))!
+			.overlays[0]!;
+		expect(back.size).toBeCloseTo(0.14, 2);
+		expect(back.color).toBe('#fde047');
+		expect(back.font).toBe('serif');
+		expect(back.caps).toBe(false);
+		expect(back.stroke).toBe(false);
+		expect(back.strokeWidth).toBeCloseTo(0.15, 2);
+		expect(back.strokeColor).toBe('#000000');
+		expect(back.lineHeight).toBeCloseTo(1.4, 2);
+		expect(back.bar).toBe(true);
+		expect(back.barOpacity).toBeCloseTo(0.7, 2);
+		expect(back.barColor).toBe('#ffffff');
+		expect(back.barFull).toBe(true);
+		expect(back.align).toBe('left');
+		expect(back.fx).toBe('pop');
+		expect(back.karaoke).toBe(true);
+		expect(back.karaokeColor).toBe('#22d3ee');
+		expect(back.startMs).toBe(0);
+		expect(back.endMs).toBe(1200);
 	});
 });

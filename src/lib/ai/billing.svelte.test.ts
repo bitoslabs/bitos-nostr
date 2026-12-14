@@ -10,7 +10,7 @@ vi.mock('./transport/registry', async () => {
 	return { createAdapter: () => adapter, aiAuth: {} };
 });
 
-const { aiBilling } = await import('./billing.svelte');
+const { aiBilling, formatPackPrice } = await import('./billing.svelte');
 const { aiSession } = await import('./session.svelte');
 
 async function pngFile(): Promise<File> {
@@ -67,7 +67,9 @@ describe('credit top-ups', () => {
 		aiBilling.selectPack('starter');
 		aiBilling.selectRail('bank_qr');
 		aiBilling.selectCurrency('THB');
-		expect(aiBilling.priceLabel).toBe('0.35 ฿');
+		// Whole baht, not minor units: the mock pack quotes THB 35 for 1,000
+		// credits, matching ~1,000 sats. This used to read ฿0.35 (100× low).
+		expect(aiBilling.priceLabel).toBe('35.00 ฿');
 
 		await aiBilling.create();
 		expect(aiBilling.order?.rail).toBe('bank_qr');
@@ -95,5 +97,27 @@ describe('credit top-ups', () => {
 		expect(aiBilling.claimedGifts[0]?.giftId).toBe('mock-gift-welcome');
 		expect(aiSession.balanceUnits).toBe('1120');
 		expect(aiBilling.giftError).toBeNull();
+	});
+});
+
+describe('formatPackPrice', () => {
+	/**
+	 * The service quotes pack prices in WHOLE LAK/THB (its `fx.btcPriceMinor`
+	 * is the minor-unit table): 1,000 sats ≈ ฿16 ≈ ₭11,000. THB used to be
+	 * divided by 100 here, so a ฿16 pack read ฿0.16.
+	 */
+	it('formats whole baht, kip and sats', () => {
+		expect(formatPackPrice('16', 'THB')).toMatch(/^16\.00\s*฿$/);
+		expect(formatPackPrice('11000', 'LAK')).toMatch(/^11.000\s*₭$/);
+		expect(formatPackPrice('1000', 'SAT')).toBe('1,000 sats');
+	});
+
+	it('keeps a larger pack readable', () => {
+		expect(formatPackPrice('535000', 'LAK')).toMatch(/^535.000\s*₭$/);
+		expect(formatPackPrice('800', 'THB')).toMatch(/^800\.00\s*฿$/);
+	});
+
+	it('returns junk unchanged instead of a wrong number', () => {
+		expect(formatPackPrice('n/a', 'THB')).toBe('n/a');
 	});
 });

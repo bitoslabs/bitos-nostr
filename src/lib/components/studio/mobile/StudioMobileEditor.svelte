@@ -27,8 +27,11 @@
 	import { powEstimateLabel, powPrefs } from '$lib/stores/pow-prefs.svelte';
 	import {
 		EXPORT_FPS_OPTIONS,
+		EXPORT_IMAGE_QUALITY_OPTIONS,
 		EXPORT_QUALITY_OPTIONS,
-		exportSettings
+		STILL_FORMAT_OPTIONS,
+		exportSettings,
+		stillEncode
 	} from '$lib/stores/export-settings.svelte';
 	import { formatTimecode, snapToFrame, stepFrames } from '$lib/meme/timecode';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
@@ -4007,10 +4010,11 @@
 		);
 		paintDrawingGroups(ctx, drawingGroups, canvas, playheadMs());
 		paintOverlaysAt(ctx, canvas, playheadMs());
-		const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
+		const enc = stillEncode(exportSettings.stillFormat, exportSettings.jpegQuality);
+		const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, enc.mime, enc.quality));
 		if (!blob) throw new Error('Could not encode the still');
 		return {
-			file: new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' }),
+			file: new File([blob], `meme-${Date.now()}.${enc.ext}`, { type: enc.mime }),
 			dim: `${size.width}x${size.height}`
 		};
 	}
@@ -4454,9 +4458,13 @@
 				).join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
 			: '';
 		const barFill = captionBarFill(o);
-		const bar = o.bar
-			? `background:${barFill}; border-radius:${CAPTION_BAR.radius}em; padding:${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
-			: '';
+		const hasText = o.text.trim().length > 0;
+		const bar =
+			o.bar && hasText
+				? o.barFull
+					? `background:${barFill}; border-radius:0; padding:${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+					: `background:${barFill}; border-radius:${CAPTION_BAR.radius}em; padding:${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+				: '';
 		// Motion: the same transform/alpha the export paints (fxTransformAt). A
 		// still image has no clock, so entrances render settled — a pop caption
 		// at t=0 would otherwise be scale-0 and look missing.
@@ -4478,7 +4486,11 @@
 		if (parts.length) motion += `transform:${parts.join(' ')};`;
 		if (fx && fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
 		const lineHeight = (o.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
-		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
+		const fullBar = o.bar && o.barFull && hasText;
+		const box = fullBar
+			? `left:0; width:100%; max-width:100%; translate:0 -50%; top:${o.y * 100}%;`
+			: `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%;`;
+		return `${box} transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
 </script>
 
@@ -5702,6 +5714,7 @@
 						<button
 							type="button"
 							onclick={() => patchOverlay(editing.id, { font: font as MemeFont })}
+							aria-pressed={editing.font === font}
 							class="flex-1 rounded-lg bg-[var(--ui-bg-accented)] py-2 text-sm transition {editing.font ===
 							font
 								? 'ring-2 ring-warm-500'
@@ -6124,6 +6137,21 @@
 											: ''}"
 										style={`background:${color}`}
 									></button>
+								{/each}
+							</div>
+							<div class="flex gap-1" role="group" aria-label="Bar width">
+								{#each [{ id: false, label: 'Hug text' }, { id: true, label: 'Full width' }] as option (option.label)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(editing.id, { barFull: option.id })}
+										aria-pressed={!!editing.barFull === option.id}
+										class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {!!editing.barFull ===
+										option.id
+											? 'bg-[var(--brand-fill)] text-white'
+											: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+									>
+										{option.label}
+									</button>
 								{/each}
 							</div>
 						{/if}
@@ -8236,7 +8264,12 @@
 						class="relative h-32 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-accented)]"
 					>
 						{#if mediaUrl}
-							<img src={mediaUrl} alt="" class="size-full object-cover" style="filter:{lookCss}" />
+							<img
+								src={mediaUrl}
+								alt={altText.trim() || altSuggestion}
+								class="size-full object-cover"
+								style="filter:{lookCss}"
+							/>
 							{#if mediaKind === 'video'}
 								<span
 									class="absolute inset-0 grid place-items-center bg-[var(--ui-bg-muted)]"
@@ -8740,6 +8773,56 @@
 												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
 										>
 											{motion.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						{#if outputFormatLabel === 'Image'}
+							<div class="mt-2.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Format</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Still format">
+									{#each STILL_FORMAT_OPTIONS as option (option.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setStillFormat(option.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.stillFormat === option.id}
+											title={option.hint}
+											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.stillFormat ===
+											option.id
+												? 'bg-[var(--brand-fill)] text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{option.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						{#if outputFormatLabel === 'Image' && exportSettings.stillFormat === 'jpeg'}
+							<div class="mt-1.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Quality</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Still quality">
+									{#each EXPORT_IMAGE_QUALITY_OPTIONS as option (option.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setImageQuality(option.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.imageQuality === option.id}
+											title={option.label}
+											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.imageQuality ===
+											option.id
+												? 'bg-[var(--brand-fill)] text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{option.label}
 										</button>
 									{/each}
 								</div>

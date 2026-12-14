@@ -1835,7 +1835,7 @@
 								<MediaPlayer
 									src={reelSource(reel)}
 									fallbackSrcs={reel.mediaFallbacks}
-									label="Relay video note"
+									label={reel.alt || captionFor(reel) || 'Relay video note'}
 									mediaClass={fullView
 										? `absolute inset-0 size-full object-contain ${
 												reelCovered ? 'scale-105 blur-2xl saturate-50' : ''

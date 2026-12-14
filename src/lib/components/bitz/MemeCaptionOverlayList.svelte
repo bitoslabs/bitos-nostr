@@ -168,6 +168,8 @@
 								type="button"
 								onclick={() => patchOverlay(overlay.id, { font })}
 								disabled={busy}
+								aria-pressed={overlay.font === font}
+								aria-label={`Caption ${i + 1} font ${font}`}
 								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.font ===
 								font
 									? 'bg-[var(--brand-fill)] text-white'
@@ -505,6 +507,30 @@
 									></button>
 								{/each}
 							</div>
+							<!-- Hug the text or span the frame. -->
+							<div
+								class="flex w-full items-center gap-1"
+								role="group"
+								aria-label={`Caption ${i + 1} bar width`}
+							>
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Width</span
+								>
+								{#each [{ id: false, label: 'Hug text' }, { id: true, label: 'Full width' }] as option (option.label)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(overlay.id, { barFull: option.id })}
+										disabled={busy}
+										aria-pressed={!!overlay.barFull === option.id}
+										class="flex-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition {!!overlay.barFull ===
+										option.id
+											? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+											: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+									>
+										{option.label}
+									</button>
+								{/each}
+							</div>
 						{/if}
 						<!-- Karaoke highlight colour. The pacing is derived from the
 						     window, so once it is off (or the window cleared) the row
@@ -706,6 +732,7 @@
 											patchOverlay(overlay.id, { fx: opt.id });
 											fxId = null;
 										}}
+										aria-pressed={(overlay.fx ?? 'none') === opt.id}
 										title={opt.hint}
 										class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {(overlay.fx ??
 											'none') === opt.id

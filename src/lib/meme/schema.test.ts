@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_LINE_HEIGHT,
+	withAlpha,
 	MAX_LINE_HEIGHT,
 	MAX_OVERLAYS,
 	MIN_LINE_HEIGHT,
@@ -61,6 +62,12 @@ describe('normalizeOverlay', () => {
 		expect(normalizeOverlay({ text: 'x', lineHeight: 0.2 })!.lineHeight).toBe(MIN_LINE_HEIGHT);
 		expect(normalizeOverlay({ text: 'x', lineHeight: 3 })!.lineHeight).toBe(MAX_LINE_HEIGHT);
 		expect(normalizeOverlay({ text: 'x', lineHeight: 1.234 })!.lineHeight).toBe(1.23);
+	});
+
+	it('stores the bar width only as a real boolean', () => {
+		expect(normalizeOverlay({ text: 'x' })!.barFull).toBe(false);
+		expect(normalizeOverlay({ text: 'x', barFull: true })!.barFull).toBe(true);
+		expect(normalizeOverlay({ text: 'x', barFull: 1 })!.barFull).toBe(false);
 	});
 
 	it('rejects empty / non-object input', () => {
@@ -261,5 +268,21 @@ describe('karaoke fields', () => {
 	it('never turns karaoke on from truthy junk', () => {
 		expect(normalizeOverlay({ text: 'x', karaoke: 'yes' })!.karaoke).toBe(false);
 		expect(makeOverlay({ text: 'x' }).karaoke).toBe(false);
+	});
+});
+
+describe('withAlpha', () => {
+	it('parses every hex length the schema accepts', () => {
+		expect(withAlpha('#fff', 0.5)).toBe('rgba(255,255,255,0.5)');
+		expect(withAlpha('#000000', 0.5)).toBe('rgba(0,0,0,0.5)');
+		expect(withAlpha('#112233', 1)).toBe('rgba(17,34,51,1)');
+	});
+
+	it('multiplies an 8-digit hex alpha into the requested opacity', () => {
+		expect(withAlpha('#ffffff80', 1)).toBe(`rgba(255,255,255,${128 / 255})`);
+	});
+
+	it('falls back to black for junk rather than throwing', () => {
+		expect(withAlpha('red', 0.5)).toBe('rgba(0,0,0,0.5)');
 	});
 });

@@ -500,7 +500,14 @@
 </svelte:head>
 
 <svelte:window
-	onclick={() => popovers.close()}
+	onclick={(event) => {
+		// A panel that opts into staying open handles its own dismissal (its
+		// chips must run their delegated handlers first; a window-level
+		// stopPropagation would swallow them).
+		const target = event.target;
+		if (target instanceof Element && target.closest('[data-popover-keep-open]')) return;
+		popovers.close();
+	}}
 	onkeydown={(event) => {
 		if (event.key === 'Escape') popovers.close();
 	}}

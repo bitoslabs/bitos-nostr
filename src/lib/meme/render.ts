@@ -76,6 +76,8 @@ export interface RenderOptions {
 	mediaTransform?: MediaTransform;
 	/** JPEG quality for image exports. */
 	quality?: number;
+	/** Still container — PNG keeps burned-in caption glyphs crisp. */
+	stillFormat?: 'jpeg' | 'png';
 	/** CSS filter chain burned into the MEDIA pixels (captions stay crisp). */
 	lookCss?: string;
 	/**
@@ -302,14 +304,21 @@ export function paintOverlay(
 			// text, light pill for colour) at the creator's opacity.
 			ctx.save();
 			ctx.fillStyle = captionBarFill(overlay);
-			roundRect(
-				ctx,
-				anchorX(metrics.width) - padX,
-				y - lineHeight / 2 - padY / 2,
-				metrics.width + padX * 2,
-				lineHeight * 0.92 + padY,
-				px * CAPTION_BAR.radius
-			);
+			const barTop = y - lineHeight / 2 - padY / 2;
+			const barHeight = lineHeight * 0.92 + padY;
+			if (overlay.barFull) {
+				// Full-width subtitle bar: the same height, spanning the frame.
+				roundRect(ctx, 0, barTop, canvas.width, barHeight, 0);
+			} else {
+				roundRect(
+					ctx,
+					anchorX(metrics.width) - padX,
+					barTop,
+					metrics.width + padX * 2,
+					barHeight,
+					px * CAPTION_BAR.radius
+				);
+			}
 			ctx.fill();
 			ctx.restore();
 		}
@@ -578,7 +587,11 @@ export async function renderImageMeme(
 	if (options.drawingGroups?.length) paintDrawingGroups(ctx, options.drawingGroups, canvas);
 	paintAll(ctx, overlays, canvas);
 	const blob = await new Promise<Blob | null>((resolve) =>
-		canvas.toBlob(resolve, 'image/jpeg', options.quality ?? 0.9)
+		canvas.toBlob(
+			resolve,
+			options.stillFormat === 'png' ? 'image/png' : 'image/jpeg',
+			options.stillFormat === 'png' ? undefined : (options.quality ?? 0.9)
+		)
 	);
 	if (!blob) throw new Error('Could not encode the meme image');
 	return blob;

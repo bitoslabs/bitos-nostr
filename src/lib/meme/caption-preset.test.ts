@@ -8,7 +8,14 @@ import {
 	captionPresetPatch,
 	captionStyleOf
 } from './caption-preset';
-import { DEFAULT_BAR_OPACITY, DEFAULT_STROKE_WIDTH, makeOverlay, normalizeOverlay } from './schema';
+import {
+	DEFAULT_BAR_OPACITY,
+	DEFAULT_STROKE_WIDTH,
+	MAX_LINE_HEIGHT,
+	MIN_LINE_HEIGHT,
+	makeOverlay,
+	normalizeOverlay
+} from './schema';
 import { KARAOKE_MIN_WINDOW_MS } from './karaoke';
 
 /**
@@ -152,5 +159,41 @@ describe('applyStyleToAll', () => {
 	it('returns the same list when the source id is unknown', () => {
 		const overlays = [makeOverlay({ text: 'a' })];
 		expect(applyStyleToAll(overlays, 'missing')).toBe(overlays);
+	});
+});
+
+describe('presets are complete looks', () => {
+	it('every preset sets line spacing inside the schema range', () => {
+		for (const preset of CAPTION_PRESETS) {
+			const patch = captionPresetPatch(preset, {
+				text: 'two lines',
+				startMs: undefined,
+				endMs: undefined
+			});
+			expect(typeof patch.lineHeight, preset.id).toBe('number');
+			expect(patch.lineHeight!, preset.id).toBeGreaterThanOrEqual(MIN_LINE_HEIGHT);
+			expect(patch.lineHeight!, preset.id).toBeLessThanOrEqual(MAX_LINE_HEIGHT);
+		}
+	});
+
+	it('applying a preset resets custom edge/fill colours to auto', () => {
+		const styled = makeOverlay({
+			text: 'custom',
+			strokeColor: '#fde047',
+			barColor: '#000000',
+			lineHeight: 1.7
+		});
+		const subtitle = CAPTION_PRESETS.find((preset) => preset.id === 'subtitle')!;
+		const next = applyCaptionStyle(styled, captionPresetPatch(subtitle, styled));
+		expect(next.strokeColor).toBeUndefined();
+		expect(next.barColor).toBeUndefined();
+		// …and the preset's own spacing replaces the custom one.
+		expect(next.lineHeight).toBe(1.3);
+	});
+
+	it('punch is tight, subtitle is airy', () => {
+		const punch = CAPTION_PRESETS.find((preset) => preset.id === 'punch')!;
+		const subtitle = CAPTION_PRESETS.find((preset) => preset.id === 'subtitle')!;
+		expect(punch.style.lineHeight!).toBeLessThan(subtitle.style.lineHeight!);
 	});
 });

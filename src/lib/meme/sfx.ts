@@ -255,6 +255,11 @@ export const SFX_RECIPES: Record<MemeSfxId, SfxRecipe> = {
 /** Smallest master headroom gain applied to every cue render. */
 export const SFX_MASTER_GAIN = 0.5;
 
+/** Edge ramp for CUSTOM PCM cues. A hard start/stop at a non-zero sample
+ *  steps the waveform and pops; 4ms is inaudible but removes the click.
+ *  Synth recipes already have their own envelope. */
+export const SFX_CUSTOM_EDGE_FADE_SEC = 0.004;
+
 export interface SfxScheduleEntry {
 	cue: MemeSfxCue;
 	/** Synthesized recipe — absent for custom library sounds. */
@@ -405,10 +410,18 @@ export async function renderSfxTrack(
 			const buffer = offline.createBuffer(1, target, renderRate);
 			const channel = buffer.getChannelData(0);
 			const ratio = sampleRate / renderRate;
+			// De-click both edges (see SFX_CUSTOM_EDGE_FADE_SEC).
+			const edge = Math.min(
+				Math.floor(SFX_CUSTOM_EDGE_FADE_SEC * renderRate),
+				Math.floor(target / 2)
+			);
 			for (let i = 0; i < target; i++) {
 				const source = Math.min(pcm.length - 1, srcStart + Math.round(i * ratio));
 				const decay = i / target; // gentle fade over the window edge
-				channel[i] = pcm[source] * cue.gain * (1 - decay * 0.15);
+				const attack = edge > 0 && i < edge ? i / edge : 1;
+				const tail = target - 1 - i;
+				const release = edge > 0 && tail < edge ? tail / edge : 1;
+				channel[i] = pcm[source] * cue.gain * attack * release * (1 - decay * 0.15);
 			}
 			const src = offline.createBufferSource();
 			src.buffer = buffer;
