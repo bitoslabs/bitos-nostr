@@ -76,6 +76,8 @@ export interface RenderOptions {
 	mediaTransform?: MediaTransform;
 	/** JPEG quality for image exports. */
 	quality?: number;
+	/** Still container — PNG keeps burned-in caption glyphs crisp. */
+	stillFormat?: 'jpeg' | 'png';
 	/** CSS filter chain burned into the MEDIA pixels (captions stay crisp). */
 	lookCss?: string;
 	/**
@@ -578,7 +580,11 @@ export async function renderImageMeme(
 	if (options.drawingGroups?.length) paintDrawingGroups(ctx, options.drawingGroups, canvas);
 	paintAll(ctx, overlays, canvas);
 	const blob = await new Promise<Blob | null>((resolve) =>
-		canvas.toBlob(resolve, 'image/jpeg', options.quality ?? 0.9)
+		canvas.toBlob(
+			resolve,
+			options.stillFormat === 'png' ? 'image/png' : 'image/jpeg',
+			options.stillFormat === 'png' ? undefined : (options.quality ?? 0.9)
+		)
 	);
 	if (!blob) throw new Error('Could not encode the meme image');
 	return blob;

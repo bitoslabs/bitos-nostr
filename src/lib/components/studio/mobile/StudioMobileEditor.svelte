@@ -28,7 +28,9 @@
 	import {
 		EXPORT_FPS_OPTIONS,
 		EXPORT_QUALITY_OPTIONS,
-		exportSettings
+		STILL_FORMAT_OPTIONS,
+		exportSettings,
+		stillEncode
 	} from '$lib/stores/export-settings.svelte';
 	import { formatTimecode, snapToFrame, stepFrames } from '$lib/meme/timecode';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
@@ -4007,10 +4009,11 @@
 		);
 		paintDrawingGroups(ctx, drawingGroups, canvas, playheadMs());
 		paintOverlaysAt(ctx, canvas, playheadMs());
-		const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
+		const enc = stillEncode(exportSettings.stillFormat, exportSettings.jpegQuality);
+		const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, enc.mime, enc.quality));
 		if (!blob) throw new Error('Could not encode the still');
 		return {
-			file: new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' }),
+			file: new File([blob], `meme-${Date.now()}.${enc.ext}`, { type: enc.mime }),
 			dim: `${size.width}x${size.height}`
 		};
 	}
@@ -8740,6 +8743,31 @@
 												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
 										>
 											{motion.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						{#if outputFormatLabel === 'Image'}
+							<div class="mt-2.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Format</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Still format">
+									{#each STILL_FORMAT_OPTIONS as option (option.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setStillFormat(option.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.stillFormat === option.id}
+											title={option.hint}
+											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.stillFormat ===
+											option.id
+												? 'bg-[var(--brand-fill)] text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{option.label}
 										</button>
 									{/each}
 								</div>

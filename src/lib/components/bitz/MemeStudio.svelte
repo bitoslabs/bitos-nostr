@@ -210,7 +210,7 @@
 		rectContainsBox,
 		type StageRect
 	} from '$lib/meme/stage-marquee';
-	import { exportSettings } from '$lib/stores/export-settings.svelte';
+	import { exportSettings, stillEncode } from '$lib/stores/export-settings.svelte';
 	import { stepFrames } from '$lib/meme/timecode';
 	import { exportErrorMessage, exportImetaDuration } from '$lib/meme/export-support';
 	import {
@@ -5229,9 +5229,10 @@
 		);
 		paintDrawingGroups(ctx, drawingGroups, a);
 		paintAll(ctx, overlays, a);
-		const blob = await new Promise<Blob | null>((res) => a.toBlob(res, 'image/jpeg', 0.92));
+		const enc = stillEncode(exportSettings.stillFormat, exportSettings.jpegQuality);
+		const blob = await new Promise<Blob | null>((res) => a.toBlob(res, enc.mime, enc.quality));
 		if (!blob) throw new Error('Could not encode the still');
-		return new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' });
+		return new File([blob], `meme-${Date.now()}.${enc.ext}`, { type: enc.mime });
 	}
 
 	/** True looping GIF — offline (not recorder-bound): repaint the whole
@@ -5417,13 +5418,15 @@
 				bitmaps: layerAssets.bitmaps,
 				target: renderTarget,
 				quality: exportSettings.jpegQuality,
+				stillFormat: exportSettings.stillFormat,
 				mediaTransform,
 				fxWindows: fxWindows.length ? fxWindows : undefined,
 				// The still is the CURRENT frame — fx evaluate at the stage
 				// playhead (media time), not a hardcoded 0.
 				fxAtMs: stageMediaMs()
 			});
-			return new File([blob], `meme-${Date.now()}.jpg`, { type: 'image/jpeg' });
+			const enc = stillEncode(exportSettings.stillFormat, exportSettings.jpegQuality);
+			return new File([blob], `meme-${Date.now()}.${enc.ext}`, { type: enc.mime });
 		}
 		if (!stageVideo) throw new Error('The preview is still loading');
 		if (!canRenderVideoMeme()) {

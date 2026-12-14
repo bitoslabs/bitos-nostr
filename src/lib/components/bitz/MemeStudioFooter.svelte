@@ -5,6 +5,7 @@
 		EXPORT_FPS_OPTIONS,
 		EXPORT_IMAGE_QUALITY_OPTIONS,
 		EXPORT_QUALITY_OPTIONS,
+		STILL_FORMAT_OPTIONS,
 		exportSettings
 	} from '$lib/stores/export-settings.svelte';
 	import { STILL_MOTIONS } from '$lib/meme/still-motion';
@@ -125,6 +126,7 @@
 		<Popover
 			id={settingsPopoverId}
 			float
+			keepOpenOnContentClick
 			placement="top-end"
 			width="auto"
 			label="Export settings"
@@ -166,6 +168,27 @@
 							aria-pressed={exportSettings.quality === option.id}
 							title="{option.mbps} Mbps"
 							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.quality ===
+							option.id
+								? 'bg-[var(--brand-fill)] text-white'
+								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						>
+							{option.label}
+						</button>
+					{/each}
+				</div>
+				<p
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+				>
+					Still format
+				</p>
+				<div class="grid grid-cols-2 gap-1">
+					{#each STILL_FORMAT_OPTIONS as option (option.id)}
+						<button
+							type="button"
+							onclick={() => exportSettings.setStillFormat(option.id)}
+							aria-pressed={exportSettings.stillFormat === option.id}
+							title={option.hint}
+							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.stillFormat ===
 							option.id
 								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"

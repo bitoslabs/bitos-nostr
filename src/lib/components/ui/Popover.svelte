@@ -101,35 +101,11 @@
 		event.stopPropagation();
 		popovers.toggle(popoverId);
 	}
-	/** Floated panels are portaled to document.body. Use a native listener so
-	 * clicks inside remain inside the popover before the app's window handler
-	 * sees them. */
-	function keepPanelOpen(node: HTMLElement, enabled: boolean) {
-		const stop = (event: MouseEvent) => event.stopPropagation();
-		if (enabled) node.addEventListener('click', stop);
-		return {
-			update(next: boolean) {
-				node.removeEventListener('click', stop);
-				if (next) node.addEventListener('click', stop);
-			},
-			destroy: () => node.removeEventListener('click', stop)
-		};
-	}
 
 	// ---- floated panel positioning -------------------------------------------
 	let triggerEl = $state<HTMLButtonElement | null>(null);
 	let panelEl = $state<HTMLDivElement | null>(null);
 	let pos = $state<{ top: number; left: number } | null>(null);
-
-	/** Portal action — moves the panel to <body> so no ancestor clips it. */
-	function portalToBody(node: HTMLElement) {
-		document.body.appendChild(node);
-		return {
-			destroy: () => {
-				node.remove();
-			}
-		};
-	}
 
 	$effect(() => {
 		if (!open || !float) return;
@@ -176,10 +152,14 @@
 	</button>
 	{#if open}
 		{#if float}
+			<!-- No portal: the float variant is `position: fixed`, which already
+			     escapes ancestor clipping. Moving the panel to <body> broke
+			     Svelte 5's click delegation (handlers are dispatched from the
+			     component root), so every button inside a floated popover was
+			     dead. -->
 			<div
 				bind:this={panelEl}
-				use:portalToBody
-				use:keepPanelOpen={keepOpenOnContentClick}
+				data-popover-keep-open={keepOpenOnContentClick ? '' : undefined}
 				role="menu"
 				class={panelClass}
 				style={pos ? `top:${pos.top}px; left:${pos.left}px;` : 'visibility:hidden;'}
@@ -187,7 +167,11 @@
 				{@render children?.()}
 			</div>
 		{:else}
-			<div use:keepPanelOpen={keepOpenOnContentClick} role="menu" class={panelClass}>
+			<div
+				data-popover-keep-open={keepOpenOnContentClick ? '' : undefined}
+				role="menu"
+				class={panelClass}
+			>
 				{@render children?.()}
 			</div>
 		{/if}
