@@ -90,6 +90,8 @@ export interface MemeTextOverlay {
 	bar: boolean;
 	/** Opacity of that pill (0–1). */
 	barOpacity?: number;
+	/** Span the whole frame instead of hugging the text (subtitle bars). */
+	barFull?: boolean;
 	/** Pill colour (hex). Missing = auto: the opposite of the text colour. */
 	barColor?: string;
 	/** Horizontal alignment of the text block around `x`. */
@@ -210,6 +212,7 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		...(optionalColor(o.strokeColor) ? { strokeColor: optionalColor(o.strokeColor) } : {}),
 		bar: o.bar === undefined ? false : !!o.bar,
 		barOpacity: clamp(num(o.barOpacity, DEFAULT_BAR_OPACITY), 0, 1),
+		barFull: o.barFull === true,
 		...(optionalColor(o.barColor) ? { barColor: optionalColor(o.barColor) } : {}),
 		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
 		lineHeight:

@@ -4021,11 +4021,21 @@
 				).join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
 			: '';
 		const barFill = captionBarFill(overlay);
-		const bar = overlay.bar
-			? `background:${barFill}; border-radius: ${CAPTION_BAR.radius}em; padding: ${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
-			: '';
+		const hasText = overlay.text.trim().length > 0;
+		const bar =
+			overlay.bar && hasText
+				? overlay.barFull
+					? `background:${barFill}; border-radius:0; padding: ${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+					: `background:${barFill}; border-radius: ${CAPTION_BAR.radius}em; padding: ${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+				: '';
 		const lineHeight = (overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
-		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
+		// A full-width subtitle bar spans the stage; the anchor/translate pair
+		// that positions a hugging caption no longer applies.
+		const fullBar = overlay.bar && overlay.barFull && hasText;
+		const box = fullBar
+			? `left:0; width:100%; max-width:100%; translate:0 -50%; top:${overlay.y * 100}%;`
+			: `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%;`;
+		return `${box} transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`

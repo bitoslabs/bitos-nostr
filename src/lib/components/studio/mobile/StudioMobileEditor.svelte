@@ -4458,9 +4458,13 @@
 				).join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
 			: '';
 		const barFill = captionBarFill(o);
-		const bar = o.bar
-			? `background:${barFill}; border-radius:${CAPTION_BAR.radius}em; padding:${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
-			: '';
+		const hasText = o.text.trim().length > 0;
+		const bar =
+			o.bar && hasText
+				? o.barFull
+					? `background:${barFill}; border-radius:0; padding:${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+					: `background:${barFill}; border-radius:${CAPTION_BAR.radius}em; padding:${CAPTION_BAR.padY / 2}em ${CAPTION_BAR.padX}em;`
+				: '';
 		// Motion: the same transform/alpha the export paints (fxTransformAt). A
 		// still image has no clock, so entrances render settled — a pop caption
 		// at t=0 would otherwise be scale-0 and look missing.
@@ -4482,7 +4486,11 @@
 		if (parts.length) motion += `transform:${parts.join(' ')};`;
 		if (fx && fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
 		const lineHeight = (o.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
-		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
+		const fullBar = o.bar && o.barFull && hasText;
+		const box = fullBar
+			? `left:0; width:100%; max-width:100%; translate:0 -50%; top:${o.y * 100}%;`
+			: `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%;`;
+		return `${box} transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
 </script>
 
@@ -6129,6 +6137,21 @@
 											: ''}"
 										style={`background:${color}`}
 									></button>
+								{/each}
+							</div>
+							<div class="flex gap-1" role="group" aria-label="Bar width">
+								{#each [{ id: false, label: 'Hug text' }, { id: true, label: 'Full width' }] as option (option.label)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(editing.id, { barFull: option.id })}
+										aria-pressed={!!editing.barFull === option.id}
+										class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {!!editing.barFull ===
+										option.id
+											? 'bg-[var(--brand-fill)] text-white'
+											: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+									>
+										{option.label}
+									</button>
 								{/each}
 							</div>
 						{/if}

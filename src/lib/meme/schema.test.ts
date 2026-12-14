@@ -64,6 +64,12 @@ describe('normalizeOverlay', () => {
 		expect(normalizeOverlay({ text: 'x', lineHeight: 1.234 })!.lineHeight).toBe(1.23);
 	});
 
+	it('stores the bar width only as a real boolean', () => {
+		expect(normalizeOverlay({ text: 'x' })!.barFull).toBe(false);
+		expect(normalizeOverlay({ text: 'x', barFull: true })!.barFull).toBe(true);
+		expect(normalizeOverlay({ text: 'x', barFull: 1 })!.barFull).toBe(false);
+	});
+
 	it('rejects empty / non-object input', () => {
 		expect(normalizeOverlay(null)).toBeNull();
 		expect(normalizeOverlay(undefined)).toBeNull();

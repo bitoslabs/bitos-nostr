@@ -274,3 +274,21 @@ describe('paintOverlay short-hex bar', () => {
 		expect(fill?.args[0]).toBe('rgba(255,255,255,0.5)');
 	});
 });
+
+describe('paintOverlay bar width', () => {
+	it('spans the whole frame when full-width', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({ bar: true, barFull: true, barOpacity: 1 }), canvas);
+		const move = calls.find((c) => c.name === 'moveTo')!;
+		expect(move.args[0]).toBe(0);
+		const arc = calls.find((c) => c.name === 'arcTo')!;
+		expect(arc.args[0]).toBeCloseTo(1000, 6); // right edge of the 1000px canvas
+	});
+
+	it('hugs the text when not full-width', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({ bar: true, barOpacity: 1 }), canvas);
+		const move = calls.find((c) => c.name === 'moveTo')!;
+		expect(move.args[0] as number).toBeGreaterThan(0);
+	});
+});

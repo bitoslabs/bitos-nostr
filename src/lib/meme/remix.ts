@@ -105,6 +105,8 @@ interface WireOverlay {
 	al?: 'l' | 'r'; // alignment, omitted at centre
 	ro?: number; // rotation in degrees, omitted at upright
 	lh?: number; // line height ×100, omitted at the default 112
+	fx?: 'pop' | 'fade' | 'shake' | 'spin'; // entrance motion, omitted at none
+	bf?: boolean; // full-width bar, omitted when hugging
 	sc?: string; // explicit outline colour, omitted at auto
 	bc?: string; // explicit bar colour, omitted at auto
 	fh?: boolean; // mirrored horizontally, omitted at false
@@ -159,6 +161,10 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.rotation) w.ro = ol.rotation;
 			if (ol.lineHeight !== undefined && Math.abs(ol.lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6)
 				w.lh = Math.round(ol.lineHeight * 100);
+			// Caption entrance motion is part of the look; it used to be dropped,
+			// so a remixed pop/spin caption came back static.
+			if (ol.fx && ol.fx !== 'none') w.fx = ol.fx;
+			if (ol.barFull) w.bf = true;
 			if (ol.strokeColor) w.sc = ol.strokeColor;
 			if (ol.barColor) w.bc = ol.barColor;
 			if (ol.flipH) w.fh = true;
@@ -279,6 +285,8 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 					align: w.al === 'l' ? 'left' : w.al === 'r' ? 'right' : undefined,
 					rotation: typeof w.ro === 'number' ? w.ro : undefined,
 					lineHeight: typeof w.lh === 'number' ? w.lh / 100 : undefined,
+					fx: w.fx,
+					barFull: w.bf === true,
 					strokeColor: typeof w.sc === 'string' ? w.sc : undefined,
 					barColor: typeof w.bc === 'string' ? w.bc : undefined,
 					flipH: w.fh === true,

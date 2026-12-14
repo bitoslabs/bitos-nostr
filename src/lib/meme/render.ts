@@ -304,14 +304,21 @@ export function paintOverlay(
 			// text, light pill for colour) at the creator's opacity.
 			ctx.save();
 			ctx.fillStyle = captionBarFill(overlay);
-			roundRect(
-				ctx,
-				anchorX(metrics.width) - padX,
-				y - lineHeight / 2 - padY / 2,
-				metrics.width + padX * 2,
-				lineHeight * 0.92 + padY,
-				px * CAPTION_BAR.radius
-			);
+			const barTop = y - lineHeight / 2 - padY / 2;
+			const barHeight = lineHeight * 0.92 + padY;
+			if (overlay.barFull) {
+				// Full-width subtitle bar: the same height, spanning the frame.
+				roundRect(ctx, 0, barTop, canvas.width, barHeight, 0);
+			} else {
+				roundRect(
+					ctx,
+					anchorX(metrics.width) - padX,
+					barTop,
+					metrics.width + padX * 2,
+					barHeight,
+					px * CAPTION_BAR.radius
+				);
+			}
 			ctx.fill();
 			ctx.restore();
 		}
