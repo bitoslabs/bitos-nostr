@@ -29,7 +29,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import { identity } from '$lib/nostr/identity.svelte';
@@ -1948,6 +1948,10 @@
 			stageVideo.currentTime = mapped?.sourceSec ?? clamped;
 			stageSeconds = clamped;
 		} else {
+			// Same contract as the video branch: a running GIF clock immediately
+			// overwrites the scrubbed playhead, so freeze it and hold the frame
+			// under the pointer. Play resumes from here via the transport.
+			if (gif) previewPlaying = false;
 			previewSeconds = clamped;
 			stageSeconds = clamped;
 		}
@@ -4096,6 +4100,17 @@
 		gif = null;
 	}
 
+	/** A staged GIF/WebP reel starts on the artboard immediately: video bases
+	 *  autoplay and the mobile editor runs its GIF clock from the pick, so a
+	 *  decoded base used to look broken on desktop (frame 0 until Play). The
+	 *  transport still pauses/scrubs it; this only covers the moment a source
+	 *  lands. Single-frame files stay parked on their only frame. */
+	function autoplayGifPreview(decoded: DecodedGif) {
+		previewSeconds = 0;
+		stageSeconds = 0;
+		previewPlaying = decoded.frames.length > 1;
+	}
+
 	// Static + sound-cue stage: no media element drives the clock, so a plain
 	// ticker advances stageSeconds through cue-track duration while playing.
 	// (Same contract as the GIF effect below: pause → scrub repaints, play →
@@ -4131,8 +4146,12 @@
 		canvas.height = decoded.height;
 		let raf = 0;
 		if (playing) {
-			// Real-time clock, looped to the GIF duration.
-			const startedAt = performance.now() - previewSeconds * 1000;
+			// Real-time clock, looped to the GIF duration. Start from the current
+			// playhead WITHOUT tracking it: the paint loop writes previewSeconds
+			// every frame, and a tracked read re-ran this effect each frame —
+			// resetting canvas.width (clearing the drawn frame) before the
+			// browser could composite it, so a playing GIF rendered black.
+			const startedAt = performance.now() - untrack(() => previewSeconds) * 1000;
 			const paint = () => {
 				const elapsed = (performance.now() - startedAt) / 1000;
 				const looped = elapsed % decoded.duration;
@@ -4239,6 +4258,7 @@
 				resetGif();
 				gif = decoded;
 				meta = { width: decoded.width, height: decoded.height, duration: decoded.duration };
+				autoplayGifPreview(decoded);
 			} catch (e) {
 				resetGif();
 				toasts.warning(`${(e as Error).message} — publishing it as a static image`);
@@ -4257,6 +4277,7 @@
 						resetGif();
 						gif = decoded;
 						meta = { width: decoded.width, height: decoded.height, duration: decoded.duration };
+						autoplayGifPreview(decoded);
 					} catch (e) {
 						resetGif();
 						toasts.warning(`${(e as Error).message} — publishing it as a static image`);
