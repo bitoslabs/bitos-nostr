@@ -286,6 +286,8 @@ export function buildKind22(params: {
 		duration?: number;
 		/** Average bitrate in bits per second (imeta `bitrate`). */
 		bitrate?: number;
+		/** Accessibility description (NIP-92 imeta `alt`). */
+		alt?: string;
 	};
 	sensitive?: boolean;
 	/** Extra tags (client tag, hashtags, NIP-27 mentions) merged ahead of imeta. */
@@ -314,6 +316,9 @@ export function buildKind22(params: {
 	if (params.media.bitrate && params.media.bitrate > 0) {
 		imeta.push(`bitrate ${Math.round(params.media.bitrate)}`);
 	}
+	// Per-media alt: clients that read NIP-92 (our own feed included) get the
+	// description from the imeta line, not only from the event-level tag.
+	if (params.media.alt?.trim()) imeta.push(`alt ${params.media.alt.trim()}`);
 	const tags: string[][] = [...(params.prefixTags ?? [])];
 	tags.push(['imeta', ...imeta]);
 	if (params.sensitive) tags.push(['content-warning', 'Sensitive content']);

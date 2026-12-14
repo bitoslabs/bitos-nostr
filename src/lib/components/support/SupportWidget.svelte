@@ -176,7 +176,8 @@
 		<div class="min-w-0 flex-1">
 			<div class="flex flex-wrap items-center gap-2">
 				<h2 class="font-display text-[18px] font-extrabold tracking-tight">Support BitOS</h2>
-				<span class="rounded-full bg-warm-500/10 px-2 py-0.5 text-[10px] font-bold text-warm-600"
+				<span
+					class="rounded-full bg-warm-500/10 px-2 py-0.5 text-[10px] font-bold text-[var(--brand-text)]"
 					>100% peer-to-peer</span
 				>
 			</div>
@@ -198,16 +199,14 @@
 					: 'border-[var(--ui-border-muted)] hover:border-primary-500/40'}"
 			>
 				{#if tier.recommended}<span
-						class="absolute -top-2 right-2 rounded-full bg-primary-500 px-1.5 py-0.5 text-[9px] font-bold text-white"
+						class="absolute -top-2 right-2 rounded-full bg-[var(--accent-fill)] px-1.5 py-0.5 text-[9px] font-bold text-white"
 						>Recommended</span
 					>{/if}
 				<span class="block text-[12px] font-bold">{tier.label}</span>
-				<span class="mt-1 block font-mono text-[13px] font-bold text-primary-500"
+				<span class="mt-1 block font-mono text-[13px] font-bold text-[var(--ui-link)]"
 					>{tier.sats.toLocaleString()} sats</span
 				>
-				<span class="mt-1 block text-[10px] leading-tight text-[var(--ui-text-dimmed)]"
-					>{tier.note}</span
-				>
+				<span class="mt-1 block text-[10px] leading-tight text-[var(--ui-text)]">{tier.note}</span>
 			</button>
 		{/each}
 	</div>
@@ -216,7 +215,7 @@
 		<label
 			class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 py-2"
 		>
-			<Icon name="i-lucide-pencil" class="size-4 text-[var(--ui-text-dimmed)]" />
+			<Icon name="i-lucide-pencil" class="size-4 text-[var(--ui-text-muted)]" />
 			<input
 				aria-label="Custom sats amount"
 				type="text"
@@ -224,14 +223,14 @@
 				value={customSats}
 				oninput={(e) => setCustomAmount(e.currentTarget.value)}
 				placeholder="Custom amount in sats"
-				class="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-dimmed)]"
+				class="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-muted)]"
 			/>
 		</label>
 		<button
 			type="button"
 			onclick={requestInvoice}
 			disabled={loadingInvoice || loadingProfile}
-			class="inline-flex items-center justify-center gap-2 rounded-xl bg-warm-500 px-4 py-2.5 text-[12.5px] font-bold text-white transition hover:bg-warm-600 disabled:cursor-not-allowed disabled:opacity-60"
+			class="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-fill)] px-4 py-2.5 text-[12.5px] font-bold text-white transition hover:bg-warm-600 disabled:cursor-not-allowed disabled:opacity-60"
 		>
 			<Icon
 				name={loadingInvoice ? 'i-lucide-loader-circle' : 'i-lucide-zap'}
@@ -272,7 +271,7 @@
 				<div class="mt-3 flex flex-wrap gap-2">
 					<a
 						href={`lightning:${invoice}`}
-						class="inline-flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-2 text-[11.5px] font-bold text-white hover:bg-primary-600"
+						class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-fill)] px-3 py-2 text-[11.5px] font-bold text-white hover:bg-primary-600"
 						><Icon name="i-lucide-wallet-cards" class="size-3.5" />Open wallet</a
 					>
 					<button
@@ -284,17 +283,17 @@
 							: 'Copy invoice'}</button
 					>
 				</div>
-				<p class="mt-3 truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+				<p class="mt-3 truncate font-mono text-[10px] text-[var(--ui-text-muted)]">
 					{shortKey(invoice, 18, 12)}
 				</p>
-				{#if isZap && !paid}<p class="mt-2 text-[10.5px] text-[var(--ui-text-dimmed)]">
+				{#if isZap && !paid}<p class="mt-2 text-[10.5px] text-[var(--ui-text-muted)]">
 						Listening for the payment receipt on Nostr…
 					</p>{/if}
 			</div>
 		</div>
 	{/if}
 
-	<p class="mt-4 text-[10.5px] text-[var(--ui-text-dimmed)]">
+	<p class="mt-4 text-[10.5px] text-[var(--ui-text-muted)]">
 		Powered by Nostr profile metadata · Lightning payments are final.
 	</p>
 </section>

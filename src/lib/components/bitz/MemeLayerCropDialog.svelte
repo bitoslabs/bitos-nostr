@@ -228,8 +228,8 @@
 					class="h-6 rounded-full px-2 text-[10.5px] font-bold transition {(preset.ratio === null &&
 						lockAspect === null) ||
 					lockAspect === preset.ratio
-						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
+						? 'bg-[var(--brand-fill)] text-white'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 				>
 					{preset.label}
 				</button>
@@ -260,8 +260,9 @@
 			{/each}
 		</div>
 
-		<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
-			Cropping hides the rest of the image while keeping the selected size and ratio (no stretching).
+		<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
+			Cropping hides the rest of the image while keeping the selected size and ratio (no
+			stretching).
 		</p>
 
 		<div class="mt-3 flex items-center gap-2">
@@ -288,7 +289,7 @@
 					onApply(
 						draft.w >= 1 && draft.h >= 1 && draft.x <= 0 && draft.y <= 0 ? undefined : { ...draft }
 					)}
-				class="h-9 flex-1 rounded-full bg-warm-500 text-[13px] font-bold text-white transition hover:brightness-110"
+				class="h-9 flex-1 rounded-full bg-[var(--brand-fill)] text-[13px] font-bold text-white transition hover:brightness-110"
 			>
 				<Icon name="i-lucide-check" class="mr-1 inline size-3.5" />
 				Apply crop

@@ -764,6 +764,10 @@ class FeedStore {
 		options: {
 			sensitive?: boolean;
 			attachments?: PostMediaAttachment[];
+			/** Accessibility description (NIP-31) for the attached media. Defaults
+			 *  to the note text — which describes nothing when the caption is
+			 *  blank, the common case for a meme with burned-in words. */
+			alt?: string;
 			pow?: number;
 			/** Live stats while the NIP-13 worker mines. */
 			onPowProgress?: (progress: PowProgress) => void;
@@ -783,7 +787,7 @@ class FeedStore {
 		const tags: string[][] = [...clientTag(), ...extractHashtagTags(body)];
 		if (options.sensitive) tags.push(['content-warning', 'Sensitive content']);
 		// NIP-31 alt (screen readers read this instead of the picture/video).
-		const alt = text.trim().slice(0, 200);
+		const alt = (options.alt?.trim() || text).slice(0, 200);
 		if (alt) tags.push(['alt', alt]);
 		for (const attachment of attachments) {
 			if (attachment.kind === 'image' || attachment.kind === 'video') {
@@ -792,6 +796,8 @@ class FeedStore {
 				if (attachment.bytes > 0) imeta.push(`size ${attachment.bytes}`);
 				if (attachment.thumb) imeta.push(`thumb ${attachment.thumb}`);
 				if (attachment.sha256) imeta.push(`x ${attachment.sha256}`);
+				// NIP-92 per-media alt (the note-level tag is also emitted).
+				if (alt) imeta.push(`alt ${alt}`);
 				// NIP-92 `fallback`: hash-verified mirror copies of the same
 				// bytes (BitOS canonical + Blossom replica flow).
 				for (const mirror of attachment.mirrors ?? []) {
@@ -886,7 +892,7 @@ class FeedStore {
 			media.kind === 'image'
 				? NOSTR_KINDS.PICTURE
 				: options.portrait === false ||
-						(options.duration !== undefined && options.duration > SHORT_VIDEO_MAX_SECONDS)
+					  (options.duration !== undefined && options.duration > SHORT_VIDEO_MAX_SECONDS)
 					? NOSTR_KINDS.VIDEO
 					: NOSTR_KINDS.SHORT_VIDEO;
 		// NIP-71 encoding lives in BitzEventCodec (ADR-002: isolate the draft
@@ -916,6 +922,8 @@ class FeedStore {
 			if (media.bytes > 0) imeta.push(`size ${media.bytes}`);
 			if (options.dim) imeta.push(`dim ${options.dim}`);
 			if (options.thumb) imeta.push(`thumb ${options.thumb}`);
+			// NIP-92 per-media alt (same description as the event-level tag).
+			if (alt) imeta.push(`alt ${alt}`);
 			// NIP-92 `fallback`: hash-verified mirror copies of the same bytes.
 			for (const mirror of media.mirrors ?? []) {
 				if (mirror.url && mirror.url !== url) imeta.push(`fallback ${mirror.url}`);
@@ -962,7 +970,8 @@ class FeedStore {
 					fallback: media.mirrors?.map((mirror) => mirror.url),
 					hash: media.sha256,
 					duration: options.duration,
-					bitrate: options.bitrate
+					bitrate: options.bitrate,
+					alt
 				},
 				sensitive: options.sensitive,
 				// Kinds 21/34235/34236 share the kind-22 event shape; only the

@@ -228,10 +228,28 @@ export class MockAdapter implements AiProviderAdapter, AiBillingAdapter {
 				};
 			} else if (payload.error === 'no_audio' || payload.error === 'empty_transcript') {
 				yield { type: 'delta', text: 'I could not read any speech in this clip.' };
+			} else if (last?.name === 'get_post_draft') {
+				// Chain into the write tool so the approval card is exercised.
+				const base = typeof payload.caption === 'string' ? payload.caption.trim() : '';
+				yield {
+					type: 'tool_call',
+					call: call(`${id}-post`, 'propose_post_caption', {
+						text: base
+							? ' — when the edit lands before the idea'
+							: 'when the edit lands before the idea',
+						hashtags: ['memes', 'pov'],
+						mode: base ? 'append' : 'replace'
+					})
+				};
 			} else if (last?.name === 'transcribe_clip') {
 				yield {
 					type: 'delta',
 					text: 'Transcript ready — ask me to turn it into timed captions and it will open an approval card.'
+				};
+			} else if (last?.name === 'propose_post_caption') {
+				yield {
+					type: 'delta',
+					text: 'Caption draft updated — review it in the publish bar, then post when it reads right.'
 				};
 			} else {
 				yield {
@@ -247,6 +265,29 @@ export class MockAdapter implements AiProviderAdapter, AiBillingAdapter {
 
 		if (prompt.includes('transcribe') || prompt.includes('said') || prompt.includes('audio')) {
 			yield { type: 'tool_call', call: call(id, 'transcribe_clip', {}) };
+			yield { type: 'done' };
+			return;
+		}
+
+		if (prompt.includes('post') || prompt.includes('hashtag') || prompt.includes('publish')) {
+			yield { type: 'tool_call', call: call(id, 'get_post_draft', {}) };
+			yield { type: 'done' };
+			return;
+		}
+
+		if (prompt.includes('table')) {
+			yield {
+				type: 'delta',
+				text: [
+					'## Draft checklist',
+					'',
+					'| Step | Status |',
+					'|:--|--:|',
+					'| Captions placed | **2** |',
+					'| Trim window | `0.0–6.0s` |',
+					'| Post caption | needs a draft |'
+				].join('\n')
+			};
 			yield { type: 'done' };
 			return;
 		}
@@ -288,6 +329,8 @@ export class MockAdapter implements AiProviderAdapter, AiBillingAdapter {
 			text: [
 				'**Mock assistant online.** Try one of these:',
 				'- **add captions** — propose two captions',
+				'- **post caption** — draft the publish caption + hashtags',
+				'- **table** — render a Markdown table',
 				'- `trim it` — propose a trim window',
 				'- **apply noir** — propose a look',
 				'',

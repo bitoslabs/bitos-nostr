@@ -13,8 +13,9 @@
 	let {
 		open = $bindable(false),
 		images = [],
+		alts = [],
 		index = $bindable(0)
-	}: { open?: boolean; images?: string[]; index?: number } = $props();
+	}: { open?: boolean; images?: string[]; alts?: readonly string[]; index?: number } = $props();
 
 	let zoomed = $state(false);
 	let failed = $state<Record<string, boolean>>({});
@@ -83,10 +84,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#if open && current}
-	<div
-		use:portal
-		class="fixed inset-0 z-[70] pointer-events-none"
-	>
+	<div use:portal class="pointer-events-none fixed inset-0 z-[70]">
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div
 			class={cn(
@@ -115,13 +113,13 @@
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<img
 					src={current}
-					alt=""
+					alt={alts[index] ?? ''}
 					referrerpolicy="no-referrer"
 					draggable="false"
 					onerror={() => (failed = { ...failed, [current]: true })}
 					onclick={toggleZoom}
 					class={cn(
-						'select-none object-contain transition-[max-height,max-width] duration-300 ease-out',
+						'object-contain transition-[max-height,max-width] duration-300 ease-out select-none',
 						zoomed
 							? 'max-h-none max-w-none cursor-zoom-out'
 							: 'max-h-[calc(100dvh-10rem)] max-w-[calc(100vw-2rem)] cursor-zoom-in sm:max-h-[calc(100dvh-12rem)] sm:max-w-[calc(100vw-4rem)]'
@@ -134,7 +132,7 @@
 		<button
 			type="button"
 			onclick={close}
-			class="pointer-events-auto fixed right-4 top-4 z-[71] grid size-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
+			class="pointer-events-auto fixed top-4 right-4 z-[71] grid size-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
 			aria-label="Close preview"
 		>
 			<Icon name="i-lucide-x" class="size-5" />
@@ -163,7 +161,9 @@
 		{/if}
 
 		<!-- Floating bottom toolbar -->
-		<div class="pointer-events-none fixed inset-x-0 bottom-0 z-[71] flex items-center justify-center p-4">
+		<div
+			class="pointer-events-none fixed inset-x-0 bottom-0 z-[71] flex items-center justify-center p-4"
+		>
 			<div
 				class="pointer-events-auto flex items-center gap-1 rounded-full border border-white/10 bg-white/10 px-2 py-1.5 text-white backdrop-blur-md"
 			>

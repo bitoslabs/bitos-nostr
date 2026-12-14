@@ -219,7 +219,8 @@
 					<li class="flex gap-1.5">
 						<Icon name="i-lucide-upload" class="mt-0.5 size-3 shrink-0 text-warm-500" />
 						<span
-							>Sends your prompt and a short summary of this project (captions, timing, styles).</span
+							>Sends your prompt, a short project summary, and the draft post caption + hashtags
+							(that text becomes public when you post).</span
 						>
 					</li>
 					<li class="flex gap-1.5">
@@ -265,7 +266,7 @@
 				<button
 					type="button"
 					onclick={enable}
-					class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-warm-500 px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 active:scale-[0.99]"
+					class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 active:scale-[0.99]"
 				>
 					<Icon name="i-lucide-sparkles" class="size-3.5" />
 					Enable AI
@@ -299,7 +300,7 @@
 			</p>
 			<a
 				href="/welcome"
-				class="mt-2.5 flex items-center justify-center gap-1.5 rounded-lg bg-warm-500 px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600"
+				class="mt-2.5 flex items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600"
 			>
 				<Icon name="i-lucide-log-in" class="size-3.5" />
 				Sign in
@@ -357,7 +358,7 @@
 										type="button"
 										onclick={() => void aiBilling.claimGift(gift.id)}
 										disabled={aiBilling.claimingGiftId !== null}
-										class="shrink-0 rounded-lg bg-warm-500 px-2.5 py-1.5 text-[10.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+										class="shrink-0 rounded-lg bg-[var(--brand-fill)] px-2.5 py-1.5 text-[10.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 									>
 										{aiBilling.claimingGiftId === gift.id ? 'Claiming…' : 'Claim'}
 									</button>
@@ -404,7 +405,7 @@
 						<button
 							type="button"
 							onclick={() => aiBilling.close()}
-							class="mt-1 rounded-lg bg-warm-500 px-3 py-1.5 text-[11.5px] font-bold text-white"
+							class="mt-1 rounded-lg bg-[var(--brand-fill)] px-3 py-1.5 text-[11.5px] font-bold text-white"
 						>
 							Back to chat
 						</button>
@@ -510,7 +511,7 @@
 						<button
 							type="button"
 							onclick={() => void aiBilling.refreshOrder()}
-							class="flex-1 rounded-lg bg-warm-500 px-2 py-1.5 text-[11px] font-bold text-white"
+							class="flex-1 rounded-lg bg-[var(--brand-fill)] px-2 py-1.5 text-[11px] font-bold text-white"
 						>
 							I've paid
 						</button>
@@ -610,7 +611,7 @@
 					type="button"
 					onclick={() => void aiBilling.create()}
 					disabled={aiBilling.creating || !aiBilling.selectedPack}
-					class="mt-auto rounded-lg bg-warm-500 px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+					class="mt-auto rounded-lg bg-[var(--brand-fill)] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 				>
 					{aiBilling.creating
 						? 'Creating…'
@@ -741,6 +742,31 @@
 														{/each}
 													</ul>
 												{/if}
+											{:else if block.kind === 'table'}
+												<div class="ai-table">
+													<table>
+														<thead>
+															<tr>
+																{#each block.header as cell, cellIndex (cellIndex)}
+																	<th style:text-align={block.align[cellIndex] ?? 'left'}>
+																		{@render aiInline(cell)}
+																	</th>
+																{/each}
+															</tr>
+														</thead>
+														<tbody>
+															{#each block.rows as row, rowIndex (rowIndex)}
+																<tr>
+																	{#each row as cell, cellIndex (cellIndex)}
+																		<td style:text-align={block.align[cellIndex] ?? 'left'}>
+																			{@render aiInline(cell)}
+																		</td>
+																	{/each}
+																</tr>
+															{/each}
+														</tbody>
+													</table>
+												</div>
 											{:else if block.kind === 'code'}
 												<pre><code>{block.text}</code></pre>
 											{/if}
@@ -854,7 +880,7 @@
 						<button
 							type="button"
 							onclick={() => aiApprovals.approveTool()}
-							class="rounded-lg bg-primary-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:opacity-90"
+							class="rounded-lg bg-[var(--accent-fill)] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:opacity-90"
 						>
 							Run
 						</button>
@@ -906,7 +932,7 @@
 						<button
 							type="button"
 							onclick={() => aiApprovals.apply()}
-							class="rounded-lg bg-warm-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-warm-600"
+							class="rounded-lg bg-[var(--brand-fill)] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-warm-600"
 						>
 							Apply
 						</button>
@@ -967,7 +993,7 @@
 							onclick={() => void submit()}
 							disabled={!draft.trim()}
 							aria-label="Send message"
-							class="grid size-7 place-items-center rounded-lg bg-warm-500 text-white transition hover:bg-warm-600 disabled:opacity-40"
+							class="grid size-7 place-items-center rounded-lg bg-[var(--brand-fill)] text-white transition hover:bg-warm-600 disabled:opacity-40"
 						>
 							<Icon name="i-lucide-arrow-up" class="size-3.5" />
 						</button>
@@ -1037,5 +1063,28 @@
 	.ai-md pre code {
 		background: transparent;
 		padding: 0;
+	}
+	.ai-md .ai-table {
+		margin: 0 0 0.55em;
+		overflow-x: auto;
+	}
+	.ai-md table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.96em;
+	}
+	.ai-md th,
+	.ai-md td {
+		border-bottom: 1px solid var(--ui-border-muted);
+		padding: 0.3em 0.45em;
+		vertical-align: top;
+	}
+	.ai-md th {
+		background: var(--ui-bg-muted);
+		font-weight: 700;
+		color: var(--ui-text);
+	}
+	.ai-md tbody tr:last-child td {
+		border-bottom: none;
 	}
 </style>

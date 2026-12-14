@@ -204,7 +204,7 @@
 					type="button"
 					onclick={enable}
 					disabled={!AI_ENABLED}
-					class="rounded-lg bg-warm-500 px-2.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+					class="rounded-lg bg-[var(--brand-fill)] px-2.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 				>
 					Allow
 				</button>
@@ -260,7 +260,7 @@
 			</button>
 		{/each}
 	</div>
-	<p class="mt-2 text-[11px] text-[var(--ui-text-dimmed)]">
+	<p class="mt-2 text-[11px] text-[var(--ui-text-muted)]">
 		Provider keys are stored on this device only and are never included in the encrypted settings
 		backup.
 	</p>
@@ -285,7 +285,7 @@
 						placeholder="https://your-host/v1"
 						class="rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-2.5 py-2 text-[12.5px] text-[var(--ui-text)]"
 					/>
-					<span class="text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<span class="text-[10.5px] text-[var(--ui-text-muted)]">
 						Must speak the OpenAI /chat/completions protocol. Include the version segment (usually
 						/v1).
 					</span>
@@ -325,7 +325,7 @@
 					</button>
 				</div>
 				{#if providerKeys.has(provider.id)}
-					<span class="text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<span class="text-[10.5px] text-[var(--ui-text-muted)]">
 						Stored: {providerKeys.hint(provider.id)}
 					</span>
 				{/if}
@@ -348,7 +348,7 @@
 					type="button"
 					onclick={saveKey}
 					disabled={!keyDraft.trim()}
-					class="rounded-lg bg-warm-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+					class="rounded-lg bg-[var(--brand-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 				>
 					Save key
 				</button>
@@ -364,7 +364,7 @@
 					<button
 						type="button"
 						onclick={clearKey}
-						class="px-2 py-1.5 text-[11.5px] font-semibold text-[var(--ui-text-dimmed)] transition hover:text-red-500"
+						class="px-2 py-1.5 text-[11.5px] font-semibold text-[var(--ui-text-muted)] transition hover:text-red-500"
 					>
 						Remove key
 					</button>
@@ -377,7 +377,7 @@
 				</p>
 			{/if}
 
-			<p class="text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+			<p class="text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 				Requests go straight from this browser to {provider.label}; they are billed by that vendor,
 				not with Bitdigo credits. Keys never enter the NIP-78 settings backup or any Nostr event.
 			</p>
@@ -424,7 +424,7 @@
 									{gift.message}
 								</p>
 							{/if}
-							<p class="mt-1 text-[11px] font-bold text-warm-600">
+							<p class="mt-1 text-[11px] font-bold text-[var(--brand-text)]">
 								+{Number(gift.amountUnits).toLocaleString()} credits
 								{#if gift.expiresAt}
 									· expires {new Date(gift.expiresAt).toLocaleDateString()}
@@ -435,7 +435,7 @@
 							type="button"
 							onclick={() => void aiBilling.claimGift(gift.id)}
 							disabled={aiBilling.claimingGiftId !== null}
-							class="shrink-0 rounded-lg bg-warm-500 px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
+							class="shrink-0 rounded-lg bg-[var(--brand-fill)] px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-40"
 						>
 							{aiBilling.claimingGiftId === gift.id ? 'Claiming…' : 'Claim'}
 						</button>
@@ -471,7 +471,7 @@
 					<div class="flex items-center gap-2">
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-[12.5px] font-bold text-[var(--ui-text)]">{server.name}</p>
-							<p class="truncate text-[10.5px] text-[var(--ui-text-dimmed)]">{server.url}</p>
+							<p class="truncate text-[10.5px] text-[var(--ui-text-muted)]">{server.url}</p>
 						</div>
 						<Badge tone={badge.tone}>{badge.label}</Badge>
 					</div>
@@ -490,7 +490,7 @@
 						<button
 							type="button"
 							onclick={() => mcpRegistry.removeServer(server.id)}
-							class="px-2 py-1.5 text-[11px] font-semibold text-[var(--ui-text-dimmed)] transition hover:text-red-500"
+							class="px-2 py-1.5 text-[11px] font-semibold text-[var(--ui-text-muted)] transition hover:text-red-500"
 						>
 							Remove
 						</button>
@@ -542,11 +542,11 @@
 		type="button"
 		onclick={addMcpServer}
 		disabled={!mcpUrl.trim()}
-		class="mt-2 rounded-lg bg-primary-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:opacity-90 disabled:opacity-40"
+		class="mt-2 rounded-lg bg-[var(--accent-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:opacity-90 disabled:opacity-40"
 	>
 		Add & connect
 	</button>
-	<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+	<p class="mt-2 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 		Tokens stay on this device and are never synced. Tool lists are fetched when you connect or send
 		a message; no project data is sent until a tool runs.
 	</p>
@@ -615,8 +615,9 @@
 <!-- What can be shared -->
 <SectionCard title="What can be shared" icon="i-lucide-shield" class="mb-5">
 	<p class="mb-3 text-[12px] text-[var(--ui-text-muted)]">
-		Project structure (captions, timings, styles) is always part of a request. Pixel and audio data
-		stay off until you allow them here.
+		Project structure (captions, timings, styles) and your draft post caption + hashtags are always
+		part of a request — that draft text becomes public when you post it. Pixel and audio data stay
+		off until you allow them here.
 	</p>
 	<div class="flex flex-col gap-2">
 		<label
@@ -656,7 +657,7 @@
 			</span>
 		</label>
 	</div>
-	<p class="mt-2 text-[11px] text-[var(--ui-text-dimmed)]">
+	<p class="mt-2 text-[11px] text-[var(--ui-text-muted)]">
 		These scopes are part of the consent grant — changing them takes effect immediately.
 	</p>
 </SectionCard>
@@ -678,7 +679,7 @@
 		<button
 			type="button"
 			onclick={() => aiSettings.reset()}
-			class="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-text-muted)]"
+			class="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text-muted)]"
 		>
 			Reset preferences
 		</button>
@@ -687,7 +688,7 @@
 
 <SectionCard class="border-primary-500/20 bg-primary-500/5" bodyClass="p-4">
 	<div class="flex items-start gap-3">
-		<Icon name="i-lucide-clipboard-check" class="mt-0.5 size-[18px] text-primary-500" />
+		<Icon name="i-lucide-clipboard-check" class="mt-0.5 size-[18px] text-[var(--ui-link)]" />
 		<div>
 			<h3 class="text-[14px] font-bold">What ships next</h3>
 			<p class="mt-1 text-[12px] text-[var(--ui-text-muted)]">

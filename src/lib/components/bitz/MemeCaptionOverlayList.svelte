@@ -4,6 +4,7 @@
 		CAPTION_ALIGNS,
 		CAPTION_POSITIONS,
 		DEFAULT_BAR_OPACITY,
+		DEFAULT_LINE_HEIGHT,
 		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAY_CHARS,
 		MEME_COLORS,
@@ -11,6 +12,9 @@
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
 	import { MEME_FX_OPTIONS } from '$lib/meme/fx';
+	import { DEFAULT_KARAOKE_COLOR, KARAOKE_COLORS, suggestedKaraokeWindow } from '$lib/meme/karaoke';
+	import { CAPTION_PRESETS, captionPresetPatch } from '$lib/meme/caption-preset';
+	import { parseStagePercent } from '$lib/meme/stage-nudge';
 
 	let {
 		overlays,
@@ -24,7 +28,8 @@
 		moveOverlay,
 		moveOverlayRow,
 		removeOverlay,
-		onAddClassic
+		onAddClassic,
+		onApplyStyleToAll
 	}: {
 		overlays: MemeTextOverlay[];
 		selectedId: string | null;
@@ -38,6 +43,7 @@
 		moveOverlayRow: (id: string, direction: -1 | 1) => void;
 		removeOverlay: (id: string) => void;
 		onAddClassic: () => void;
+		onApplyStyleToAll: (id: string) => void;
 	} = $props();
 
 	function isCustomCaptionColor(color: string): boolean {
@@ -52,30 +58,39 @@
 			<div
 				class="rounded-xl border px-3 py-2.5 transition {selectedId === overlay.id
 					? 'border-warm-500/50 bg-warm-500/[0.06]'
-					: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)]'}"
+					: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-elevated)]'}"
 			>
 				<div class="flex items-center gap-2">
 					<span
-						class="grid size-6 shrink-0 place-items-center rounded-full bg-warm-500/12 font-mono text-[10px] font-bold text-warm-500"
+						class="grid size-6 shrink-0 place-items-center rounded-full bg-warm-500/12 font-mono text-[10px] font-bold text-[var(--brand-text)]"
 					>
 						{i + 1}
 					</span>
-					<!-- The input always shows the RAW typed text ('Hi' stays 'Hi') —
-					     only the STAGE applies the ALL-CAPS styling, so editing is
-					     never visually mangled. -->
-					<input
+					<!-- A TEXTAREA, not an input: memes are often two-line
+					     ("when the / mempool clears"), and the renderer has always
+					     split on \n — the old single-line input was the only thing
+					     blocking a second line on desktop. Enter now inserts a
+					     newline; Escape commits by blurring. -->
+					<textarea
 						value={overlay.text}
 						maxlength={MAX_OVERLAY_CHARS}
+						rows={1}
 						placeholder="Caption text…"
 						aria-label={`Caption ${i + 1} text`}
 						disabled={busy}
-						oninput={(e) =>
-							patchOverlay(overlay.id, {
-								text: (e.currentTarget as HTMLInputElement).value
-							})}
+						oninput={(e) => {
+							const field = e.currentTarget;
+							// Grow with the content (capped by the row list's scroll).
+							field.style.height = 'auto';
+							field.style.height = `${Math.min(field.scrollHeight, 96)}px`;
+							patchOverlay(overlay.id, { text: field.value });
+						}}
+						onkeydown={(e) => {
+							if (e.key === 'Escape') e.currentTarget.blur();
+						}}
 						onfocus={() => (selectedId = overlay.id)}
-						class="min-w-0 flex-1 bg-transparent text-[13.5px] font-semibold text-[var(--ui-text)] outline-none placeholder:font-normal placeholder:text-[var(--ui-text-dimmed)]"
-					/>
+						class="min-w-0 flex-1 resize-none bg-transparent text-[13.5px] leading-snug font-semibold text-[var(--ui-text)] outline-none placeholder:font-normal placeholder:text-[var(--ui-text-muted)]"
+					></textarea>
 					<!-- Case quick-toggle, always visible: free-write (Aa) vs
 					     classic ALL CAPS (AA) — one click, no selection needed. -->
 					<button
@@ -87,8 +102,8 @@
 							? 'ALL CAPS on — click to keep your own casing'
 							: 'Keeping your casing — click for ALL CAPS'}
 						class="grid size-6 shrink-0 place-items-center rounded-full text-[10.5px] font-extrabold transition {overlay.caps
-							? 'bg-warm-500/15 text-warm-500'
-							: 'text-[var(--ui-text-dimmed)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+							? 'bg-warm-500/15 text-[var(--brand-text)]'
+							: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 					>
 						{overlay.caps ? 'AA' : 'Aa'}
 					</button>
@@ -155,12 +170,41 @@
 								disabled={busy}
 								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.font ===
 								font
-									? 'bg-warm-500 text-white'
-									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+									? 'bg-[var(--brand-fill)] text-white'
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 							>
 								{font}
 							</button>
 						{/each}
+						<span class="mx-1 h-4 w-px bg-[var(--ui-border-muted)]"></span>
+						<!-- One-tap looks. Presets carry appearance only — never x/y,
+						     text or timing — so a placed caption stays placed. -->
+						{#each CAPTION_PRESETS as preset (preset.id)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(overlay.id, captionPresetPatch(preset, overlay))}
+								disabled={busy}
+								title={preset.hint}
+								aria-label={`Apply ${preset.label} style to caption ${i + 1}`}
+								class="rounded-full border border-[var(--ui-border-muted)] px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/50 hover:text-[var(--ui-text)]"
+							>
+								{preset.label}
+							</button>
+						{/each}
+						<!-- Make every other caption match this one. Placement, text and
+						     timing stay per-caption; only the look travels. -->
+						{#if overlays.length > 1}
+							<button
+								type="button"
+								onclick={() => onApplyStyleToAll(overlay.id)}
+								disabled={busy}
+								title="Give every caption this look"
+								aria-label={`Apply caption ${i + 1} look to all captions`}
+								class="rounded-full bg-warm-500/15 px-2 py-0.5 text-[10px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/25"
+							>
+								All
+							</button>
+						{/if}
 						<span class="mx-1 h-4 w-px bg-[var(--ui-border-muted)]"></span>
 						<!-- Colors -->
 						{#each MEME_COLORS as color (color)}
@@ -209,7 +253,7 @@
 							disabled={busy}
 							aria-pressed={overlay.caps}
 							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase transition {overlay.caps
-								? 'bg-warm-500/15 text-warm-500'
+								? 'bg-warm-500/15 text-[var(--brand-text)]'
 								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							Aa
@@ -221,7 +265,7 @@
 							aria-pressed={overlay.stroke}
 							title="Classic outline around the letters"
 							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.stroke
-								? 'bg-warm-500/15 text-warm-500'
+								? 'bg-warm-500/15 text-[var(--brand-text)]'
 								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							Ⓞ
@@ -233,26 +277,91 @@
 							aria-pressed={overlay.bar}
 							title="Contrast bar behind the text"
 							class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.bar
-								? 'bg-warm-500/15 text-warm-500'
+								? 'bg-warm-500/15 text-[var(--brand-text)]'
 								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							▬
 						</button>
-						<!-- Size slider -->
-						<input
-							type="range"
-							min="3"
-							max="22"
-							step="1"
-							value={Math.round(overlay.size * 100)}
-							oninput={(e) =>
-								patchOverlay(overlay.id, {
-									size: Number((e.currentTarget as HTMLInputElement).value) / 100
-								})}
-							disabled={busy}
-							aria-label={`Caption ${i + 1} size`}
-							class="h-1.5 min-w-16 flex-1 accent-[var(--color-warm-500)]"
-						/>
+						<!-- Karaoke: word-by-word highlight across the caption's own
+						     window — turning it on with no window assigns one, because
+						     there is nothing to pace without it. -->
+						{#if mediaKind === 'video'}
+							<button
+								type="button"
+								onclick={() => {
+									if (overlay.karaoke) {
+										patchOverlay(overlay.id, { karaoke: false });
+										return;
+									}
+									patchOverlay(overlay.id, {
+										karaoke: true,
+										...suggestedKaraokeWindow(overlay.text, overlay.startMs, overlay.endMs)
+									});
+								}}
+								disabled={busy}
+								aria-pressed={!!overlay.karaoke}
+								aria-label={`Caption ${i + 1} karaoke`}
+								title="Light up words one at a time as the video plays"
+								class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {overlay.karaoke
+									? 'bg-warm-500/15 text-[var(--brand-text)]'
+									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+							>
+								K
+							</button>
+						{/if}
+						<!-- Size slider — labelled with a readout like every other knob
+						     (it was the one bare input in the row). -->
+						<label class="flex w-full items-center gap-1.5">
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Size</span
+							>
+							<input
+								type="range"
+								min="3"
+								max="22"
+								step="1"
+								value={Math.round(overlay.size * 100)}
+								oninput={(e) =>
+									patchOverlay(overlay.id, {
+										size: Number((e.currentTarget as HTMLInputElement).value) / 100
+									})}
+								disabled={busy}
+								aria-label={`Caption ${i + 1} size`}
+								aria-valuetext={`${Math.round(overlay.size * 100)}%`}
+								class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+							/>
+							<span
+								class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+							>
+								{Math.round(overlay.size * 100)}%
+							</span>
+						</label>
+						<!-- Line spacing: multi-line captions were locked to 1.12×. -->
+						<label class="flex w-full items-center gap-1.5">
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Spacing</span
+							>
+							<input
+								type="range"
+								min="0.85"
+								max="1.8"
+								step="0.02"
+								value={overlay.lineHeight ?? DEFAULT_LINE_HEIGHT}
+								oninput={(e) =>
+									patchOverlay(overlay.id, {
+										lineHeight: Number((e.currentTarget as HTMLInputElement).value)
+									})}
+								disabled={busy}
+								aria-label={`Caption ${i + 1} line spacing`}
+								aria-valuetext={`${(overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×`}
+								class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+							/>
+							<span
+								class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+							>
+								{(overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×
+							</span>
+						</label>
 						<!-- Alignment: canvas textAlign semantics, so `x` is the anchor
 						     the preview and the export share (was centre-only). -->
 						<div
@@ -305,6 +414,38 @@
 									{Math.round((overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH) * 500)}%
 								</span>
 							</label>
+							<div
+								class="flex w-full items-center gap-1"
+								role="group"
+								aria-label={`Caption ${i + 1} outline colour`}
+							>
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Edge</span
+								>
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { strokeColor: undefined })}
+									disabled={busy}
+									aria-pressed={!overlay.strokeColor}
+									class="rounded-full px-1.5 py-0.5 text-[9px] font-bold transition {!overlay.strokeColor
+										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+										: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}">Auto</button
+								>
+								{#each MEME_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(overlay.id, { strokeColor: color })}
+										disabled={busy}
+										aria-pressed={overlay.strokeColor === color}
+										aria-label={`outline colour ${color}`}
+										class="size-4 rounded-full border border-black/20 transition hover:scale-110 {overlay.strokeColor ===
+										color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+							</div>
 						{/if}
 						{#if overlay.bar}
 							<label class="flex w-full items-center gap-1.5">
@@ -332,6 +473,69 @@
 									{Math.round((overlay.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%
 								</span>
 							</label>
+							<div
+								class="flex w-full items-center gap-1"
+								role="group"
+								aria-label={`Caption ${i + 1} bar colour`}
+							>
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Fill</span
+								>
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { barColor: undefined })}
+									disabled={busy}
+									aria-pressed={!overlay.barColor}
+									class="rounded-full px-1.5 py-0.5 text-[9px] font-bold transition {!overlay.barColor
+										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+										: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}">Auto</button
+								>
+								{#each MEME_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(overlay.id, { barColor: color })}
+										disabled={busy}
+										aria-pressed={overlay.barColor === color}
+										aria-label={`bar colour ${color}`}
+										class="size-4 rounded-full border border-black/20 transition hover:scale-110 {overlay.barColor ===
+										color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+							</div>
+						{/if}
+						<!-- Karaoke highlight colour. The pacing is derived from the
+						     window, so once it is off (or the window cleared) the row
+						     says why nothing is lighting up. -->
+						{#if overlay.karaoke}
+							<div
+								class="flex w-full items-center gap-1.5"
+								role="group"
+								aria-label={`Caption ${i + 1} karaoke highlight`}
+							>
+								<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+									>Sung</span
+								>
+								{#each KARAOKE_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(overlay.id, { karaokeColor: color })}
+										disabled={busy}
+										aria-pressed={(overlay.karaokeColor ?? DEFAULT_KARAOKE_COLOR) === color}
+										aria-label={`Karaoke highlight ${color}`}
+										class="size-4 rounded-full border border-black/20 transition hover:scale-110 {(overlay.karaokeColor ??
+											DEFAULT_KARAOKE_COLOR) === color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+								<span class="ml-auto text-[9px] font-semibold text-[var(--ui-text-muted)]">
+									{overlay.startMs === undefined ? 'set a time window' : 'paced to window'}
+								</span>
+							</div>
 						{/if}
 						<!-- Position presets: the three places a meme caption actually
 						     lives. Dragging still does the fine work; these are the
@@ -351,11 +555,128 @@
 										overlay.y - preset.y
 									) < 0.04
 										? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
-										: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+										: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
 								>
 									{preset.label}
 								</button>
 							{/each}
+							<!-- Exact placement: the presets cover the three usual slots,
+							     these cover "put it at 42% and leave it there". Percent
+							     input is clamped, junk keeps the current value. -->
+							<label
+								class="ml-1 flex items-center gap-0.5 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+							>
+								X
+								<input
+									type="number"
+									min="0"
+									max="100"
+									step="1"
+									value={Math.round(overlay.x * 100)}
+									onchange={(e) => {
+										const next = parseStagePercent(e.currentTarget.value, overlay.x);
+										patchOverlay(overlay.id, { x: next });
+										// Echo the model back: a clamped "150" must read 100 and
+										// junk must restore the real value instead of a blank box.
+										e.currentTarget.value = String(Math.round(next * 100));
+									}}
+									disabled={busy}
+									aria-label={`Caption ${i + 1} x position`}
+									class="w-10 rounded-md border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-1 py-0.5 text-center font-mono text-[10px] tabular-nums"
+								/>
+							</label>
+							<label
+								class="flex items-center gap-0.5 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+							>
+								Y
+								<input
+									type="number"
+									min="0"
+									max="100"
+									step="1"
+									value={Math.round(overlay.y * 100)}
+									onchange={(e) => {
+										const next = parseStagePercent(e.currentTarget.value, overlay.y);
+										patchOverlay(overlay.id, { y: next });
+										e.currentTarget.value = String(Math.round(next * 100));
+									}}
+									disabled={busy}
+									aria-label={`Caption ${i + 1} y position`}
+									class="w-10 rounded-md border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-1 py-0.5 text-center font-mono text-[10px] tabular-nums"
+								/>
+							</label>
+						</div>
+						<!-- Static rotation: the same anchor (block centre) the canvas
+						     and the DOM stage rotate around, so WYSIWYG holds. -->
+						<div
+							class="flex w-full items-center gap-1.5"
+							role="group"
+							aria-label={`Caption ${i + 1} rotation`}
+						>
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Rotate</span
+							>
+							<input
+								type="range"
+								min="-180"
+								max="180"
+								step="1"
+								value={overlay.rotation ?? 0}
+								oninput={(e) =>
+									patchOverlay(overlay.id, { rotation: Number(e.currentTarget.value) })}
+								disabled={busy}
+								aria-label={`Caption ${i + 1} rotation degrees`}
+								aria-valuetext={`${overlay.rotation ?? 0}°`}
+								class="h-1.5 min-w-10 flex-1 accent-[var(--color-warm-500)]"
+							/>
+							<span
+								class="w-8 shrink-0 text-right font-mono text-[9.5px] text-[var(--ui-text-muted)] tabular-nums"
+							>
+								{overlay.rotation ?? 0}°
+							</span>
+							{#if overlay.rotation}
+								<button
+									type="button"
+									onclick={() => patchOverlay(overlay.id, { rotation: 0 })}
+									disabled={busy}
+									aria-label={`Reset caption ${i + 1} rotation`}
+									class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]"
+								>
+									<Icon name="i-lucide-rotate-ccw" class="size-3" />
+								</button>
+							{/if}
+						</div>
+						<!-- Mirror: novelty lettering, same pivot as the rotation. -->
+						<div
+							class="flex w-full items-center gap-1"
+							role="group"
+							aria-label={`Caption ${i + 1} mirror`}
+						>
+							<span class="w-14 shrink-0 text-[9.5px] font-bold text-[var(--ui-text-muted)]"
+								>Mirror</span
+							>
+							<button
+								type="button"
+								onclick={() => patchOverlay(overlay.id, { flipH: !overlay.flipH })}
+								disabled={busy}
+								aria-pressed={!!overlay.flipH}
+								class="flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition {overlay.flipH
+									? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+									: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+							>
+								<Icon name="i-lucide-flip-horizontal" class="size-3" /> Horizontal
+							</button>
+							<button
+								type="button"
+								onclick={() => patchOverlay(overlay.id, { flipV: !overlay.flipV })}
+								disabled={busy}
+								aria-pressed={!!overlay.flipV}
+								class="flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition {overlay.flipV
+									? 'bg-warm-500/15 text-[var(--ui-text)] ring-1 ring-warm-500/50'
+									: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)]'}"
+							>
+								<Icon name="i-lucide-flip-vertical" class="size-3" /> Vertical
+							</button>
 						</div>
 						{#if timelineActive}
 							<button
@@ -367,7 +688,7 @@
 								class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {fxId ===
 									overlay.id ||
 								(overlay.fx && overlay.fx !== 'none')
-									? 'bg-primary-500/15 text-primary-600'
+									? 'bg-primary-500/10 text-[var(--ui-link)]'
 									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 							>
 								<Icon name="i-lucide-wand-sparkles" class="size-3" />
@@ -388,7 +709,7 @@
 										title={opt.hint}
 										class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {(overlay.fx ??
 											'none') === opt.id
-											? 'bg-primary-500 text-white'
+											? 'bg-[var(--accent-fill)] text-white'
 											: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 									>
 										{opt.label}
@@ -407,7 +728,7 @@
 									overlay.id ||
 								overlay.startMs !== undefined ||
 								overlay.endMs !== undefined
-									? 'bg-warm-500/15 text-warm-500'
+									? 'bg-warm-500/15 text-[var(--brand-text)]'
 									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 							>
 								<Icon name="i-lucide-timer" class="size-3" />

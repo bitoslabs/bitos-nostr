@@ -613,7 +613,7 @@
 					{#if isMe}
 						<a
 							href="/settings"
-							class="inline-flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md transition hover:bg-black/50"
+							class="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-md transition hover:bg-black/70"
 						>
 							<Icon name="i-lucide-camera" class="size-3.5" /> Edit cover
 						</a>
@@ -673,7 +673,7 @@
 					{/if}
 					{#if lightning}
 						<span
-							class="inline-flex items-center gap-1 rounded-full bg-warm-500/10 px-2 py-0.5 text-[11px] font-bold text-warm-600 dark:text-warm-400"
+							class="inline-flex items-center gap-1 rounded-full bg-warm-500/10 px-2 py-0.5 text-[11px] font-bold text-[var(--brand-text)] dark:text-warm-400"
 						>
 							<Icon name="i-lucide-zap" class="size-3" />
 							Lightning
@@ -687,7 +687,7 @@
 				{#if isMe}
 					<a
 						href="/settings"
-						class="focus-brand inline-flex h-10 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+						class="focus-brand inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 					>
 						<Icon name="i-lucide-pencil" class="size-4" />
 						Edit profile
@@ -699,7 +699,7 @@
 						disabled={followPending || contacts.loading}
 						class="focus-brand inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-bold shadow-[var(--glow-primary)] transition disabled:cursor-not-allowed disabled:opacity-60 {isFollowing
 							? 'border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] text-[var(--ui-text)] shadow-none hover:border-primary-500 hover:text-primary-500'
-							: 'bg-primary-500 text-white hover:bg-primary-600'}"
+							: 'bg-[var(--accent-fill)] text-white hover:bg-primary-600'}"
 					>
 						<Icon
 							name={followPending
@@ -748,7 +748,7 @@
 					</button>
 				{/if}
 			{:else}
-				<p class="text-[13.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+				<p class="text-[13.5px] leading-relaxed text-[var(--ui-text-muted)]">
 					{isMe ? 'You haven’t added a bio yet.' : 'No profile bio published yet.'}
 				</p>
 			{/if}
@@ -792,7 +792,7 @@
 				<div class="flex items-center justify-between gap-3">
 					<div class="flex items-center gap-2">
 						<span
-							class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-warm-600 dark:text-warm-400"
+							class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-[var(--brand-text)] dark:text-warm-400"
 						>
 							<Icon name="i-lucide-sparkles" class="size-4" />
 						</span>
@@ -808,7 +808,7 @@
 					</div>
 					<a
 						href="/settings"
-						class="focus-brand inline-flex items-center gap-1.5 rounded-full bg-primary-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-primary-600"
+						class="focus-brand inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-primary-600"
 					>
 						Finish
 						<Icon name="i-lucide-arrow-right" class="size-3.5" />
@@ -866,7 +866,7 @@
 						>
 							<Icon
 								name="i-lucide-hash"
-								class="size-3.5 text-[var(--ui-text-dimmed)] group-hover:text-primary-500"
+								class="size-3.5 text-[var(--ui-text-muted)] group-hover:text-primary-500"
 							/>
 							{h.tag}
 							<span
@@ -876,7 +876,7 @@
 						</button>
 					{/each}
 				{:else}
-					<div class="flex items-center gap-2 py-1 text-[12.5px] text-[var(--ui-text-dimmed)]">
+					<div class="flex items-center gap-2 py-1 text-[12.5px] text-[var(--ui-text-muted)]">
 						<Icon name="i-lucide-sparkles" class="size-4" />
 						No hashtags yet — tags this profile posts with will collect here.
 					</div>
@@ -889,7 +889,7 @@
 			<div class="post-card mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
 				<div class="flex items-center gap-2 text-[12.5px] text-[var(--ui-text-muted)]">
 					<span
-						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-warm-600 dark:text-warm-400"
+						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-[var(--brand-text)] dark:text-warm-400"
 					>
 						<Icon name="i-lucide-heart" class="size-4" />
 					</span>
@@ -897,13 +897,13 @@
 				</div>
 				<div class="flex items-center gap-2 text-[12.5px] text-[var(--ui-text-muted)]">
 					<span
-						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-warm-600 dark:text-warm-400"
+						class="grid size-7 place-items-center rounded-lg bg-warm-500/10 text-[var(--brand-text)] dark:text-warm-400"
 					>
 						<Icon name="i-lucide-zap" class="size-4" />
 					</span>
 					<strong class="text-[var(--ui-text)]">{compactSats(satsReceived)}</strong> sats received
 				</div>
-				<span class="ml-auto text-[11px] text-[var(--ui-text-dimmed)]">From loaded notes</span>
+				<span class="ml-auto text-[11px] text-[var(--ui-text-muted)]">From loaded notes</span>
 			</div>
 		{/if}
 
@@ -934,7 +934,7 @@
 							disabled={followPending || contacts.loading}
 							class="focus-brand inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-bold transition disabled:opacity-60 {isFollowing
 								? 'border border-[var(--ui-border-muted)] text-[var(--ui-text-muted)]'
-								: 'bg-primary-500 text-white'}"
+								: 'bg-[var(--accent-fill)] text-white'}"
 						>
 							{isFollowing ? 'Following' : 'Follow'}
 						</button>
@@ -956,8 +956,8 @@
 							{label}
 							<span
 								class="text-[11px] tabular-nums {activeTab === tab
-									? 'text-primary-500'
-									: 'text-[var(--ui-text-dimmed)]'}">{tabCounts.get(tab as Tab) ?? 0}</span
+									? 'text-[var(--ui-link)]'
+									: 'text-[var(--ui-text-muted)]'}">{tabCounts.get(tab as Tab) ?? 0}</span
 							>
 						</button>
 					{/each}
@@ -1026,23 +1026,23 @@
 			<div class="space-y-2 pb-8">
 				{#if zapsLoading && !zapEntries.length}
 					<div
-						class="flex items-center justify-center gap-2 py-10 text-[13px] font-semibold text-[var(--ui-text-dimmed)]"
+						class="flex items-center justify-center gap-2 py-10 text-[13px] font-semibold text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
 						Loading zap history…
 					</div>
 				{:else if !zapEntries.length}
 					<div class="flex flex-col items-center gap-2 py-10 text-center">
-						<Icon name="i-lucide-zap" class="size-6 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-zap" class="size-6 text-[var(--ui-text-muted)]" />
 						<p class="text-[13px] font-semibold text-[var(--ui-text-muted)]">No zaps yet</p>
-						<p class="text-[12px] text-[var(--ui-text-dimmed)]">
+						<p class="text-[12px] text-[var(--ui-text-muted)]">
 							{isMe
 								? 'Zaps you receive will show up here.'
 								: `${displayName} has not received any zaps yet.`}
 						</p>
 					</div>
 				{:else}
-					<p class="px-1 text-[12px] font-semibold text-[var(--ui-text-dimmed)]">
+					<p class="px-1 text-[12px] font-semibold text-[var(--ui-text-muted)]">
 						{compactSats(zapEntries.reduce((sum, z) => sum + z.amountSats, 0))} sats received ·
 						{zapEntries.length} zap{zapEntries.length === 1 ? '' : 's'}
 					</p>
@@ -1148,7 +1148,7 @@
 				{#if isMe && (activeTab === 'posts' || activeTab === 'replies')}
 					<a
 						href="/"
-						class="inline-flex h-9 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+						class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 					>
 						<Icon name="i-lucide-plus" class="size-4" />
 						Create a note
@@ -1159,7 +1159,7 @@
 						type="button"
 						onclick={loadMoreNotes}
 						disabled={loadingMore}
-						class="inline-flex h-9 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
+						class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
 					>
 						<Icon
 							name={loadingMore ? 'i-lucide-loader-circle' : 'i-lucide-refresh-cw'}

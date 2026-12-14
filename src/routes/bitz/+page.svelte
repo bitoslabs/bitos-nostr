@@ -1678,7 +1678,7 @@
 							{:else}
 								<img
 									src={reel.mediaUrl}
-									alt={captionFor(reel) || 'Bitz picture'}
+									alt={reel.alt || captionFor(reel) || 'Bitz picture'}
 									use:mirrorSrc={{ sources: [reel.mediaUrl, ...(reel.mediaFallbacks ?? [])] }}
 									class="absolute inset-0 size-full object-cover transition group-hover:scale-105 {reelCovered
 										? 'scale-105 blur-2xl saturate-50'
@@ -1769,7 +1769,7 @@
 							{loadingMoreReels ? 'Loading older bitz' : 'Load older bitz'}
 						</button>
 					{:else}
-						<p class="text-[11px] font-semibold text-[var(--ui-text-dimmed)]">
+						<p class="text-[11px] font-semibold text-[var(--ui-text-muted)]">
 							That's all the bitz for now
 						</p>
 					{/if}
@@ -1779,7 +1779,7 @@
 					class="flex h-full flex-col items-center justify-center gap-3 px-6 pb-16 text-center text-[var(--ui-text)]"
 				>
 					<div
-						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)] ring-1 ring-[var(--ui-border-muted)]"
+						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] ring-1 ring-[var(--ui-border-muted)]"
 					>
 						<Icon name="i-lucide-clapperboard" class="size-7" />
 					</div>
@@ -1792,7 +1792,7 @@
 					<button
 						type="button"
 						onclick={() => loadReels()}
-						class="mt-2 rounded-full bg-primary-500 px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+						class="mt-2 rounded-full bg-[var(--accent-fill)] px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 					>
 						Refresh
 					</button>
@@ -1864,7 +1864,7 @@
 							{:else}
 								<img
 									src={reel.mediaUrl}
-									alt={reel.content || 'Relay picture note'}
+									alt={reel.alt || reel.content || 'Relay picture note'}
 									use:mirrorSrc={{ sources: [reel.mediaUrl, ...(reel.mediaFallbacks ?? [])] }}
 									onload={(event) => {
 										const image = event.currentTarget as HTMLImageElement;
@@ -1937,7 +1937,7 @@
 											{/if}
 										</a>
 										<div class="flex min-w-0 items-center gap-1.5">
-											<p class="flex shrink-0 items-center gap-1.5 text-[11px] opacity-80">
+											<p class="flex shrink-0 items-center gap-1.5 text-[11px]">
 												<span>{timeAgo(reel.createdAt)}</span>
 												{#if reel.source === 'discovery'}
 													<span>· discovery</span>{/if}
@@ -2357,7 +2357,7 @@
 											? 'i-solar-heart-bold'
 											: 'i-solar-heart-linear'}
 										class="size-5 {reel.reactions.some((reaction) => reaction.byMe)
-											? 'text-primary-500'
+											? 'text-[var(--ui-link)]'
 											: ''}"
 									/>
 								</span>
@@ -2400,7 +2400,7 @@
 				<div class="flex h-full items-center justify-center px-6">
 					<div class="max-w-sm text-center">
 						<div
-							class="mx-auto mb-4 grid size-16 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+							class="mx-auto mb-4 grid size-16 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 						>
 							<Icon name="i-lucide-clapperboard" class="size-8" />
 						</div>
@@ -2425,7 +2425,7 @@
 						{#if bitzMode === 'following'}
 							<a
 								href="/discover"
-								class="mt-5 inline-flex rounded-full border border-primary-500/40 bg-primary-500/10 px-5 py-2.5 text-[13px] font-bold text-primary-600 transition hover:bg-primary-500/20"
+								class="mt-5 inline-flex rounded-full border border-primary-500/40 bg-primary-500/10 px-5 py-2.5 text-[13px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/20"
 							>
 								Explore Discover
 							</a>
@@ -2433,7 +2433,7 @@
 						<button
 							type="button"
 							onclick={() => loadReels()}
-							class="mt-5 rounded-full bg-primary-500 px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+							class="mt-5 rounded-full bg-[var(--accent-fill)] px-5 py-2.5 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 						>
 							Refresh
 						</button>
@@ -2499,7 +2499,7 @@
 						onclick={() => switchBitzMode(tab.key)}
 						class="relative px-2 py-2 text-[13px] font-bold whitespace-nowrap transition {bitzMode ===
 						tab.key
-							? 'text-primary-500 after:absolute after:inset-x-2 after:bottom-1 after:h-0.5 after:rounded-full after:bg-primary-500'
+							? 'text-[var(--ui-link)] after:absolute after:inset-x-2 after:bottom-1 after:h-0.5 after:rounded-full after:bg-primary-500'
 							: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 					>
 						{tab.label}

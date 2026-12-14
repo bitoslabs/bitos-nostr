@@ -45,7 +45,7 @@
 		ctx.clearRect(0, 0, width, height);
 
 		const css = getComputedStyle(canvas);
-		const dim = css.getPropertyValue('--ui-text-dimmed') || '#9ca3af';
+		const dim = css.getPropertyValue('--ui-text-muted') || '#9ca3af';
 		const warm = css.getPropertyValue('--tone-warning-text') || '#f59e0b';
 		const primary = css.getPropertyValue('--primary-500') || '#6366f1';
 

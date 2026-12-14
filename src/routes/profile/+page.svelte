@@ -16,7 +16,7 @@
 			</p>
 			<a
 				href="/welcome"
-				class="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-primary-500 px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+				class="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 			>
 				Get started
 			</a>

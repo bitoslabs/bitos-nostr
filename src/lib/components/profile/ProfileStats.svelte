@@ -259,7 +259,7 @@
 				</div>
 			{/each}
 		</div>
-		<p class="pt-2 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="pt-2 text-center text-[11px] text-[var(--ui-text-muted)]">
 			{compactCount(visibleUsers.length)}
 			{activeTab}
 		</p>

@@ -103,7 +103,7 @@
 	const rowClass =
 		'group flex items-center gap-0.5 rounded-lg px-1 py-1 transition hover:bg-[var(--ui-bg-muted)]';
 	const actionIconClass =
-		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-500';
+		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]';
 </script>
 
 <div class="flex flex-col gap-3">
@@ -113,7 +113,7 @@
 		onclick={() => (templatesOpen = true)}
 		disabled={busy}
 		title="Browse all templates by category"
-		class="flex h-10 w-full items-center gap-2 rounded-xl bg-warm-500 px-3 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
+		class="flex h-10 w-full items-center gap-2 rounded-xl bg-[var(--brand-fill)] px-3 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
 	>
 		<Icon name="i-lucide-layout-template" class="size-4" />
 		<span class="flex-1 text-left">Browse templates</span>
@@ -138,7 +138,7 @@
 			disabled={busy || !overlays.length}
 			aria-pressed={showTemplateSave}
 			class="flex h-9 items-center justify-center gap-1.5 rounded-xl border px-2 text-[11.5px] font-bold transition disabled:opacity-40 {showTemplateSave
-				? 'border-warm-500/50 bg-warm-500/12 text-warm-600'
+				? 'border-warm-500/50 bg-warm-500/12 text-[var(--brand-text)]'
 				: 'border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 		>
 			<Icon name="i-lucide-bookmark-plus" class="size-3.5" />
@@ -164,7 +164,7 @@
 				type="button"
 				onclick={saveCurrentTemplate}
 				disabled={busy || !overlays.length}
-				class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500 text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+				class="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-fill)] text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
 				aria-label="Save template"
 			>
 				<Icon name="i-lucide-check" class="size-4" />
@@ -184,7 +184,7 @@
 				<Icon name="i-lucide-layout-grid" class="size-3.5 text-[var(--ui-text-muted)]" />
 				<span class="flex-1 text-[12px] font-bold text-[var(--ui-text)]">Image layouts</span>
 				<span
-					class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
+					class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text)]"
 				>
 					{IMAGE_LAYOUTS.length}
 				</span>
@@ -229,7 +229,7 @@
 			<Icon name="i-lucide-bookmark" class="size-3.5 text-[var(--ui-text-muted)]" />
 			<span class="flex-1 text-[12px] font-bold text-[var(--ui-text)]">Saved layouts</span>
 			<span
-				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
+				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text)]"
 			>
 				{memeTemplates.list.length}
 			</span>
@@ -328,7 +328,7 @@
 			<Icon name="i-lucide-globe-2" class="size-3.5 text-[var(--ui-text-muted)]" />
 			<span class="flex-1 text-[12px] font-bold text-[var(--ui-text)]">Shared with everyone</span>
 			<span
-				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text-muted)]"
+				class="rounded-full bg-[var(--ui-bg-accented)] px-1.5 font-mono text-[10px] text-[var(--ui-text)]"
 			>
 				{sharedTemplatesStore.list.length}
 			</span>
@@ -400,8 +400,8 @@
 					onclick={() => (listingPrice = tier)}
 					class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {listingPrice ===
 					tier
-						? 'bg-primary-500/20 text-primary-600'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-primary-500/10'}"
+						? 'bg-[var(--accent-fill)] text-white'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-primary-500/10'}"
 				>
 					{tier === 0 ? 'Free' : `⚡${tier}`}
 				</button>
@@ -414,8 +414,8 @@
 					onclick={() => (listingCategory = cat.id)}
 					class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {listingCategory ===
 					cat.id
-						? 'bg-warm-500/20 text-warm-600'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-warm-500/10'}"
+						? 'bg-warm-500/20 text-[var(--brand-text)]'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-warm-500/10'}"
 				>
 					{cat.label}
 				</button>
@@ -432,7 +432,7 @@
 				type="button"
 				onclick={shareWithListing}
 				disabled={!!listingBusyId}
-				class="flex items-center gap-1 rounded-full bg-primary-500 px-3 py-1.5 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
+				class="flex items-center gap-1 rounded-full bg-[var(--accent-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
 			>
 				<Icon
 					name={listingBusyId ? 'i-lucide-loader-circle' : 'i-lucide-zap'}

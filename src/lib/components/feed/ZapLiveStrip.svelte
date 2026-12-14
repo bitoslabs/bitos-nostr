@@ -164,7 +164,7 @@
 		<div class="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
 			<div class="flex min-w-0 items-center gap-2.5">
 				<span
-					class="grid size-8 shrink-0 place-items-center rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/25"
+					class="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--accent-fill)] text-white shadow-lg shadow-primary-500/25"
 				>
 					<Icon name="i-lucide-radio" class="size-4" />
 				</span>

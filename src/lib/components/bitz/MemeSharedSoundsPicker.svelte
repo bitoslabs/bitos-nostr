@@ -60,7 +60,7 @@
 	placement="top-start"
 	width="auto"
 	label="Sound library"
-	triggerClass="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-500/10"
+	triggerClass="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-[var(--tone-info-text)] transition hover:bg-primary-500/10"
 	triggerActiveClass="bg-primary-500/15"
 >
 	{#snippet trigger()}
@@ -103,10 +103,10 @@
 				class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)] disabled:pointer-events-none disabled:opacity-50"
 			>
 				<span class="flex min-w-0 items-center gap-2">
-					<Icon name="i-lucide-download" class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]" />
+					<Icon name="i-lucide-download" class="size-3.5 shrink-0 text-[var(--ui-text-muted)]" />
 					<span class="min-w-0">
 						<span class="block truncate">{sound.label}</span>
-						<span class="block text-[10.5px] text-[var(--ui-text-dimmed)]">
+						<span class="block text-[10.5px] text-[var(--ui-text-muted)]">
 							{sound.durationSec.toFixed(1)}s · {sound.license}
 							{#if sound.creatorPubkey === currentPubkey}· yours{/if}
 						</span>
@@ -116,15 +116,13 @@
 					{#if importingId === sound.eventId}
 						<Icon name="i-lucide-loader-circle" class="size-3.5 animate-spin text-primary-600" />
 					{:else if sound.sha256}
-						<span
-							class="text-[10px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase"
-						>
+						<span class="text-[10px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
 							+ add
 						</span>
 					{:else}
 						<Icon
 							name="i-lucide-shield-off"
-							class="size-3.5 text-[var(--ui-text-dimmed)]"
+							class="size-3.5 text-[var(--ui-text-muted)]"
 							title="No content hash — cannot verify"
 						/>
 					{/if}

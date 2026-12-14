@@ -97,7 +97,7 @@
 >
 	<div class="flex items-center justify-between gap-2">
 		<p
-			class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+			class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 		>
 			<Icon name="i-lucide-layers" class="size-3.5 shrink-0" />
 			Layer {index}
@@ -109,8 +109,8 @@
 				onclick={() => onOpenCrop(layer.id)}
 				aria-label={`Crop layer ${index} image`}
 				title={layer.crop ? 'Edit the image crop' : 'Crop this image'}
-				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40 {layer.crop
-					? 'text-warm-600'
+				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40 {layer.crop
+					? 'text-[var(--brand-text)]'
 					: ''}"
 			>
 				<Icon name="i-lucide-crop" class="size-3.5" />
@@ -121,7 +121,7 @@
 				onclick={() => onDuplicate(layer.id)}
 				aria-label={`Duplicate layer ${index}`}
 				title="Duplicate this image layer"
-				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-copy" class="size-3.5" />
 			</button>
@@ -133,7 +133,7 @@
 				aria-pressed={layer.flipH === true}
 				title="Flip horizontally"
 				class="grid size-6 place-items-center rounded-full transition {layer.flipH
-					? 'bg-warm-500/15 text-warm-600'
+					? 'bg-warm-500/15 text-[var(--brand-text)]'
 					: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name="i-lucide-flip-horizontal-2" class="size-3.5" />
@@ -145,7 +145,7 @@
 				aria-pressed={layer.flipV === true}
 				title="Flip vertically"
 				class="grid size-6 place-items-center rounded-full transition {layer.flipV
-					? 'bg-warm-500/15 text-warm-600'
+					? 'bg-warm-500/15 text-[var(--brand-text)]'
 					: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name="i-lucide-flip-vertical-2" class="size-3.5" />
@@ -168,8 +168,8 @@
 					onclick={toggleBg}
 					aria-pressed={!!layer.bg}
 					class="flex h-6 items-center rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {layer.bg
-						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						? 'bg-[var(--brand-fill)] text-white'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					{layer.bg ? 'Background removed' : 'Remove background'}
 				</button>
@@ -218,8 +218,8 @@
 					aria-pressed={erasing}
 					title="Paint on the image to rub parts of it away"
 					class="flex h-6 items-center gap-1 rounded-full px-2 text-[10.5px] font-bold transition disabled:opacity-40 {erasing
-						? 'bg-warm-500 text-white'
-						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						? 'bg-[var(--brand-fill)] text-white'
+						: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 				>
 					<Icon name="i-lucide-eraser" class="size-3" />
 					{erasing ? 'Erasing…' : 'Erase brush'}
@@ -244,7 +244,7 @@
 				disabled={busy}
 				onclick={() => onArrange(layer.id, 'front')}
 				title="Bring to front — paints above every other layer"
-				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-arrow-up-to-line" class="size-3" />
 				Front
@@ -272,7 +272,7 @@
 				disabled={busy}
 				onclick={() => onArrange(layer.id, 'back')}
 				title="Send to back — paints behind every other layer"
-				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+				class="flex h-6 items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2 text-[10px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-arrow-down-to-line" class="size-3" />
 				Back
@@ -314,7 +314,7 @@
 				disabled={busy}
 				onclick={() => setSize(sizePct - 5)}
 				aria-label="Shrink layer 5 percent"
-				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-minus" class="size-3" />
 			</button>
@@ -323,7 +323,7 @@
 				disabled={busy}
 				onclick={() => setSize(sizePct + 5)}
 				aria-label="Grow layer 5 percent"
-				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+				class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
 			>
 				<Icon name="i-lucide-plus" class="size-3" />
 			</button>
@@ -394,7 +394,7 @@
 			disabled={busy || !layer.rotate}
 			onclick={() => onPatch(layer.id, { rotate: undefined })}
 			title="Reset rotation"
-			class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+			class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 		>
 			<Icon name="i-lucide-undo-2" class="size-3" />
 		</button>
@@ -412,8 +412,8 @@
 				title={look.label}
 				class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {(layer.lookId ??
 					'none') === look.id
-					? 'bg-warm-500 text-white'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+					? 'bg-[var(--brand-fill)] text-white'
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				{look.label}
 			</button>
@@ -433,8 +433,8 @@
 			class="rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {layerMotionOf(
 				layer.motionId
 			) === 'none'
-				? 'bg-warm-500 text-white'
-				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+				? 'bg-[var(--brand-fill)] text-white'
+				: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 		>
 			None
 		</button>
@@ -448,8 +448,8 @@
 				class="flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition {layerMotionOf(
 					layer.motionId
 				) === motion.id
-					? 'bg-warm-500 text-white'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
+					? 'bg-[var(--brand-fill)] text-white'
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'} disabled:opacity-40"
 			>
 				<Icon name={motion.icon} class="size-3" />
 				{motion.label}

@@ -10,6 +10,9 @@
  * compact JSON (schema `com.bitos.bitz.meme`, versioned, tolerant parse).
  */
 import {
+	DEFAULT_BAR_OPACITY,
+	DEFAULT_LINE_HEIGHT,
+	DEFAULT_STROKE_WIDTH,
 	MEME_SCHEMA_VERSION,
 	normalizeOverlay,
 	normalizeSfxCues,
@@ -25,6 +28,7 @@ import {
 	type WireImageOverlay
 } from './image-overlay';
 import { MAX_ZOOM_WINDOWS, normalizeZoomWindows } from './zoom-track';
+import { DEFAULT_KARAOKE_COLOR } from './karaoke';
 import {
 	decodeFxWindows,
 	encodeFxWindows,
@@ -94,6 +98,17 @@ interface WireOverlay {
 	o?: boolean; // stroke default true
 	b?: boolean; // bar default false
 	w?: [number, number]; // [startMs, endMs]
+	q?: boolean; // karaoke word highlight (only with `w`)
+	h?: string; // karaoke highlight colour, omitted at the default
+	so?: number; // outline width ×100, omitted at the default 8
+	bo?: number; // bar opacity ×100, omitted at the default 55
+	al?: 'l' | 'r'; // alignment, omitted at centre
+	ro?: number; // rotation in degrees, omitted at upright
+	lh?: number; // line height ×100, omitted at the default 112
+	sc?: string; // explicit outline colour, omitted at auto
+	bc?: string; // explicit bar colour, omitted at auto
+	fh?: boolean; // mirrored horizontally, omitted at false
+	fv?: boolean; // mirrored vertically, omitted at false
 }
 
 interface WireCue {
@@ -128,7 +143,34 @@ export function encodeRemixPayload(payload: RemixPayload): string {
 			if (ol.caps === false) w.k = false;
 			if (ol.stroke === false) w.o = false;
 			if (ol.bar) w.b = true;
+			// Typography added after the wire shipped: without these a remix came
+			// back with the default lockup — worst of all, LEFT/RIGHT aligned
+			// captions were re-centred. Omitted at their defaults.
+			if (ol.strokeWidth !== undefined && Math.abs(ol.strokeWidth - DEFAULT_STROKE_WIDTH) > 1e-6)
+				w.so = Math.round(ol.strokeWidth * 100);
+			if (
+				ol.bar &&
+				ol.barOpacity !== undefined &&
+				Math.abs(ol.barOpacity - DEFAULT_BAR_OPACITY) > 1e-6
+			)
+				w.bo = Math.round(ol.barOpacity * 100);
+			if (ol.align === 'left') w.al = 'l';
+			else if (ol.align === 'right') w.al = 'r';
+			if (ol.rotation) w.ro = ol.rotation;
+			if (ol.lineHeight !== undefined && Math.abs(ol.lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6)
+				w.lh = Math.round(ol.lineHeight * 100);
+			if (ol.strokeColor) w.sc = ol.strokeColor;
+			if (ol.barColor) w.bc = ol.barColor;
+			if (ol.flipH) w.fh = true;
+			if (ol.flipV) w.fv = true;
 			if (ol.startMs !== undefined && ol.endMs !== undefined) w.w = [ol.startMs, ol.endMs];
+			// Karaoke rides only when it can actually pace (it needs `w`) and the
+			// highlight is off the default, so old payloads stay byte-identical.
+			if (ol.karaoke && w.w) {
+				w.q = true;
+				const highlight = (ol.karaokeColor ?? DEFAULT_KARAOKE_COLOR).toLowerCase();
+				if (highlight !== DEFAULT_KARAOKE_COLOR) w.h = highlight;
+			}
 			return w;
 		}),
 		c: payload.sfxCues.map((cue) => ({
@@ -232,8 +274,19 @@ export function decodeRemixPayload(raw: string | undefined): RemixPayload | null
 					caps: w.k === undefined ? true : w.k,
 					stroke: w.o === undefined ? true : w.o,
 					bar: !!w.b,
+					strokeWidth: typeof w.so === 'number' ? w.so / 100 : undefined,
+					barOpacity: typeof w.bo === 'number' ? w.bo / 100 : undefined,
+					align: w.al === 'l' ? 'left' : w.al === 'r' ? 'right' : undefined,
+					rotation: typeof w.ro === 'number' ? w.ro : undefined,
+					lineHeight: typeof w.lh === 'number' ? w.lh / 100 : undefined,
+					strokeColor: typeof w.sc === 'string' ? w.sc : undefined,
+					barColor: typeof w.bc === 'string' ? w.bc : undefined,
+					flipH: w.fh === true,
+					flipV: w.fv === true,
 					startMs: w.w?.[0],
-					endMs: w.w?.[1]
+					endMs: w.w?.[1],
+					karaoke: w.q === true,
+					karaokeColor: typeof w.h === 'string' ? w.h : undefined
 				})
 			)
 			.filter((o): o is MemeTextOverlay => !!o)

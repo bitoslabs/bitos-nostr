@@ -1,11 +1,11 @@
 <script lang="ts">
 	// Stable per-signal accent colors for the live mix bar.
 	const SIGNAL_COLORS: Record<string, string> = {
-		recency: '#3b82f6',
-		engagement: '#f97316',
-		zaps: '#eab308',
-		affinity: '#ec4899',
-		wot: '#22c55e'
+		recency: 'var(--signal-recency)',
+		engagement: 'var(--signal-engagement)',
+		zaps: 'var(--signal-zaps)',
+		affinity: 'var(--signal-affinity)',
+		wot: 'var(--signal-wot)'
 	};
 
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -88,7 +88,7 @@
 	<div class="flex items-start gap-3.5">
 		<!-- Title widget icon in the system hex tile. -->
 		<span
-			class="hex-clip grid size-11 shrink-0 place-items-center bg-primary-500/10 text-primary-500"
+			class="hex-clip grid size-11 shrink-0 place-items-center bg-primary-500/10 text-[var(--ui-link)]"
 		>
 			<Icon name="i-lucide-wand-sparkles" class="size-[22px]" />
 		</span>
@@ -102,15 +102,15 @@
 	</div>
 	<div class="mt-4 grid grid-cols-3 gap-2 text-center">
 		<div class="rounded-xl bg-[var(--ui-bg-muted)] px-2 py-3">
-			<p class="text-[18px] font-extrabold text-primary-500">100%</p>
+			<p class="text-[18px] font-extrabold text-[var(--ui-link)]">100%</p>
 			<p class="text-[10.5px] font-semibold text-[var(--ui-text-muted)]">Local-first</p>
 		</div>
 		<div class="rounded-xl bg-[var(--ui-bg-muted)] px-2 py-3">
-			<p class="text-[18px] font-extrabold text-primary-500">{signalDefinitions.length}</p>
+			<p class="text-[18px] font-extrabold text-[var(--ui-link)]">{signalDefinitions.length}</p>
 			<p class="text-[10.5px] font-semibold text-[var(--ui-text-muted)]">Signals</p>
 		</div>
 		<div class="rounded-xl bg-[var(--ui-bg-muted)] px-2 py-3">
-			<p class="text-[18px] font-extrabold text-primary-500">{followingCount}</p>
+			<p class="text-[18px] font-extrabold text-[var(--ui-link)]">{followingCount}</p>
 			<p class="text-[10.5px] font-semibold text-[var(--ui-text-muted)]">Following</p>
 		</div>
 	</div>
@@ -121,8 +121,8 @@
 		<div>
 			<p class="text-[13px] font-semibold">Show protocol messages</p>
 			<p class="mt-0.5 text-[12px] leading-relaxed text-[var(--ui-text-muted)]">
-				Machine messages — channel records, encrypted-mesh handshakes, mix beacons — are
-				hidden by default.
+				Machine messages — channel records, encrypted-mesh handshakes, mix beacons — are hidden by
+				default.
 			</p>
 		</div>
 		<button
@@ -140,7 +140,7 @@
 <SectionCard title="Freshness" icon="i-lucide-timer" class="mb-5">
 	{#snippet actions()}
 		<span
-			class="rounded-full bg-primary-500/10 px-2.5 py-0.5 text-[11px] font-bold text-primary-600"
+			class="rounded-full bg-primary-500/10 px-2.5 py-0.5 text-[11px] font-bold text-[var(--ui-link)]"
 		>
 			{freshnessLabel}
 		</span>
@@ -178,8 +178,8 @@
 		<div class="flex items-center gap-3.5 p-5 pb-3">
 			<div
 				class="hex-clip grid size-11 shrink-0 place-items-center {cfg.enabled
-					? 'bg-primary-500/12 text-primary-500'
-					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]'}"
+					? 'bg-primary-500/12 text-[var(--ui-link)]'
+					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 			>
 				<Icon name={meta.icon} class="size-[20px]" />
 			</div>
@@ -188,7 +188,7 @@
 					<h3 class="text-[17px] font-extrabold tracking-tight">{meta.label}</h3>
 					{#if !cfg.enabled}
 						<span
-							class="rounded-full border border-[var(--ui-border-muted)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+							class="rounded-full border border-[var(--ui-border-muted)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 						>
 							Chronological
 						</span>
@@ -220,7 +220,7 @@
 								? 'border-primary-500 bg-primary-500/10'
 								: 'border-[var(--ui-border-muted)] hover:bg-[var(--interactive-hover-bg)]'}"
 						>
-							<Icon name={p.icon} class="mb-1 size-4 text-primary-500" />
+							<Icon name={p.icon} class="mb-1 size-4 text-[var(--ui-link)]" />
 							<p class="text-[12px] font-bold text-[var(--ui-text)]">{p.label}</p>
 						</button>
 					{/each}
@@ -253,8 +253,8 @@
 							<button
 								type="button"
 								class="hex-clip grid size-8 shrink-0 place-items-center transition {active
-									? 'bg-primary-500/12 text-primary-500'
-									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text-muted)]'}"
+									? 'bg-primary-500/12 text-[var(--ui-link)]'
+									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text-muted)]'}"
 								aria-label={`Toggle ${def.label}`}
 								aria-pressed={state?.enabled}
 								onclick={() => algorithmPreferences.toggleSignal(surface, def.id, !state?.enabled)}
@@ -323,8 +323,8 @@
 				>
 					<span
 						class="grid size-8 shrink-0 place-items-center rounded-lg transition {cfg.diversityEnabled
-							? 'bg-primary-500/12 text-primary-500'
-							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]'}"
+							? 'bg-primary-500/12 text-[var(--ui-link)]'
+							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 					>
 						<Icon name="i-lucide-shuffle" class="size-[17px]" />
 					</span>
@@ -337,7 +337,7 @@
 				</button>
 				<button
 					type="button"
-					class="text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-primary-500"
+					class="text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-link)]"
 					onclick={() => {
 						algorithmPreferences.resetSurface(surface);
 						toasts.info(`${meta.label} reset to defaults`);
@@ -359,21 +359,21 @@
 			onclick={refreshWotGraph}
 			disabled={!hasIdentity || followingCount === 0}
 		>
-			<Icon name="i-lucide-network" class="size-5 text-primary-500" />
+			<Icon name="i-lucide-network" class="size-5 text-[var(--ui-link)]" />
 			<div class="min-w-0 flex-1">
 				<p class="text-[13px] font-bold text-[var(--ui-text)]">Refresh web-of-trust graph</p>
 				<p class="text-[11px] text-[var(--ui-text-muted)]">
 					Re-fetch follow-of-follows used by the trust signal.
 				</p>
 			</div>
-			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-dimmed)]" />
+			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-muted)]" />
 		</button>
 
 		<!-- Smooth ranking: anti-jump toggle -->
 		<div
 			class="flex w-full items-center gap-3 rounded-xl border border-[var(--ui-border-muted)] p-3"
 		>
-			<Icon name="i-lucide-waves" class="size-5 text-primary-500" />
+			<Icon name="i-lucide-waves" class="size-5 text-[var(--ui-link)]" />
 			<div class="min-w-0 flex-1">
 				<p class="text-[13px] font-bold text-[var(--ui-text)]">Smooth ranking</p>
 				<p class="text-[11px] text-[var(--ui-text-muted)]">
@@ -393,7 +393,7 @@
 		<div
 			class="flex w-full items-center gap-3 rounded-xl border border-[var(--ui-border-muted)] p-3"
 		>
-			<Icon name="i-lucide-radio-tower" class="size-5 text-primary-500" />
+			<Icon name="i-lucide-radio-tower" class="size-5 text-[var(--ui-link)]" />
 			<div class="min-w-0 flex-1">
 				<p class="text-[13px] font-bold text-[var(--ui-text)]">Relay discovery</p>
 				<p class="text-[11px] text-[var(--ui-text-muted)]">
@@ -416,7 +416,7 @@
 			>
 				<Icon
 					name={discoverySurface === 'discover' ? 'i-lucide-compass' : 'i-lucide-clapperboard'}
-					class="size-5 text-primary-500"
+					class="size-5 text-[var(--ui-link)]"
 				/>
 				<div class="min-w-0 flex-1">
 					<p class="text-[13px] font-bold text-[var(--ui-text)]">
@@ -449,14 +449,14 @@
 				toasts.success('Learned interests cleared');
 			}}
 		>
-			<Icon name="i-lucide-eraser" class="size-5 text-primary-500" />
+			<Icon name="i-lucide-eraser" class="size-5 text-[var(--ui-link)]" />
 			<div class="min-w-0 flex-1">
 				<p class="text-[13px] font-bold text-[var(--ui-text)]">Clear learned interests</p>
 				<p class="text-[11px] text-[var(--ui-text-muted)]">
 					Reset affinity, topics, and “show less” signals you've trained.
 				</p>
 			</div>
-			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-dimmed)]" />
+			<Icon name="i-lucide-chevron-right" class="size-4 text-[var(--ui-text-muted)]" />
 		</button>
 		<button
 			type="button"

@@ -67,8 +67,12 @@
 	let sentRecordId = $state('');
 	let zapRequestEvent = $state<import('nostr-tools/pure').Event | null>(null);
 	let invoiceCreatedAt = 0;
-	let zapContext: { sats: number; recipient: string; targetEventId: string; comment: string } | null =
-		null;
+	let zapContext: {
+		sats: number;
+		recipient: string;
+		targetEventId: string;
+		comment: string;
+	} | null = null;
 	let nowSec = $state(Math.floor(Date.now() / 1000));
 	let dialogActive = true;
 	let stopReceipt: (() => void) | undefined;
@@ -209,7 +213,7 @@
 		paying = false;
 	}
 
-/** Record a successfully-sent zap into the local wallet ledger. */
+	/** Record a successfully-sent zap into the local wallet ledger. */
 	function recordSentFor(sats: number) {
 		wallet.recordSent({
 			id: sentRecordId || `${eventId}:${sats}:${Date.now()}`,
@@ -321,7 +325,12 @@
 			isZap = !!outcome.zapRequest;
 			zapRequestEvent = outcome.zapRequest;
 			invoiceCreatedAt = Math.floor(Date.now() / 1000);
-			zapContext = { sats, recipient: recipientPubkey, targetEventId: eventId, comment: zapComment };
+			zapContext = {
+				sats,
+				recipient: recipientPubkey,
+				targetEventId: eventId,
+				comment: zapComment
+			};
 			if (zapRequestEvent) {
 				pendingZaps.track({
 					requestId: zapRequestEvent.id,
@@ -483,7 +492,7 @@
 					</p>
 				{/if}
 				<div class="zap-countdown-bar w-full max-w-[260px]"></div>
-				<p class="text-[10.5px] text-[var(--ui-text-dimmed)]">Closing…</p>
+				<p class="text-[10.5px] text-[var(--ui-text-muted)]">Closing…</p>
 			</div>
 		{:else if invoice}
 			<!-- Invoice step -->
@@ -545,14 +554,14 @@
 								type="button"
 								onclick={() => selectZapWallet('webln')}
 								class="rounded px-2 py-1 {wallet.provider === 'webln'
-									? 'bg-primary-500 text-white'
+									? 'bg-[var(--accent-fill)] text-white'
 									: 'text-[var(--ui-text-muted)]'}">Browser wallet</button
 							>
 							<button
 								type="button"
 								onclick={() => selectZapWallet('nwc')}
 								class="rounded px-2 py-1 {wallet.provider === 'nwc'
-									? 'bg-primary-500 text-white'
+									? 'bg-[var(--accent-fill)] text-white'
 									: 'text-[var(--ui-text-muted)]'}">Custom wallet</button
 							>
 						</div>
@@ -568,7 +577,7 @@
 							type="button"
 							onclick={payWithWallet}
 							disabled={paying || expired}
-							class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-primary-500 px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-primary-600 disabled:opacity-60"
+							class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-fill)] px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-primary-600 disabled:opacity-60"
 						>
 							<Icon
 								name={paying ? 'i-lucide-loader-circle' : 'i-lucide-wallet'}
@@ -579,7 +588,7 @@
 					<a
 						href={`lightning:${invoice}`}
 						title="Open this invoice in another Lightning wallet"
-						class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-warm-500 px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-warm-600"
+						class="inline-flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-2 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-warm-600"
 					>
 						<Icon name="i-lucide-scan-line" class="size-3.5" />Open wallet
 					</a>
@@ -598,18 +607,18 @@
 				</div>
 				{#if walletBalance !== null}
 					<p
-						class="mt-2 flex items-center justify-center gap-1 text-[10.5px] font-semibold text-[var(--ui-text-dimmed)]"
+						class="mt-2 flex items-center justify-center gap-1 text-[10.5px] font-semibold text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-wallet" class="size-3" />
 						Wallet balance: {walletBalance.toLocaleString()} sats
 					</p>
 				{/if}
 				{#if isZap}
-					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-muted)]">
 						Listening for the zap receipt on Nostr…
 					</p>
 				{:else}
-					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-dimmed)]">
+					<p class="mt-2 text-center text-[10.5px] text-[var(--ui-text-muted)]">
 						This payment will not appear in the public zap total because the recipient does not
 						support zap receipts.
 					</p>
@@ -628,7 +637,7 @@
 						{#snippet row(label: string, value: string, key: string)}
 							<div class="flex items-baseline justify-between gap-3">
 								<dt
-									class="shrink-0 font-mono text-[10px] tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+									class="shrink-0 font-mono text-[10px] tracking-wide text-[var(--ui-text-muted)] uppercase"
 								>
 									{label}
 								</dt>
@@ -641,7 +650,7 @@
 											type="button"
 											onclick={() => copy(value, key)}
 											title="Copy {label}"
-											class="shrink-0 text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-text)]"
+											class="shrink-0 text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
 										>
 											<Icon
 												name={copied === key ? 'i-lucide-check' : 'i-lucide-copy'}
@@ -677,7 +686,7 @@
 						{@render row('invoice', `${invoice.slice(0, 24)}…`, invoice)}
 					</dl>
 					<p
-						class="border-t border-[var(--ui-border-muted)] px-3 py-2 text-[10px] leading-relaxed text-[var(--ui-text-dimmed)]"
+						class="border-t border-[var(--ui-border-muted)] px-3 py-2 text-[10px] leading-relaxed text-[var(--ui-text-muted)]"
 					>
 						Self-custodial: sats move peer-to-peer over Lightning. BitOS never holds your funds or
 						your keys.
@@ -694,7 +703,7 @@
 						onclick={() => selectAmount(sats)}
 						class="flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2.5 transition {selectedAmount ===
 							sats && !customAmount
-							? 'border-warm-500 bg-warm-500/10 text-warm-600'
+							? 'border-warm-500 bg-warm-500/10 text-[var(--brand-text)]'
 							: 'border-[var(--ui-border-muted)] hover:border-warm-500/40'}"
 					>
 						<span class="text-base leading-none">{zapEmoji(sats)}</span>
@@ -706,7 +715,7 @@
 			<label
 				class="flex items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 py-2"
 			>
-				<Icon name="i-lucide-pencil" class="size-4 text-[var(--ui-text-dimmed)]" />
+				<Icon name="i-lucide-pencil" class="size-4 text-[var(--ui-text-muted)]" />
 				<input
 					aria-label="Custom zap amount"
 					type="text"
@@ -715,14 +724,14 @@
 					oninput={(e) => setCustomAmount(e.currentTarget.value)}
 					onkeydown={submitFromInput}
 					placeholder="Custom sats amount"
-					class="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-dimmed)]"
+					class="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-muted)]"
 				/>
 				{#if customAmount}<span class="text-base">{zapEmoji(amount)}</span>{/if}
 			</label>
 			<label
 				class="flex items-start gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 py-2"
 			>
-				<Icon name="i-lucide-message-circle" class="mt-0.5 size-4 text-[var(--ui-text-dimmed)]" />
+				<Icon name="i-lucide-message-circle" class="mt-0.5 size-4 text-[var(--ui-text-muted)]" />
 				<div class="min-w-0 flex-1">
 					<input
 						aria-label="Zap message"
@@ -732,10 +741,10 @@
 						oninput={(e) => setComment(e.currentTarget.value)}
 						onkeydown={submitFromInput}
 						placeholder="Say something nice (optional)"
-						class="w-full bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-dimmed)]"
+						class="w-full bg-transparent text-[13px] font-semibold outline-none placeholder:text-[var(--ui-text-muted)]"
 					/>
 					{#if comment}
-						<p class="mt-0.5 text-right text-[10px] text-[var(--ui-text-dimmed)]">
+						<p class="mt-0.5 text-right text-[10px] text-[var(--ui-text-muted)]">
 							{comment.length}/{MAX_COMMENT}
 						</p>
 					{/if}
@@ -748,7 +757,7 @@
 					<div class="flex items-center gap-2">
 						<Icon
 							name={walletPrefs.state.anonymousZaps ? 'i-lucide-eye-off' : 'i-lucide-user-round'}
-							class="size-4 text-[var(--ui-text-dimmed)]"
+							class="size-4 text-[var(--ui-text-muted)]"
 						/>
 						<div>
 							<p class="text-[12.5px] font-bold">Anonymous zap</p>
@@ -764,7 +773,7 @@
 					/>
 				</div>
 			{:else}
-				<p class="flex items-center gap-1.5 px-1 text-[10.5px] text-[var(--ui-text-dimmed)]">
+				<p class="flex items-center gap-1.5 px-1 text-[10.5px] text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-eye-off" class="size-3" />Zaps sent while signed out are anonymous.
 				</p>
 			{/if}
@@ -790,7 +799,7 @@
 				type="button"
 				onclick={createInvoice}
 				disabled={loading}
-				class="inline-flex items-center gap-1.5 rounded-lg bg-warm-500 px-4 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-60"
+				class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-4 py-2 text-[12px] font-bold text-white transition hover:bg-warm-600 disabled:opacity-60"
 			>
 				<Icon
 					name={loading ? 'i-lucide-loader-circle' : 'i-lucide-zap'}

@@ -9,7 +9,7 @@
 <h1 class="font-display text-[30px] font-extrabold tracking-tight sm:text-[34px]">
 	Terms of Service
 </h1>
-<p class="mt-2 text-[13px] text-[var(--ui-text-dimmed)]">Last updated: {lastUpdated}</p>
+<p class="mt-2 text-[13px] text-[var(--ui-text-muted)]">Last updated: {lastUpdated}</p>
 
 <p class="mt-6 text-[14px] leading-relaxed text-[var(--ui-text-muted)]">
 	These Terms of Service govern your use of <strong class="text-[var(--ui-text)]">BitOS</strong>, an
@@ -159,21 +159,21 @@
 		href="https://github.com/bitoslabs/bitos-nostr"
 		target="_blank"
 		rel="noreferrer"
-		class="font-semibold text-primary-500 hover:underline">GitHub repository</a
+		class="font-semibold text-[var(--ui-link)] hover:underline">GitHub repository</a
 	>.
 </p>
 
 <p
-	class="mt-9 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] p-4 text-[12.5px] leading-relaxed text-[var(--ui-text-dimmed)]"
+	class="mt-9 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] p-4 text-[12.5px] leading-relaxed text-[var(--ui-text-muted)]"
 >
 	These Terms are intended as product copy for a production app and are not legal advice. If you are
 	launching commercially or operating in regulated jurisdictions, have counsel review them before
 	publishing.
 </p>
 
-<p class="mt-8 text-[12.5px] text-[var(--ui-text-dimmed)]">
+<p class="mt-8 text-[12.5px] text-[var(--ui-text-muted)]">
 	See also:
-	<a href="/privacy" class="font-semibold text-primary-500 hover:underline">Privacy Policy</a>
+	<a href="/privacy" class="font-semibold text-[var(--ui-link)] hover:underline">Privacy Policy</a>
 	·
-	<a href="/about" class="font-semibold text-primary-500 hover:underline">About BitOS</a>
+	<a href="/about" class="font-semibold text-[var(--ui-link)] hover:underline">About BitOS</a>
 </p>

@@ -6,6 +6,7 @@
  * settings are read at export time and persist across sessions.
  */
 import { browser } from '$app/environment';
+import { stillMotionOf, type StillMotionId } from '$lib/meme/still-motion';
 
 export const EXPORT_FPS_OPTIONS = [15, 24, 30] as const;
 export type ExportFps = (typeof EXPORT_FPS_OPTIONS)[number];
@@ -28,10 +29,17 @@ export interface ExportSettings {
 	fps: ExportFps;
 	quality: ExportQualityId;
 	imageQuality: ExportImageQualityId;
+	/** Ken Burns move for still exports (photos exported as video). */
+	stillMotion: StillMotionId;
 }
 
 export const EXPORT_SETTINGS_KEY = 'bitos:studio:export-settings';
-const DEFAULTS: ExportSettings = { fps: 30, quality: 'standard', imageQuality: 'standard' };
+const DEFAULTS: ExportSettings = {
+	fps: 30,
+	quality: 'standard',
+	imageQuality: 'standard',
+	stillMotion: 'none'
+};
 
 export function parseExportSettings(raw: string | null): ExportSettings {
 	if (!raw) return { ...DEFAULTS };
@@ -46,7 +54,8 @@ export function parseExportSettings(raw: string | null): ExportSettings {
 				: DEFAULTS.quality,
 			imageQuality: EXPORT_IMAGE_QUALITY_OPTIONS.some((option) => option.id === data.imageQuality)
 				? (data.imageQuality as ExportImageQualityId)
-				: DEFAULTS.imageQuality
+				: DEFAULTS.imageQuality,
+			stillMotion: stillMotionOf(data.stillMotion)
 		};
 	} catch {
 		return { ...DEFAULTS };
@@ -67,6 +76,7 @@ class ExportSettingsStore {
 	fps = $state<ExportFps>(DEFAULTS.fps);
 	quality = $state<ExportQualityId>(DEFAULTS.quality);
 	imageQuality = $state<ExportImageQualityId>(DEFAULTS.imageQuality);
+	stillMotion = $state<StillMotionId>(DEFAULTS.stillMotion);
 
 	constructor() {
 		if (!browser) return;
@@ -74,6 +84,7 @@ class ExportSettingsStore {
 		this.fps = saved.fps;
 		this.quality = saved.quality;
 		this.imageQuality = saved.imageQuality;
+		this.stillMotion = saved.stillMotion;
 	}
 
 	/** MediaRecorder bitrate for the current quality pick. */
@@ -98,13 +109,22 @@ class ExportSettingsStore {
 		this.imageQuality = imageQuality;
 		this.persist();
 	}
+	setStillMotion(stillMotion: StillMotionId): void {
+		this.stillMotion = stillMotion;
+		this.persist();
+	}
 
 	private persist(): void {
 		if (!browser) return;
 		try {
 			localStorage.setItem(
 				EXPORT_SETTINGS_KEY,
-				JSON.stringify({ fps: this.fps, quality: this.quality, imageQuality: this.imageQuality })
+				JSON.stringify({
+					fps: this.fps,
+					quality: this.quality,
+					imageQuality: this.imageQuality,
+					stillMotion: this.stillMotion
+				})
 			);
 		} catch {
 			/* storage full or blocked — settings stay in memory */

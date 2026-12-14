@@ -97,7 +97,7 @@
 			<div class="mb-1 flex flex-wrap items-center gap-1.5">
 				<span class="text-[15px] font-semibold">{author.name}</span>
 				<span class="font-mono text-xs text-[var(--ui-text-muted)]">{author.npub}</span>
-				<span class="text-[13px] text-[var(--ui-text-dimmed)]">·</span>
+				<span class="text-[13px] text-[var(--ui-text-muted)]">·</span>
 				<span class="text-[13px] text-[var(--ui-text-muted)]">{time}</span>
 				<span class="ml-auto flex items-center gap-1">
 					<span

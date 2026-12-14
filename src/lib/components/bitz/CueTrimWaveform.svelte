@@ -136,7 +136,7 @@
 		ctx.clearRect(0, 0, width, height);
 		const css = getComputedStyle(canvas);
 		const warm = css.getPropertyValue('--color-warm-500') || '#f97316';
-		const dim = css.getPropertyValue('--ui-text-dimmed') || '#9ca3af';
+		const dim = css.getPropertyValue('--ui-text-muted') || '#9ca3af';
 		const mid = height / 2;
 		const inX = width * inFraction;
 		const outX = width * outFraction;
@@ -312,7 +312,7 @@
 	);
 	const labelClass = $derived(dark ? 'text-white/50' : 'text-[var(--ui-text-muted)]');
 	const readoutClass = $derived(dark ? 'text-white/60' : 'text-[var(--ui-text-muted)]');
-	const hintClass = $derived(dark ? 'text-white/40' : 'text-[var(--ui-text-dimmed)]');
+	const hintClass = $derived(dark ? 'text-white/40' : 'text-[var(--ui-text-muted)]');
 	const canvasClass = $derived(dark ? 'bg-black/40' : 'bg-[var(--ui-bg-muted)]');
 	const cursorClass = $derived(
 		panning ? 'cursor-grabbing' : zoomed ? 'cursor-grab' : 'cursor-ew-resize'
@@ -334,7 +334,7 @@
 				title={zoomed ? 'Show the whole sound' : 'Zoom into the trim — scroll to pan'}
 				class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold transition {dark
 					? 'bg-white/10 text-white/70'
-					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'} hover:text-warm-600"
+					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'} hover:text-[var(--brand-text)]"
 			>
 				{zoomed ? 'All' : 'Zoom'}
 			</button>
@@ -345,7 +345,7 @@
 				onclick={resetTrim}
 				disabled={busy}
 				title="Play the whole sound again"
-				class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold transition hover:text-warm-600 disabled:opacity-40 {dark
+				class="rounded-full px-1.5 py-0.5 text-[9.5px] font-bold transition hover:text-[var(--brand-text)] disabled:opacity-40 {dark
 					? 'bg-white/10 text-white/70'
 					: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 			>
@@ -391,7 +391,7 @@
 			<span class="absolute inset-0 grid place-items-center">
 				<Icon
 					name="i-lucide-loader-circle"
-					class="size-3.5 animate-spin {dark ? 'text-white/40' : 'text-[var(--ui-text-dimmed)]'}"
+					class="size-3.5 animate-spin {dark ? 'text-white/40' : 'text-[var(--ui-text-muted)]'}"
 				/>
 			</span>
 		{/if}

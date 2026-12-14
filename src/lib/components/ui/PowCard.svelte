@@ -187,7 +187,7 @@
 					</span>
 					<Icon
 						name="i-lucide-chevron-down"
-						class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
+						class="size-3.5 shrink-0 text-[var(--ui-text-muted)]"
 					/>
 				</span>
 				<span
@@ -236,7 +236,7 @@
 						name={miniIcon}
 						class={cn(
 							'size-4 shrink-0',
-							pow > 0 ? 'text-[var(--ui-color-primary-500)]' : 'text-[var(--ui-text-dimmed)]'
+							pow > 0 ? 'text-[var(--ui-color-primary-500)]' : 'text-[var(--ui-text-muted)]'
 						)}
 					/>
 					<span
@@ -262,7 +262,7 @@
 					<span
 						class={cn(
 							'hidden font-mono text-[10.5px] whitespace-nowrap sm:inline',
-							pow > 0 ? 'font-semibold text-[var(--ui-text-muted)]' : 'text-[var(--ui-text-dimmed)]'
+							pow > 0 ? 'font-semibold text-[var(--ui-text-muted)]' : 'text-[var(--ui-text-muted)]'
 						)}
 					>
 						{pow > 0 ? miniReadout : 'drag to mine'}
@@ -270,14 +270,14 @@
 					<span
 						class={cn(
 							'font-mono text-[10.5px] whitespace-nowrap sm:hidden',
-							pow > 0 ? 'font-semibold text-[var(--ui-text-muted)]' : 'text-[var(--ui-text-dimmed)]'
+							pow > 0 ? 'font-semibold text-[var(--ui-text-muted)]' : 'text-[var(--ui-text-muted)]'
 						)}
 					>
 						{pow > 0 ? miniReadoutShort : 'drag to mine'}
 					</span>
 					<Icon
 						name="i-lucide-chevron-down"
-						class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
+						class="size-3.5 shrink-0 text-[var(--ui-text-muted)]"
 					/>
 				</button>
 			</div>
@@ -312,7 +312,7 @@
 				</span>
 				<div class="min-w-0">
 					<p class="text-[13px] leading-tight font-bold text-[var(--ui-text)]">Proof of Work</p>
-					<p class="mt-0.5 hidden text-[11px] text-[var(--ui-text-dimmed)] sm:block">
+					<p class="mt-0.5 hidden text-[11px] text-[var(--ui-text-muted)] sm:block">
 						{mining
 							? 'Mining your note — keep this tab open.'
 							: 'Add anti-spam effort — free, mined in your browser.'}
@@ -338,7 +338,7 @@
 					aria-expanded={about}
 					aria-label="What is Proof of Work?"
 					title="What is Proof of Work?"
-					class="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-color-primary-500)] active:scale-95"
+					class="grid size-8 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-color-primary-500)] active:scale-95"
 				>
 					<Icon name="i-lucide-circle-help" class="size-4" />
 				</button>
@@ -347,7 +347,7 @@
 						<span class="text-[var(--ui-color-primary-500)]">{pow}</span>
 						<span class="text-[11px] font-semibold text-[var(--ui-text-muted)]"> bits</span>
 					</span>
-					<span class="text-[10px] text-[var(--ui-text-dimmed)]">{effortLabel}</span>
+					<span class="text-[10px] text-[var(--ui-text-muted)]">{effortLabel}</span>
 				</div>
 				{#if mining && oncancel}
 					<button
@@ -395,10 +395,10 @@
 						<span class="pow-live-zeros">{liveZeros}</span>
 					{/key}
 					{#if liveZeroCount > 0}
-						<span class="text-[var(--ui-text-dimmed)]" aria-hidden="true">·</span>
+						<span class="text-[var(--ui-text-muted)]" aria-hidden="true">·</span>
 					{/if}
-					<span class="text-[var(--ui-text-dimmed)]">{liveRest}…</span>
-					<span class="ml-1.5 font-sans text-[10px] text-[var(--ui-text-dimmed)]">
+					<span class="text-[var(--ui-text-muted)]">{liveRest}…</span>
+					<span class="ml-1.5 font-sans text-[10px] text-[var(--ui-text-muted)]">
 						best {progress.best}/{pow} bits
 					</span>
 				</p>
@@ -431,33 +431,33 @@
 						class="inline-flex items-center gap-1 rounded-full bg-[var(--ui-bg-muted)] px-2 py-1 font-mono text-[10px] text-[var(--ui-text-muted)]"
 						title="Hashing speed of this device"
 					>
-						<Icon name="i-lucide-gauge" class="size-3 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-gauge" class="size-3 text-[var(--ui-text-muted)]" />
 						{formatHashrate(progress.hashrate)}
 					</span>
 					<span
 						class="inline-flex items-center gap-1 rounded-full bg-[var(--ui-bg-muted)] px-2 py-1 font-mono text-[10px] text-[var(--ui-text-muted)]"
 						title="Time spent mining"
 					>
-						<Icon name="i-lucide-timer" class="size-3 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-timer" class="size-3 text-[var(--ui-text-muted)]" />
 						{formatDuration(progress.elapsedMs)}
 					</span>
 					<span
 						class="inline-flex items-center gap-1 rounded-full bg-[var(--ui-bg-muted)] px-2 py-1 font-mono text-[10px] text-[var(--ui-text-muted)]"
 						title="Estimated time remaining"
 					>
-						<Icon name="i-lucide-hourglass" class="size-3 text-[var(--ui-text-dimmed)]" />
+						<Icon name="i-lucide-hourglass" class="size-3 text-[var(--ui-text-muted)]" />
 						≈ {formatDuration(etaMs)} left
 					</span>
 				</div>
 
 				<div
-					class="mt-2 flex items-center justify-between font-mono text-[10px] text-[var(--ui-text-dimmed)]"
+					class="mt-2 flex items-center justify-between font-mono text-[10px] text-[var(--ui-text-muted)]"
 				>
 					<span>{progress.hashes.toLocaleString()} hashes</span>
 					<span class="mining-nonce text-primary-500" aria-hidden="true">0x{nonceHex}</span>
 				</div>
 			{:else}
-				<p class="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--ui-text-dimmed)]">
+				<p class="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
 					Starting the miner…
 				</p>
@@ -489,20 +489,20 @@
 								{preset.label}
 							</span>
 							{#if preset.bits === 0}
-								<span class="block truncate font-mono text-[9px] text-[var(--ui-text-dimmed)]">
+								<span class="block truncate font-mono text-[9px] text-[var(--ui-text-muted)]">
 									no mining
 								</span>
 							{:else}
 								<!-- Phone widths get bits and time on two tiny lines; a single
 								     "20b · ≈ 2 s" line truncates in a 90px card. -->
-								<span class="block font-mono text-[9px] text-[var(--ui-text-dimmed)] sm:hidden">
+								<span class="block font-mono text-[9px] text-[var(--ui-text-muted)] sm:hidden">
 									{preset.bits}b
 								</span>
-								<span class="block font-mono text-[9px] text-[var(--ui-text-dimmed)] sm:hidden">
+								<span class="block font-mono text-[9px] text-[var(--ui-text-muted)] sm:hidden">
 									{estimateLabel(preset.bits)}
 								</span>
 								<span
-									class="hidden truncate font-mono text-[9.5px] text-[var(--ui-text-dimmed)] sm:block"
+									class="hidden truncate font-mono text-[9.5px] text-[var(--ui-text-muted)] sm:block"
 								>
 									{preset.bits}b · {estimateLabel(preset.bits)}
 								</span>
@@ -549,7 +549,7 @@
 			<div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
 				<!-- Decorative on phones: the "00000" text below already says it all. -->
 				<HashViz bits={hashvizBits} {mining} class="hidden sm:inline-flex" />
-				<p class="min-w-0 flex-1 text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+				<p class="min-w-0 flex-1 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 					{#if pow > 0}
 						<span class="font-mono font-semibold text-[var(--ui-text-muted)]"
 							>ID {zeroPrefix}·xxxx…</span

@@ -196,14 +196,14 @@
 						{shortKey(me.npub, 12, 8)}
 					</span>
 					<span
-						class="mt-1 block text-[12px] font-medium text-primary-500 opacity-80 transition group-hover:opacity-100"
+						class="mt-1 block text-[12px] font-medium text-[var(--ui-text-muted)] transition group-hover:text-[var(--ui-link)]"
 					>
 						View profile
 					</span>
 				</span>
 				<Icon
 					name="i-lucide-chevron-right"
-					class="size-5 shrink-0 text-[var(--ui-text-dimmed)] transition group-hover:translate-x-0.5"
+					class="size-5 shrink-0 text-[var(--ui-text-muted)] transition group-hover:translate-x-0.5"
 				/>
 			</a>
 
@@ -257,7 +257,7 @@
 			>
 				<span
 					class="hex-clip grid size-9 shrink-0 place-items-center rounded-[var(--ui-radius-sm)] {walletLive
-						? 'bg-warm-500/15 text-warm-500'
+						? 'bg-warm-500/15 text-[var(--brand-text)]'
 						: 'bg-primary-500/10 text-primary-500'}"
 				>
 					<Icon name="i-lucide-zap" class="size-[18px]" />
@@ -279,16 +279,13 @@
 							Send value to anyone on the network
 						</span>
 					</span>
-					<Icon
-						name="i-lucide-chevron-right"
-						class="size-4 shrink-0 text-[var(--ui-text-dimmed)]"
-					/>
+					<Icon name="i-lucide-chevron-right" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 				{/if}
 			</a>
 
 			<!-- Explore -->
 			<p
-				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				style="--d:4"
 			>
 				Explore
@@ -312,7 +309,7 @@
 
 			<!-- Library -->
 			<p
-				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				style="--d:6"
 			>
 				Your library
@@ -336,7 +333,7 @@
 
 			<!-- Account -->
 			<p
-				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+				class="rise mt-5 px-1 text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				style="--d:8"
 			>
 				Account
@@ -407,7 +404,7 @@
 								{:else}
 									<Icon
 										name="i-lucide-arrow-left-right"
-										class="size-4 text-[var(--ui-text-dimmed)]"
+										class="size-4 text-[var(--ui-text-muted)]"
 									/>
 								{/if}
 							</button>
@@ -433,13 +430,13 @@
 				</p>
 				<a
 					href="/welcome"
-					class="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-primary-500 px-6 py-2.5 text-[13.5px] font-bold text-white shadow-[var(--glow-primary)] transition hover:-translate-y-0.5 hover:brightness-110"
+					class="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent-fill)] px-6 py-2.5 text-[13.5px] font-bold text-white shadow-[var(--glow-primary)] transition hover:-translate-y-0.5 hover:brightness-110"
 				>
 					<Icon name="i-lucide-key-round" class="size-4" />
 					Create or import a key
 				</a>
 				<p
-					class="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[var(--ui-text-dimmed)]"
+					class="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[var(--ui-text-muted)]"
 				>
 					<Icon name="i-lucide-lock" class="size-3.5" />
 					Your keys never leave this device
@@ -484,7 +481,7 @@
 					{item.label}
 					<Icon
 						name="i-lucide-chevron-right"
-						class="ml-auto size-4 shrink-0 text-[var(--ui-text-dimmed)]"
+						class="ml-auto size-4 shrink-0 text-[var(--ui-text-muted)]"
 					/>
 				</a>
 			{/each}
@@ -494,7 +491,7 @@
 			>
 				<HexIcon icon="i-lucide-git-branch" size="32" iconClass="size-[15px]" />
 				Version
-				<span class="ml-auto font-mono text-[11.5px] text-[var(--ui-text-dimmed)]">
+				<span class="ml-auto font-mono text-[11.5px] text-[var(--ui-text-muted)]">
 					v{APP_VERSION}
 				</span>
 			</a>
@@ -512,7 +509,7 @@
 			</button>
 		{/if}
 
-		<p class="mt-6 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="mt-6 text-center text-[11px] text-[var(--ui-text-muted)]">
 			BitOS · a free and open Nostr client
 		</p>
 	</div>
@@ -534,7 +531,7 @@
 				/>
 			</div>
 			<p
-				class="mx-auto mt-4 max-w-[300px] font-mono text-[10.5px] break-all text-[var(--ui-text-dimmed)]"
+				class="mx-auto mt-4 max-w-[300px] font-mono text-[10.5px] break-all text-[var(--ui-text-muted)]"
 			>
 				{me.npub}
 			</p>

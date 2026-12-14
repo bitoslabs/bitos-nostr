@@ -11,10 +11,8 @@
 	import { timeAgo } from '$lib/utils/format';
 	import type { FeedNote, PollVoter } from '$lib/nostr/types';
 
-	let {
-		note,
-		onVoted = () => {}
-	}: { note: FeedNote; onVoted?: (note: FeedNote) => void } = $props();
+	let { note, onVoted = () => {} }: { note: FeedNote; onVoted?: (note: FeedNote) => void } =
+		$props();
 
 	const poll = $derived(note.poll!);
 
@@ -130,9 +128,10 @@
 	}
 </script>
 
-
-<div class="mt-3 select-none space-y-2">
-	<div class="flex items-center justify-between gap-2 px-0.5 text-[11px] text-[var(--ui-text-dimmed)]">
+<div class="mt-3 space-y-2 select-none">
+	<div
+		class="flex items-center justify-between gap-2 px-0.5 text-[11px] text-[var(--ui-text-muted)]"
+	>
 		<span class="inline-flex items-center gap-1.5">
 			<Icon name="i-lucide-list-checks" class="size-3.5" />
 			{pollType}
@@ -169,22 +168,25 @@
 			<span
 				class="relative grid size-5 shrink-0 place-items-center rounded-full border-2 transition
 					{isMine
-					? 'border-primary-500 bg-primary-500 text-white'
+					? 'border-primary-500 bg-[var(--accent-fill)] text-white'
 					: 'border-[var(--ui-text-dimmed)] text-transparent group-hover:border-primary-500/60'}"
 			>
 				<Icon name="i-lucide-check" class="size-3.5" />
 			</span>
 
 			<!-- Label -->
-			<span class="relative min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--ui-text)]">
+			<span
+				class="relative min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--ui-text)]"
+			>
 				{option.label || 'Option'}
-				{#if isMine}<span class="ml-1.5 text-[11px] font-bold text-primary-500">Your vote</span>{/if}
+				{#if isMine}<span class="ml-1.5 text-[11px] font-bold text-primary-500">Your vote</span
+					>{/if}
 			</span>
 
 			<!-- Count + percentage -->
 			{#if showResults}
 				<span class="relative flex shrink-0 items-center gap-1.5">
-					<span class="text-[11px] font-medium tabular-nums text-[var(--ui-text-dimmed)]">
+					<span class="text-[11px] font-medium text-[var(--ui-text-muted)] tabular-nums">
 						{plural(poll.votes[option.id] ?? 0, 'vote')}
 					</span>
 					<span
@@ -199,7 +201,9 @@
 	{/each}
 
 	<!-- Footer -->
-	<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11.5px] text-[var(--ui-text-dimmed)]">
+	<div
+		class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11.5px] text-[var(--ui-text-muted)]"
+	>
 		<span class="inline-flex items-center gap-1.5">
 			<Icon name="i-lucide-bar-chart-3" class="size-3.5" />
 			{#if voting !== null}
@@ -238,10 +242,10 @@
 			<div class="flex -space-x-1.5">
 				{#each voters.slice(0, 5) as voter (voter.pubkey)}
 					<a
-					href={`/profile/${voter.pubkey}`}
-					class="rounded-full transition hover:z-10 hover:scale-110"
-					aria-label={displayName(voter)}
-				>
+						href={`/profile/${voter.pubkey}`}
+						class="rounded-full transition hover:z-10 hover:scale-110"
+						aria-label={displayName(voter)}
+					>
 						<Avatar
 							pubkey={voter.pubkey}
 							name={displayName(voter)}
@@ -254,7 +258,7 @@
 			</div>
 			<button
 				type="button"
-				class="text-[11px] font-semibold text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-text)]"
+				class="text-[11px] font-semibold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
 				onclick={openVoters}
 			>
 				{totalVotes > voters.length ? `+${totalVotes - voters.length} more` : 'Show all'}
@@ -284,13 +288,13 @@
 						<span class="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--ui-text)]">
 							{option.label || 'Option'}
 						</span>
-						<span class="shrink-0 text-[12px] font-bold tabular-nums text-[var(--ui-text-muted)]">
+						<span class="shrink-0 text-[12px] font-bold text-[var(--ui-text-muted)] tabular-nums">
 							{count}
 						</span>
 					</button>
 				{/each}
 			</div>
-			<p class="text-[11px] text-[var(--ui-text-dimmed)]">Tap an option to see who voted for it.</p>
+			<p class="text-[11px] text-[var(--ui-text-muted)]">Tap an option to see who voted for it.</p>
 		{:else}
 			<button
 				type="button"
@@ -337,11 +341,15 @@
 									/>
 								{/if}
 								{#if mine}
-									<span class="rounded bg-primary-500/15 px-1.5 py-0.5 text-[10px] font-bold text-primary-500">You</span>
+									<span
+										class="rounded bg-primary-500/15 px-1.5 py-0.5 text-[10px] font-bold text-primary-500"
+										>You</span
+									>
 								{/if}
 							</span>
-							<span class="block truncate text-[11.5px] text-[var(--ui-text-dimmed)]">
-								{#if !selectedOptionId}Voted “{optionLabel(voter.optionId)}” · {/if}{timeAgo(voter.at)}
+							<span class="block truncate text-[11.5px] text-[var(--ui-text-muted)]">
+								{#if !selectedOptionId}Voted “{optionLabel(voter.optionId)}” ·
+								{/if}{timeAgo(voter.at)}
 							</span>
 						</span>
 					</a>
@@ -352,13 +360,13 @@
 					type="button"
 					class="w-full rounded-xl border border-dashed border-[var(--ui-border)] py-2 text-[12.5px] font-bold text-primary-500 transition hover:border-primary-500/50 hover:bg-primary-500/5"
 					onclick={() => (expanded = true)}
-					>
+				>
 					Show all {voters.length} voters
 				</button>
 			{/if}
 		{/if}
 
-		<p class="pt-1 text-[10.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+		<p class="pt-1 text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 			Poll votes are public Nostr events — anyone can see how you voted.
 		</p>
 	</div>

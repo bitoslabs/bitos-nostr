@@ -38,7 +38,9 @@
 	{/snippet}
 	<ul class="py-1">
 		{#each relays as r (r.url)}
-			<li class="flex items-center gap-2.5 px-4 py-2 transition hover:bg-[var(--interactive-hover-bg)]">
+			<li
+				class="flex items-center gap-2.5 px-4 py-2 transition hover:bg-[var(--interactive-hover-bg)]"
+			>
 				<RelayDot status={r.status} />
 				<div class="min-w-0 flex-1">
 					<div
@@ -52,7 +54,7 @@
 						class="text-[10px] {r.status === 'down'
 							? 'text-[var(--tone-warning-text)]'
 							: r.status === 'connecting'
-								? 'text-[var(--ui-color-primary-500)]'
+								? 'text-[var(--ui-link)]'
 								: 'text-[var(--ui-text-muted)]'}"
 					>
 						{r.status === 'down'
@@ -76,7 +78,7 @@
 		<button
 			type="button"
 			onclick={onManage}
-			class="w-full border-t border-[var(--ui-border-muted)] px-4 py-2.5 text-left text-sm text-[var(--ui-color-primary-500)] transition hover:bg-[color-mix(in_oklab,var(--ui-color-primary-500)_6%,transparent)]"
+			class="w-full border-t border-[var(--ui-border-muted)] px-4 py-2.5 text-left text-sm text-[var(--ui-link)] transition hover:bg-[color-mix(in_oklab,var(--ui-color-primary-500)_6%,transparent)]"
 		>
 			Manage relays →
 		</button>

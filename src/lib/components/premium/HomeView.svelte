@@ -48,12 +48,7 @@
 	}
 </script>
 
-<PageHeader
-	title="Home"
-	{tabs}
-	activeTab={activeTab}
-	onTabChange={(k) => (activeTab = k)}
->
+<PageHeader title="Home" {tabs} {activeTab} onTabChange={(k) => (activeTab = k)}>
 	{#snippet actions()}
 		<button type="button" class="icon-btn size-9" aria-label="Relays">
 			<Icon name="i-lucide-server" class="size-[13px]" />
@@ -96,7 +91,9 @@
 	{/each}
 </div>
 
-<footer class="flex items-center justify-center gap-1.5 p-8 text-center text-sm text-[var(--ui-text-muted)]">
+<footer
+	class="flex items-center justify-center gap-1.5 p-8 text-center text-sm text-[var(--ui-text-muted)]"
+>
 	<Icon name="i-lucide-zap" class="size-4 text-[var(--ui-color-primary-500)]" />
 	Streaming events from <span class="font-mono text-[var(--ui-text)]">{relays.length} relays</span>
 	<LivePill label="Live" tone="success" />

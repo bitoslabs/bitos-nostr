@@ -123,7 +123,7 @@
 					<span
 						class="grid size-9 shrink-0 place-items-center rounded-xl text-[15px] font-black {i ===
 						0
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]'}"
 					>
 						{i + 1}
@@ -142,7 +142,7 @@
 						type="button"
 						onclick={() => preview(sound.sfx)}
 						aria-label={`Preview ${labels[sound.sfx] ?? sound.sfx}`}
-						class="grid size-9 place-items-center rounded-full bg-warm-500/10 text-warm-600 transition hover:bg-warm-500/20 active:scale-95"
+						class="grid size-9 place-items-center rounded-full bg-warm-500/10 text-[var(--brand-text)] transition hover:bg-warm-500/20 active:scale-95"
 					>
 						<Icon
 							name={previewing === sound.sfx ? 'i-lucide-pause' : 'i-lucide-play'}
@@ -153,7 +153,7 @@
 						type="button"
 						onclick={() => useSound(sound.sfx)}
 						aria-label={`Use ${labels[sound.sfx] ?? sound.sfx} in the Meme Studio`}
-						class="grid h-9 shrink-0 place-items-center rounded-full bg-warm-500 px-3 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-95"
+						class="grid h-9 shrink-0 place-items-center rounded-full bg-[var(--brand-fill)] px-3 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-95"
 					>
 						Use
 					</button>
@@ -164,7 +164,9 @@
 		<div
 			class="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--ui-border-accented)] px-6 py-10 text-center"
 		>
-			<span class="grid size-14 place-items-center rounded-2xl bg-warm-500/10 text-warm-500">
+			<span
+				class="grid size-14 place-items-center rounded-2xl bg-warm-500/10 text-[var(--brand-text)]"
+			>
 				<Icon name="i-lucide-audio-lines" class="size-7" />
 			</span>
 			<div>
@@ -176,7 +178,7 @@
 			</div>
 			<a
 				href="/bitz"
-				class="inline-flex items-center gap-1.5 rounded-full bg-warm-500 px-4 py-2 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-95"
+				class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-fill)] px-4 py-2 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-95"
 			>
 				<Icon name="i-lucide-laugh" class="size-4" />
 				Make a meme

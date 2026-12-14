@@ -58,7 +58,7 @@
 	ondrop={onDrop}
 >
 	<span
-		class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-warm-500 transition group-hover:scale-105"
+		class="grid size-16 place-items-center rounded-2xl bg-warm-500/12 text-[var(--brand-text)] transition group-hover:scale-105"
 	>
 		<Icon name="i-lucide-image-plus" class="size-8" />
 	</span>
@@ -69,12 +69,12 @@
 		</p>
 	</div>
 	<span
-		class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-warm-500 px-4 py-2 text-[12.5px] font-bold text-white transition group-hover:brightness-110 active:scale-95"
+		class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-fill)] px-4 py-2 text-[12.5px] font-bold text-white transition group-hover:brightness-110 active:scale-95"
 	>
 		<Icon name="i-lucide-upload" class="size-4" />
 		Choose media
 	</span>
-	<p class="flex items-center gap-1 text-[11px] text-[var(--ui-text-dimmed)]">
+	<p class="flex items-center gap-1 text-[11px] text-[var(--ui-text-muted)]">
 		<Icon name="i-lucide-globe" class="size-3.5" />
 		Captions are burned in — renders in every Nostr app
 	</p>
@@ -90,12 +90,12 @@
 				title={`Start a ${format.label} — opens the ${format.id.toUpperCase()} picker`}
 			>
 				<span
-					class="grid size-8 place-items-center rounded-xl bg-warm-500/12 text-warm-500 transition group-hover/fmt:scale-110"
+					class="grid size-8 place-items-center rounded-xl bg-warm-500/12 text-[var(--brand-text)] transition group-hover/fmt:scale-110"
 				>
 					<Icon name={format.icon} class="size-4.5" />
 				</span>
 				<span class="text-[11.5px] font-bold text-[var(--ui-text)]">{format.label}</span>
-				<span class="text-[9.5px] leading-tight text-[var(--ui-text-dimmed)]">{format.hint}</span>
+				<span class="text-[9.5px] leading-tight text-[var(--ui-text-muted)]">{format.hint}</span>
 			</button>
 		{/each}
 	</div>

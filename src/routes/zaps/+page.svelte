@@ -339,7 +339,7 @@
 							onclick={() => (activeTab = tab.key as Tab)}
 							class="relative shrink-0 px-3 py-2.5 text-[12px] font-bold transition {activeTab ===
 							tab.key
-								? 'text-primary-600'
+								? 'text-[var(--ui-link)]'
 								: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{tab.label}<span class="ml-1.5 font-mono text-[10px] opacity-70">{tab.count}</span>
@@ -366,7 +366,7 @@
 						</div>
 						<div class="mt-1 font-mono text-4xl font-bold tracking-tight">
 							{formatCompact(displayBalance)}
-							<span class="text-lg text-[var(--ui-color-primary-500)]">sats</span>
+							<span class="text-lg text-[var(--ui-link)]">sats</span>
 						</div>
 						<div class="mt-1 text-xs text-[var(--ui-text-muted)]">
 							{#if showingWalletBalance && wallet.weblnInfo?.node?.alias}
@@ -428,7 +428,7 @@
 					</p>
 					<a
 						href="/settings/lightning"
-						class="mt-2 block text-center text-[11px] font-semibold text-primary-500 hover:underline"
+						class="mt-2 block text-center text-[11px] font-semibold text-[var(--ui-link)] hover:underline"
 						>Use a custom NWC connection</a
 					>
 				{:else}
@@ -447,7 +447,7 @@
 					</p>
 					<a
 						href="/settings/lightning"
-						class="mt-2 block text-center text-[11px] font-semibold text-primary-500 hover:underline"
+						class="mt-2 block text-center text-[11px] font-semibold text-[var(--ui-link)] hover:underline"
 						>Connect a custom NWC wallet</a
 					>
 				{/if}
@@ -515,7 +515,7 @@
 					<button
 						type="button"
 						onclick={() => wallet.start()}
-						class="inline-flex items-center gap-2 rounded-full bg-primary-500 px-4 py-2 text-[12.5px] font-bold text-white"
+						class="inline-flex items-center gap-2 rounded-full bg-[var(--accent-fill)] px-4 py-2 text-[12.5px] font-bold text-white"
 					>
 						<Icon name="i-lucide-refresh-ccw" class="size-4" /> Reconnect
 					</button>
@@ -525,7 +525,7 @@
 					class="flex flex-col items-center gap-3 rounded-[var(--ui-radius)] border border-[var(--ui-border-muted)] bg-[color-mix(in_oklab,var(--surface-bg)_65%,transparent)] p-8 py-16 text-center"
 				>
 					<span
-						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-zap" class="size-7" />
 					</span>
@@ -546,7 +546,7 @@
 					{#if activeTab !== 'received'}
 						<a
 							href="/"
-							class="rounded-full bg-primary-500 px-4 py-2 text-[12px] font-bold text-white"
+							class="rounded-full bg-[var(--accent-fill)] px-4 py-2 text-[12px] font-bold text-white"
 							>Browse the feed</a
 						>
 					{/if}
@@ -640,7 +640,7 @@
 						</p>
 					</div>
 					<div class="deposit-countdown-bar w-full max-w-[240px]"></div>
-					<p class="text-[10.5px] text-[var(--ui-text-dimmed)]">Closing…</p>
+					<p class="text-[10.5px] text-[var(--ui-text-muted)]">Closing…</p>
 				</div>
 			{:else if invoiceBolt11}
 				<div class="rounded-xl bg-[var(--ui-bg-muted)] p-3">
@@ -673,7 +673,7 @@
 							/>
 							<div class="relative -mt-4 flex justify-center">
 								<span
-									class="inline-flex items-center gap-1 rounded-full bg-warm-500 px-3 py-1 text-[12.5px] font-extrabold text-white shadow-lg shadow-black/20"
+									class="inline-flex items-center gap-1 rounded-full bg-[var(--brand-fill)] px-3 py-1 text-[12.5px] font-extrabold text-white shadow-lg shadow-black/20"
 								>
 									<Icon name="i-lucide-zap" class="size-3.5 fill-current" />
 									{Number(invoiceAmount).toLocaleString()} sats
@@ -703,7 +703,7 @@
 						<div class="mt-3 flex flex-wrap gap-2">
 							<a
 								href={`lightning:${invoiceBolt11}`}
-								class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-warm-500 px-3 py-2 text-[12px] font-bold text-white hover:bg-warm-600"
+								class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-3 py-2 text-[12px] font-bold text-white hover:bg-warm-600"
 							>
 								<Icon name="i-lucide-wallet-cards" class="size-3.5" /> Open wallet
 							</a>
@@ -724,13 +724,13 @@
 								navigator.clipboard
 									.writeText(invoiceBolt11)
 									.then(() => toasts.success('Full invoice copied'))}
-							class="mt-2 block w-full truncate rounded-lg bg-[var(--ui-bg)] px-2.5 py-1.5 text-center font-mono text-[10.5px] text-[var(--ui-text-dimmed)] transition hover:text-[var(--ui-text-muted)]"
+							class="mt-2 block w-full truncate rounded-lg bg-[var(--ui-bg)] px-2.5 py-1.5 text-center font-mono text-[10.5px] text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text-muted)]"
 							title="Copy full invoice"
 						>
 							{shortKey(invoiceBolt11, 18, 12)}
 						</button>
 						<div
-							class="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10.5px] font-semibold text-[var(--ui-text-dimmed)]"
+							class="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10.5px] font-semibold text-[var(--ui-text-muted)]"
 						>
 							<span class="inline-flex items-center gap-1.5">
 								<Icon name="i-lucide-radar" class="size-3 animate-pulse" />
@@ -786,7 +786,7 @@
 				type="button"
 				onclick={submitWithdraw}
 				disabled={invoiceBusy}
-				class="inline-flex items-center gap-1.5 rounded-lg bg-warm-500 px-3 py-2 text-[12px] font-bold text-white disabled:opacity-60"
+				class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-3 py-2 text-[12px] font-bold text-white disabled:opacity-60"
 			>
 				<Icon
 					name={invoiceBusy ? 'i-lucide-loader-circle' : 'i-lucide-zap'}

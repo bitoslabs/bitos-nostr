@@ -461,7 +461,8 @@
 					></span>
 				{/if}
 				{#if totalUnread}
-					<span class="rounded-full bg-primary-500 px-1.5 py-0.5 text-[10px] font-bold text-white"
+					<span
+						class="rounded-full bg-[var(--accent-fill)] px-1.5 py-0.5 text-[10px] font-bold text-white"
 						>{totalUnread}</span
 					>
 				{/if}
@@ -487,14 +488,14 @@
 				</button>
 			</div>
 		</div>
-		<p class="px-4 pb-2 text-[11px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="px-4 pb-2 text-[11px] leading-snug text-[var(--ui-text-muted)]">
 			Public rooms on group relays — anyone from any Nostr app can join.
 		</p>
 
 		<div class="min-h-0 flex-1 overflow-y-auto">
 			{#if !me}
 				<div class="flex flex-col items-center gap-2 px-6 py-10 text-center">
-					<Icon name="i-lucide-users-round" class="size-6 text-[var(--ui-text-dimmed)]" />
+					<Icon name="i-lucide-users-round" class="size-6 text-[var(--ui-text-muted)]" />
 					<p class="text-[12.5px] font-semibold text-[var(--ui-text-muted)]">
 						Sign in to join communities
 					</p>
@@ -511,12 +512,12 @@
 						<span class="text-[12.5px] font-bold text-[var(--ui-text-muted)]"
 							>Discover communities</span
 						>
-						<span class="text-[11px] text-[var(--ui-text-dimmed)]"
+						<span class="text-[11px] text-[var(--ui-text-muted)]"
 							>Browse public rooms on a group relay</span
 						>
 					</button>
 					<div
-						class="rounded-2xl bg-[var(--ui-bg-muted)] px-3.5 py-3 text-[11px] leading-relaxed text-[var(--ui-text-dimmed)]"
+						class="rounded-2xl bg-[var(--ui-bg-muted)] px-3.5 py-3 text-[11px] leading-relaxed text-[var(--ui-text-muted)]"
 					>
 						<p class="mb-1 flex items-center gap-1.5 font-bold text-[var(--ui-text-muted)]">
 							<Icon name="i-lucide-info" class="size-3.5" /> Which group type?
@@ -552,13 +553,13 @@
 							<span class="block truncate text-[13.5px] font-bold"
 								>{group.name ?? group.id.slice(0, 12)}</span
 							>
-							<span class="block truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+							<span class="block truncate font-mono text-[10px] text-[var(--ui-text-muted)]">
 								{hostOf(group.relay)}
 							</span>
 						</span>
 						{#if group.unread}
 							<span
-								class="grid min-w-5 place-items-center rounded-full bg-primary-500 px-1.5 text-[10px] font-bold text-white"
+								class="grid min-w-5 place-items-center rounded-full bg-[var(--accent-fill)] px-1.5 text-[10px] font-bold text-white"
 								>{group.unread}</span
 							>
 						{/if}
@@ -592,7 +593,7 @@
 					<p class="truncate text-[14px] font-bold">
 						{activeGroup.name ?? activeGroup.id.slice(0, 16)}
 					</p>
-					<p class="truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+					<p class="truncate font-mono text-[10px] text-[var(--ui-text-muted)]">
 						{activeGroup.relay}
 					</p>
 				</div>
@@ -651,7 +652,7 @@
 					</button>
 				{/if}
 				{#if nip29.loading}
-					<p class="py-8 text-center text-[12px] text-[var(--ui-text-dimmed)]">
+					<p class="py-8 text-center text-[12px] text-[var(--ui-text-muted)]">
 						<Icon name="i-lucide-loader-circle" class="mr-1 inline size-3.5 animate-spin" />
 						Connecting to {hostOf(activeGroup.relay)}…
 					</p>
@@ -664,7 +665,7 @@
 							<div
 								class="mb-0.5 flex max-w-[78%] items-center gap-1.5 truncate rounded-lg border-l-2 px-2 py-1 text-[11px] {message.mine
 									? 'border-primary-400 text-white/70'
-									: 'border-primary-500 text-[var(--ui-text-dimmed)]'}"
+									: 'border-primary-500 text-[var(--ui-text-muted)]'}"
 							>
 								<Icon name="i-lucide-corner-down-right" class="size-3 shrink-0" />
 								<span class="shrink-0 font-bold">{nameFor(parent.pubkey)}</span>
@@ -678,7 +679,7 @@
 						>
 							<div
 								class="overflow-hidden rounded-2xl px-3.5 py-2 {message.mine
-									? 'bg-primary-500 text-white'
+									? 'bg-[var(--accent-fill)] text-white'
 									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text)]'}"
 							>
 								{#if !message.mine}
@@ -724,7 +725,7 @@
 								<p
 									class="mt-0.5 text-right text-[9.5px] {message.mine
 										? 'text-white/60'
-										: 'text-[var(--ui-text-dimmed)]'}"
+										: 'text-[var(--ui-text-muted)]'}"
 								>
 									{timeAgo(message.createdAt)}
 								</p>
@@ -736,7 +737,7 @@
 									replyTo = message;
 									draftInput?.focus();
 								}}
-								class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] opacity-100 transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)] md:opacity-0 md:group-hover/msg:opacity-100"
+								class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] opacity-100 transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)] md:opacity-0 md:group-hover/msg:opacity-100"
 								aria-label="Reply to {nameFor(message.pubkey)}"
 								title="Reply"
 							>
@@ -747,7 +748,7 @@
 									type="button"
 									disabled={unsendBusy}
 									onclick={() => unsendMessage(message)}
-									class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] opacity-100 transition hover:bg-[color-mix(in_oklab,var(--tone-error-text)_10%,transparent)] hover:text-[var(--tone-error-text)] disabled:opacity-40 md:opacity-0 md:group-hover/msg:opacity-100"
+									class="grid size-7 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] opacity-100 transition hover:bg-[color-mix(in_oklab,var(--tone-error-text)_10%,transparent)] hover:text-[var(--tone-error-text)] disabled:opacity-40 md:opacity-0 md:group-hover/msg:opacity-100"
 									aria-label="Unsend message"
 									title="Unsend"
 								>
@@ -757,7 +758,7 @@
 						</div>
 					</div>
 				{:else}
-					<p class="py-8 text-center text-[12px] text-[var(--ui-text-dimmed)]">
+					<p class="py-8 text-center text-[12px] text-[var(--ui-text-muted)]">
 						No messages yet — say hello 👋
 					</p>
 				{/each}
@@ -774,14 +775,14 @@
 						<Icon name="i-lucide-corner-down-right" class="size-3.5 shrink-0 text-primary-500" />
 						<span class="min-w-0 flex-1 truncate">
 							<span class="font-bold">{nameFor(replyTo.pubkey)}</span>
-							<span class="text-[var(--ui-text-dimmed)]"
+							<span class="text-[var(--ui-text-muted)]"
 								>&nbsp;{replyTo.text || (replyTo.media[0] ? '📎 attachment' : '')}</span
 							>
 						</span>
 						<button
 							type="button"
 							onclick={() => (replyTo = null)}
-							class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
+							class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
 							aria-label="Cancel reply"
 						>
 							<Icon name="i-lucide-x" class="size-3" />
@@ -805,7 +806,7 @@
 						<button
 							type="button"
 							onclick={() => (attachment = null)}
-							class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--tone-error-text)]"
+							class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--tone-error-text)]"
 							aria-label="Remove attachment"
 						>
 							<Icon name="i-lucide-x" class="size-3" />
@@ -831,7 +832,7 @@
 								{#each EMOJI_GROUPS as group (group.label)}
 									<div>
 										<p
-											class="mb-1 text-[9.5px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+											class="mb-1 text-[9.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 										>
 											{group.label}
 										</p>
@@ -853,7 +854,7 @@
 							<button
 								type="button"
 								onclick={() => (emojiOpen = false)}
-								class="w-full rounded-lg py-1 text-[11px] font-bold text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+								class="w-full rounded-lg py-1 text-[11px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 							>
 								Close
 							</button>
@@ -896,14 +897,14 @@
 						placeholder="Message {activeGroup.name ?? 'the group'}…"
 						disabled={sending}
 						onkeydown={onKey}
-						class="max-h-28 min-h-10 flex-1 resize-none rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3.5 py-2.5 text-[13px] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
+						class="max-h-28 min-h-10 flex-1 resize-none rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3.5 py-2.5 text-[13px] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
 					></textarea>
 					<button
 						type="button"
 						onclick={send}
 						disabled={(!draft.trim() && !attachment) || sending || uploading}
 						aria-label="Send community message"
-						class="grid size-10 shrink-0 place-items-center rounded-full bg-primary-500 text-white transition hover:bg-primary-600 active:scale-95 disabled:opacity-40"
+						class="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white transition hover:bg-primary-600 active:scale-95 disabled:opacity-40"
 					>
 						<Icon
 							name={sending ? 'i-lucide-loader-circle' : 'i-lucide-send'}
@@ -914,11 +915,11 @@
 			</div>
 		{:else}
 			<div class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-				<Icon name="i-lucide-users-round" class="size-8 text-[var(--ui-text-dimmed)]" />
+				<Icon name="i-lucide-users-round" class="size-8 text-[var(--ui-text-muted)]" />
 				<p class="text-[13px] font-semibold text-[var(--ui-text-muted)]">
 					Pick a community to start chatting
 				</p>
-				<p class="max-w-64 text-[11.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+				<p class="max-w-64 text-[11.5px] leading-relaxed text-[var(--ui-text-muted)]">
 					Communities are public rooms hosted on relays — members from other Nostr apps join
 					seamlessly.
 				</p>
@@ -950,7 +951,7 @@
 				class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2 font-mono text-[12.5px] outline-none focus:border-primary-500"
 			/>
 		</label>
-		<p class="text-[11px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="text-[11px] leading-snug text-[var(--ui-text-muted)]">
 			Ask a community admin for their relay + group id, or use Discover to browse.
 		</p>
 	</div>
@@ -991,7 +992,7 @@
 			>
 		</div>
 		{#if discovering}
-			<p class="py-4 text-center text-[12px] text-[var(--ui-text-dimmed)]">
+			<p class="py-4 text-center text-[12px] text-[var(--ui-text-muted)]">
 				<Icon name="i-lucide-loader-circle" class="mr-1 inline size-3.5 animate-spin" /> Loading communities…
 			</p>
 		{:else if listings.length}
@@ -1003,12 +1004,11 @@
 						>
 							<div class="min-w-0">
 								<p class="truncate text-[13px] font-bold">{listing.name}</p>
-								<p class="truncate text-[11px] text-[var(--ui-text-dimmed)]">
+								<p class="truncate text-[11px] text-[var(--ui-text-muted)]">
 									{listing.about ?? listing.id.slice(0, 20)}
 								</p>
 							</div>
-							<span class="shrink-0 text-[11px] font-bold text-[var(--ui-text-dimmed)]">Joined</span
-							>
+							<span class="shrink-0 text-[11px] font-bold text-[var(--ui-text-muted)]">Joined</span>
 						</div>
 					{:else}
 						<div
@@ -1016,7 +1016,7 @@
 						>
 							<div class="min-w-0">
 								<p class="truncate text-[13px] font-bold">{listing.name}</p>
-								<p class="truncate text-[11px] text-[var(--ui-text-dimmed)]">
+								<p class="truncate text-[11px] text-[var(--ui-text-muted)]">
 									{listing.about ?? listing.id.slice(0, 20)}
 								</p>
 							</div>
@@ -1031,7 +1031,7 @@
 				{/each}
 			</div>
 		{:else if !discovering}
-			<p class="py-3 text-center text-[11.5px] text-[var(--ui-text-dimmed)]">
+			<p class="py-3 text-center text-[11.5px] text-[var(--ui-text-muted)]">
 				Pick a relay above and press Browse to list its public communities.
 			</p>
 		{/if}
@@ -1058,7 +1058,7 @@
 				class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2 font-mono text-[12px] outline-none focus:border-primary-500"
 			/>
 		</label>
-		<p class="text-[11px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="text-[11px] leading-snug text-[var(--ui-text-muted)]">
 			Creating needs admin permission on the relay (public relays grant it to anyone). You become
 			the community admin and can pin the invite link anywhere.
 		</p>
@@ -1075,18 +1075,18 @@
 <Dialog bind:open={rosterOpen} title="Members">
 	<div class="space-y-3">
 		{#if rosterLoading}
-			<p class="py-6 text-center text-[12px] text-[var(--ui-text-dimmed)]">
+			<p class="py-6 text-center text-[12px] text-[var(--ui-text-muted)]">
 				<Icon name="i-lucide-loader-circle" class="mr-1 inline size-3.5 animate-spin" /> Loading roster
 				from the relay…
 			</p>
 		{:else if !roster || (!roster.members.length && !roster.admins.length)}
-			<p class="py-4 text-center text-[12px] text-[var(--ui-text-dimmed)]">
+			<p class="py-4 text-center text-[12px] text-[var(--ui-text-muted)]">
 				This relay did not publish a member list (kinds 39001/39002). Members are still enforced
 				server-side — the roster is simply private.
 			</p>
 		{:else}
 			{#if roster.admins.length}
-				<p class="text-[10.5px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase">
+				<p class="text-[10.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase">
 					Admins
 				</p>
 				<div class="space-y-1">
@@ -1100,7 +1100,7 @@
 								{nameForRoster(pk)}
 							</a>
 							<span
-								class="grid size-5 shrink-0 place-items-center rounded-full bg-warm-500/15 text-warm-500"
+								class="grid size-5 shrink-0 place-items-center rounded-full bg-warm-500/15 text-[var(--brand-text)]"
 								title="Admin"
 							>
 								<Icon name="i-lucide-crown" class="size-3" />
@@ -1128,7 +1128,7 @@
 			{/if}
 			{#if roster.members.length}
 				<p
-					class="pt-1 text-[10.5px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+					class="pt-1 text-[10.5px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				>
 					Members · {roster.members.length}
 				</p>
@@ -1175,7 +1175,7 @@
 					{/each}
 				</div>
 			{/if}
-			<p class="text-[10.5px] leading-snug text-[var(--ui-text-dimmed)]">
+			<p class="text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
 				Actions publish NIP-29 admin events (kinds 9000–9004) — the group relay enforces permissions{#if !isAdminHere}.
 					You are not an admin here, so this view is read-only{/if}.
 			</p>
@@ -1212,7 +1212,7 @@
 				class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2 font-mono text-[12px] outline-none focus:border-primary-500"
 			/>
 		</label>
-		<p class="text-[11px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="text-[11px] leading-snug text-[var(--ui-text-muted)]">
 			Publishes a kind 9002 metadata edit — the relay updates its kind 39000 announcement, so every
 			client sees the new name.
 		</p>

@@ -350,12 +350,12 @@
 							maxlength={MAX_STORY_CHARS}
 							placeholder={images.length ? 'Add a caption…' : "What's on your mind?"}
 							disabled={mining}
-							class="w-full resize-none rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3.5 py-3 pb-6 text-[14px] leading-relaxed transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
+							class="w-full resize-none rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3.5 py-3 pb-6 text-[14px] leading-relaxed transition outline-none placeholder:text-[var(--ui-text-muted)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
 						></textarea>
 						<span
 							class="pointer-events-none absolute right-2.5 bottom-1.5 font-mono text-[10px] {overLimit
 								? 'text-warm-500'
-								: 'text-[var(--ui-text-dimmed)]'}"
+								: 'text-[var(--ui-text-muted)]'}"
 						>
 							{text.length}/{MAX_STORY_CHARS}
 						</span>
@@ -511,7 +511,7 @@
 									onclick={() => imageInput?.click()}
 									disabled={uploading || posting}
 									aria-label="Add another image"
-									class="grid size-16 shrink-0 place-items-center rounded-lg border-2 border-dashed border-[var(--ui-border-accented)] text-[var(--ui-text-dimmed)] transition hover:border-primary-500 hover:text-primary-500 disabled:opacity-40 sm:size-[72px]"
+									class="grid size-16 shrink-0 place-items-center rounded-lg border-2 border-dashed border-[var(--ui-border-accented)] text-[var(--ui-text-muted)] transition hover:border-primary-500 hover:text-primary-500 disabled:opacity-40 sm:size-[72px]"
 								>
 									<Icon
 										name={uploading ? 'i-lucide-loader-circle' : 'i-lucide-plus'}
@@ -522,7 +522,7 @@
 						</div>
 					{/if}
 					{#if !images.length && !mining}
-						<p class="-mt-2.5 text-[11px] text-[var(--ui-text-dimmed)]">
+						<p class="-mt-2.5 text-[11px] text-[var(--ui-text-muted)]">
 							No image? Stories double as a 24h status note.
 						</p>
 					{/if}
@@ -535,7 +535,7 @@
 							maxlength="280"
 							placeholder="Describe the images for screen readers (alt text)…"
 							disabled={mining}
-							class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2 text-[12.5px] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
+							class="w-full rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2 text-[12.5px] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
 						/>
 						<button
 							type="button"
@@ -546,7 +546,7 @@
 						>
 							<span
 								class="grid size-5 shrink-0 place-items-center rounded-full border transition {sensitive
-									? 'border-warm-500 bg-warm-500/15 text-warm-500'
+									? 'border-warm-500 bg-warm-500/15 text-[var(--brand-text)]'
 									: 'border-[var(--ui-border-accented)] text-transparent'}"
 							>
 								<Icon name="i-lucide-check" class="size-3.5" />
@@ -582,7 +582,7 @@
 				>
 					{mining ? `Mining ${pow} bits…` : posting ? 'Posting…' : 'Post · 24h'}
 				</Button>
-				<p class="mt-2 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+				<p class="mt-2 text-center text-[11px] text-[var(--ui-text-muted)]">
 					Posted as @{myName} · disappears in 24 hours
 					<span class="hidden sm:inline">· ⌘/Ctrl+Enter to post</span>
 				</p>

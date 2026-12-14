@@ -333,3 +333,64 @@ describe('public video kind selection', () => {
 		expect(vi.mocked(publish).mock.calls.at(-1)![0].kind).toBe(NOSTR_KINDS.SHORT_VIDEO);
 	});
 });
+
+describe('NIP-31 alt text', () => {
+	const image: import('$lib/media/uploaders').UploadedMedia = {
+		url: 'https://cdn.example/meme.png',
+		kind: 'image',
+		mimeType: 'image/png',
+		bytes: 12_345,
+		provider: 'server'
+	};
+
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		vi.stubGlobal('localStorage', {
+			getItem: vi.fn(() => null),
+			setItem: vi.fn(),
+			removeItem: vi.fn()
+		});
+		const { identity } = await import('./identity.svelte');
+		identity.importSecret('ab'.repeat(32));
+	});
+
+	afterEach(() => vi.unstubAllGlobals());
+
+	function altTagOf(event: { tags: string[][] }) {
+		return event.tags.find((tag) => tag[0] === 'alt')?.[1];
+	}
+
+	it('rides a creator-authored description on a bitz instead of the caption', async () => {
+		const { publish } = await import('./pool');
+		await feed.postBitz(image, { caption: 'gm', alt: 'A cat asleep on a keyboard.' });
+		const event = vi.mocked(publish).mock.calls.at(-1)![0];
+		expect(altTagOf(event)).toBe('A cat asleep on a keyboard.');
+		// And per-media, so NIP-92 readers (our own feed included) see it.
+		const imeta = event.tags.find((tag) => tag[0] === 'imeta')!;
+		expect(imeta).toContain('alt A cat asleep on a keyboard.');
+	});
+
+	it('keeps the caption fallback for older call sites', async () => {
+		const { publish } = await import('./pool');
+		await feed.postBitz(image, { caption: 'gm' });
+		expect(altTagOf(vi.mocked(publish).mock.calls.at(-1)![0])).toBe('gm');
+	});
+
+	it('describes the media on a plain note even when the caption is blank', async () => {
+		const { publish } = await import('./pool');
+		await feed.post('', {
+			alt: 'A meme image with the text “TOP” and “BOTTOM”.',
+			attachments: [image]
+		});
+		const event = vi.mocked(publish).mock.calls.at(-1)![0];
+		expect(altTagOf(event)).toBe('A meme image with the text “TOP” and “BOTTOM”.');
+		const imeta = event.tags.find((tag) => tag[0] === 'imeta')!;
+		expect(imeta).toContain('alt A meme image with the text “TOP” and “BOTTOM”.');
+	});
+
+	it('still falls back to the note text when no alt is given', async () => {
+		const { publish } = await import('./pool');
+		await feed.post('hello', { attachments: [image] });
+		expect(altTagOf(vi.mocked(publish).mock.calls.at(-1)![0])).toBe('hello');
+	});
+});

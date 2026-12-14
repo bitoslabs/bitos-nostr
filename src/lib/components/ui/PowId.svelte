@@ -40,21 +40,21 @@
 >
 	{#each prefix as char, index (index)}
 		{#if index === zeroChars && zeroChars > 0}
-			<span class="text-[var(--ui-text-dimmed)]" aria-hidden="true">·</span>
+			<span class="text-[var(--ui-text-muted)]" aria-hidden="true">·</span>
 		{/if}
 		<span
 			class={cn(
 				'text-[10px]',
 				index < zeroChars
-					? 'font-bold text-[var(--ui-color-primary-500)] [text-shadow:0_0_5px_color-mix(in_oklab,var(--ui-color-primary-500)_55%,transparent)]'
-					: 'font-medium text-[var(--ui-text-dimmed)] group-hover:text-[var(--ui-text-muted)]'
+					? 'font-bold text-[var(--ui-link)] [text-shadow:0_0_5px_color-mix(in_oklab,var(--ui-color-primary-500)_55%,transparent)]'
+					: 'font-medium text-[var(--ui-text-muted)] group-hover:text-[var(--ui-text)]'
 			)}
 		>
 			{char}
 		</span>
 	{/each}
 	{#if truncated}
-		<span class="text-[10px] font-medium text-[var(--ui-text-dimmed)]" aria-hidden="true">…</span>
+		<span class="text-[10px] font-medium text-[var(--ui-text-muted)]" aria-hidden="true">…</span>
 	{/if}
 	<span class="sr-only">{bits} bits of Proof-of-Work, copy event id</span>
 </button>

@@ -59,7 +59,7 @@
 		<p
 			class="text-[11px] leading-snug font-semibold text-[var(--ui-text-muted)] {inline
 				? ''
-				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase'}"
+				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase'}"
 		>
 			{timelineActive
 				? 'Tap an effect — it starts at the playhead'
@@ -69,7 +69,7 @@
 			<button
 				type="button"
 				onclick={onEnableTimeline}
-				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20"
 			>
 				<Icon name="i-lucide-timer" class="size-4" />
 				Enable timeline
@@ -81,7 +81,7 @@
 					type="button"
 					disabled={busy || !timelineActive || windows.length >= MAX_FX_WINDOWS}
 					onclick={() => onAdd(fx, Math.round(stageSeconds * 1000))}
-					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-50"
+					class="rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-50"
 					title={FRAME_FX_LABELS[fx]}
 				>
 					{FRAME_FX_LABELS[fx]}
@@ -106,7 +106,7 @@
 							<span class="block truncate text-[11.5px] font-bold text-[var(--ui-text)]">
 								{FRAME_FX_LABELS[win.fx]}
 							</span>
-							<span class="block font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+							<span class="block font-mono text-[10px] text-[var(--ui-text-muted)]">
 								{fmt(win.startMs)}–{fmt(win.endMs)}
 							</span>
 						</span>
@@ -124,7 +124,7 @@
 							type="button"
 							onclick={() => onRemove(i)}
 							aria-label={`Remove ${FRAME_FX_LABELS[win.fx]}`}
-							class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-red-500/10 hover:text-red-500"
+							class="grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-red-500/10 hover:text-red-500"
 						>
 							<Icon name="i-lucide-x" class="size-3.5" />
 						</button>
@@ -144,14 +144,16 @@
 		placement="top-start"
 		width="auto"
 		label="Frame FX"
-		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-		triggerActiveClass="bg-warm-500/15 text-warm-600"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 	>
 		{#snippet trigger()}
 			<Icon name="i-lucide-wand-sparkles" class="size-3.5" />
 			FX
 			{#if windows.length}
-				<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
+				<span
+					class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-[var(--brand-text)]"
+				>
 					{windows.length}
 				</span>
 			{/if}

@@ -50,7 +50,7 @@
 		<label class="relative block min-w-0 flex-1">
 			<Icon
 				name="i-lucide-search"
-				class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--ui-text-dimmed)]"
+				class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--ui-text-muted)]"
 			/>
 			<input
 				name="search"
@@ -64,7 +64,7 @@
 		{#if onSubmit}
 			<button
 				type="submit"
-				class="grid size-10 shrink-0 place-items-center rounded-full border border-primary-500/25 bg-primary-500/10 text-primary-600 transition hover:bg-primary-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+				class="grid size-10 shrink-0 place-items-center rounded-full border border-primary-500/25 bg-primary-500/10 text-[var(--ui-link)] transition hover:bg-[var(--accent-fill)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
 				aria-label="Search Discover"
 				title="Search Discover"
 			>
@@ -86,7 +86,7 @@
 
 	{#if extra}{@render extra()}{/if}
 
-	<div class="px-3.5 py-2 text-[11px] leading-relaxed text-[var(--ui-text-dimmed)]">
+	<div class="px-3.5 py-2 text-[11px] leading-relaxed text-[var(--ui-text-muted)]">
 		<div class="mb-2 flex flex-wrap gap-3">
 			<a
 				href="/about"

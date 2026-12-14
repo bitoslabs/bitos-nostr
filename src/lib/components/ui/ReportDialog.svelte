@@ -82,8 +82,7 @@
 					/>
 					<span class="min-w-0">
 						<span class="block text-[13.5px] font-bold text-[var(--ui-text)]">{r.label}</span>
-						<span class="block text-[12px] leading-snug text-[var(--ui-text-dimmed)]">{r.hint}</span
-						>
+						<span class="block text-[12px] leading-snug text-[var(--ui-text-muted)]">{r.hint}</span>
 					</span>
 				</label>
 			{/each}
@@ -95,10 +94,10 @@
 			maxlength="280"
 			placeholder="Add context (optional — publicly visible)"
 			disabled={!signedIn || submitting}
-			class="w-full resize-none rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3.5 py-2.5 text-[13px] leading-relaxed transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
+			class="w-full resize-none rounded-xl border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3.5 py-2.5 text-[13px] leading-relaxed transition outline-none placeholder:text-[var(--ui-text-muted)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20 disabled:opacity-60"
 		></textarea>
 
-		<p class="flex items-start gap-1.5 text-[11.5px] leading-snug text-[var(--ui-text-dimmed)]">
+		<p class="flex items-start gap-1.5 text-[11.5px] leading-snug text-[var(--ui-text-muted)]">
 			<Icon name="i-lucide-info" class="mt-px size-3.5 shrink-0" />
 			Reports are public Nostr events (NIP-56) — your pubkey is visible to the reported user and relay
 			operators. Reporting {shortKey(pubkey, 6, 4)} also hides their notes from your feed.

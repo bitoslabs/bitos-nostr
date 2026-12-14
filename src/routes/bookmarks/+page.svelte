@@ -34,7 +34,6 @@
 		{/snippet}
 	</PageHeader>
 	<div class="page-container page-container--feed py-6">
-
 		{#if bookmarks.items.length}
 			<div class="feed-note-list pb-8">
 				{#each validItems as item, i (item.id)}
@@ -45,7 +44,7 @@
 					<div class="post-card p-4">
 						<div class="flex items-start gap-3">
 							<div
-								class="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+								class="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 							>
 								<Icon name="i-lucide-bookmark" class="size-5" />
 							</div>
@@ -55,7 +54,7 @@
 									This old bookmark only saved the note ID. Save the note again from the feed to
 									keep a full preview here.
 								</p>
-								<p class="mt-2 truncate font-mono text-[11px] text-[var(--ui-text-dimmed)]">
+								<p class="mt-2 truncate font-mono text-[11px] text-[var(--ui-text-muted)]">
 									{item.id}
 								</p>
 							</div>

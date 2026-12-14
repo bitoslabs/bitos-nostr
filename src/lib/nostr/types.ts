@@ -113,6 +113,9 @@ export interface FeedNote {
 	createdAt: number;
 	/** NIP-13 leading zero-bit difficulty, when the note was mined. */
 	pow?: number;
+	/** Event-level accessibility description (NIP-31 `alt`) — what a meme's
+	 *  publisher wrote, since its caption is often blank. */
+	alt?: string;
 	tags: string[][];
 	replyTo?: string;
 	/** Reactions aggregated by emoji. */

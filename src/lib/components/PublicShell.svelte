@@ -31,7 +31,7 @@
 
 	function navClass(href: string) {
 		return path === href
-			? 'bg-primary-500/10 text-primary-600'
+			? 'bg-primary-500/10 text-[var(--ui-link)]'
 			: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]';
 	}
 
@@ -79,14 +79,14 @@
 				{#if !me}
 					<a
 						href="/welcome"
-						class="rounded-full bg-primary-500 px-3.5 py-1.5 text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+						class="rounded-full bg-[var(--accent-fill)] px-3.5 py-1.5 text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 					>
 						Sign in
 					</a>
 				{:else}
 					<a
 						href="/"
-						class="rounded-full bg-primary-500 px-3.5 py-1.5 text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
+						class="rounded-full bg-[var(--accent-fill)] px-3.5 py-1.5 text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600"
 					>
 						Open app
 					</a>
@@ -135,7 +135,7 @@
 				<div class="grid grid-cols-2 gap-x-12 gap-y-8 text-[12.5px] font-semibold sm:grid-cols-3">
 					<div>
 						<p
-							class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-dimmed)] uppercase"
+							class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-muted)] uppercase"
 						>
 							Product
 						</p>
@@ -155,7 +155,7 @@
 					</div>
 					<div>
 						<p
-							class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-dimmed)] uppercase"
+							class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-muted)] uppercase"
 						>
 							Legal
 						</p>
@@ -178,7 +178,7 @@
 					</div>
 					<div>
 						<p
-							class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-dimmed)] uppercase"
+							class="text-[10.5px] font-bold tracking-[0.14em] text-[var(--ui-text-muted)] uppercase"
 						>
 							Resources
 						</p>
@@ -208,7 +208,7 @@
 				</div>
 			</div>
 			<div
-				class="mt-9 flex flex-col gap-2 border-t border-[var(--ui-border-muted)] pt-5 text-[11.5px] text-[var(--ui-text-dimmed)] sm:flex-row sm:items-center sm:justify-between"
+				class="mt-9 flex flex-col gap-2 border-t border-[var(--ui-border-muted)] pt-5 text-[11.5px] text-[var(--ui-text-muted)] sm:flex-row sm:items-center sm:justify-between"
 			>
 				<p>© {year} BitOS</p>
 				<p>Open source · No trackers · No ads</p>

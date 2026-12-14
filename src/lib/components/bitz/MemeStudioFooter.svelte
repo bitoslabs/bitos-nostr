@@ -7,6 +7,7 @@
 		EXPORT_QUALITY_OPTIONS,
 		exportSettings
 	} from '$lib/stores/export-settings.svelte';
+	import { STILL_MOTIONS } from '$lib/meme/still-motion';
 	import {
 		OUTPUT_FORMATS,
 		type MemeExportFormat,
@@ -17,6 +18,7 @@
 
 	let {
 		captionCount,
+		captionsOutsideFeed = 0,
 		kindLabel,
 		mediaKind,
 		width,
@@ -38,6 +40,8 @@
 		onPublish
 	}: {
 		captionCount: number;
+		/** Captions whose anchor sits outside the 4:5 feed crop (0 = clean). */
+		captionsOutsideFeed?: number;
 		kindLabel: string;
 		mediaKind: 'image' | 'video' | null;
 		width: number;
@@ -75,11 +79,18 @@
 <footer
 	class="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--ui-border-muted)] px-4 py-3"
 >
-	<div class="flex min-w-0 items-center gap-2 text-[11px] text-[var(--ui-text-dimmed)]">
+	<div class="flex min-w-0 items-center gap-2 text-[11px] text-[var(--ui-text-muted)]">
 		<Icon name="i-lucide-info" class="size-3.5 shrink-0" />
 		<span class="truncate">
 			{captionCount} caption{captionCount === 1 ? '' : 's'} · {kindLabel}
 			{width}×{height}
+			{#if captionsOutsideFeed > 0}
+				<!-- The same count the stage's crop toggle badges, moved to where
+				     the export actually happens. -->
+				<span class="font-bold text-[var(--tone-warning-text)]">
+					· {captionsOutsideFeed} cut in 4:5
+				</span>
+			{/if}
 		</span>
 	</div>
 	<div
@@ -103,7 +114,7 @@
 				class="rounded-full px-2.5 py-1 text-[11px] font-bold transition {exportFormat === format.id
 					? 'bg-[var(--ui-bg)] text-[var(--ui-text)] shadow-sm'
 					: disabled
-						? 'cursor-not-allowed text-[var(--ui-text-dimmed)] opacity-50'
+						? 'cursor-not-allowed text-[var(--ui-text-muted)] opacity-50'
 						: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 			>
 				{format.label}
@@ -118,13 +129,13 @@
 			width="auto"
 			label="Export settings"
 			triggerClass="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-			triggerActiveClass="bg-warm-500/15 text-warm-600"
+			triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 		>
 			{#snippet trigger()}
 				<Icon name="i-lucide-sliders-horizontal" class="size-4" />
 			{/snippet}
 			<div class="w-64 max-w-[80vw] p-3">
-				<p class="mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase">
+				<p class="mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase">
 					Frame rate
 				</p>
 				<div class="grid grid-cols-3 gap-1">
@@ -135,7 +146,7 @@
 							aria-pressed={exportSettings.fps === fps}
 							class="h-7 rounded-lg font-mono text-[11px] font-bold transition {exportSettings.fps ===
 							fps
-								? 'bg-warm-500 text-white'
+								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{fps} fps
@@ -143,7 +154,7 @@
 					{/each}
 				</div>
 				<p
-					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				>
 					Video quality
 				</p>
@@ -156,7 +167,7 @@
 							title="{option.mbps} Mbps"
 							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.quality ===
 							option.id
-								? 'bg-warm-500 text-white'
+								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{option.label}
@@ -164,7 +175,7 @@
 					{/each}
 				</div>
 				<p
-					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				>
 					Image quality (JPEG)
 				</p>
@@ -176,14 +187,38 @@
 							aria-pressed={exportSettings.imageQuality === option.id}
 							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.imageQuality ===
 							option.id
-								? 'bg-warm-500 text-white'
+								? 'bg-[var(--brand-fill)] text-white'
 								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						>
 							{option.label}
 						</button>
 					{/each}
 				</div>
-				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-dimmed)]">
+				<p
+					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+				>
+					Still motion (photos)
+				</p>
+				<div class="grid grid-cols-3 gap-1" role="group" aria-label="Still motion">
+					{#each STILL_MOTIONS as motion (motion.id)}
+						<button
+							type="button"
+							onclick={() => exportSettings.setStillMotion(motion.id)}
+							aria-pressed={exportSettings.stillMotion === motion.id}
+							title={motion.hint}
+							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.stillMotion ===
+							motion.id
+								? 'bg-[var(--brand-fill)] text-white'
+								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+						>
+							{motion.label}
+						</button>
+					{/each}
+				</div>
+				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-muted)]">
+					A slow camera move for photo memes. Picking one lets a silent still export as video.
+				</p>
+				<p class="mt-2 text-[10px] leading-snug text-[var(--ui-text-muted)]">
 					Applies to exports and publishing. GIF timing follows the source frames.
 				</p>
 			</div>
@@ -201,7 +236,7 @@
 			onclick={onExport}
 			disabled={!mediaLoaded || busy}
 			title={`Render and download as ${outputFormatLabel} — same output as publishing`}
-			class="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] px-3 text-[13px] font-bold whitespace-nowrap text-[var(--ui-text)] transition hover:border-warm-500/50 hover:bg-warm-500/10 hover:text-warm-600 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-4"
+			class="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] px-3 text-[13px] font-bold whitespace-nowrap text-[var(--ui-text)] transition hover:border-warm-500/50 hover:bg-warm-500/10 hover:text-[var(--brand-text)] active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-4"
 		>
 			<Icon name="i-lucide-download" class="size-4" />
 			<span>{exportActionLabel}</span>
@@ -212,7 +247,7 @@
 				onclick={onPublish}
 				disabled={!canPost || busy}
 				title={publishActionLabel}
-				class="inline-flex h-9 items-center gap-2 rounded-full bg-warm-500 px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-5"
+				class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--brand-fill)] px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40 sm:px-5"
 			>
 				{#if busy}
 					<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
@@ -227,7 +262,7 @@
 			<a
 				href="/welcome"
 				title="Publishing needs a Nostr key — the export still works"
-				class="inline-flex h-9 items-center gap-2 rounded-full bg-warm-500 px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 sm:px-5"
+				class="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--brand-fill)] px-3 text-[13px] font-bold whitespace-nowrap text-white transition hover:brightness-110 active:scale-95 sm:px-5"
 			>
 				<Icon name="i-lucide-log-in" class="size-4" />
 				Sign in to publish

@@ -181,11 +181,11 @@
 					title="Sign in to unlock {item.label}"
 				>
 					<span class="relative grid shrink-0 place-items-center">
-						<Icon name={item.icon} class="size-5 text-[var(--ui-text-dimmed)]" />
+						<Icon name={item.icon} class="size-5 text-[var(--ui-text-muted)]" />
 						{#if iconsOnly}
 							<Icon
 								name="i-lucide-lock"
-								class="absolute -right-2.5 -bottom-2 size-3 text-[var(--ui-text-dimmed)]"
+								class="absolute -right-2.5 -bottom-2 size-3 text-[var(--ui-text-muted)]"
 							/>
 						{/if}
 					</span>
@@ -193,7 +193,7 @@
 						<span class="flex-1 text-[var(--ui-text-muted)]">{item.label}</span>
 						<Icon
 							name="i-lucide-lock"
-							class="size-3.5 shrink-0 text-[var(--ui-text-dimmed)]"
+							class="size-3.5 shrink-0 text-[var(--ui-text-muted)]"
 							title="Login required"
 						/>
 					{/if}
@@ -228,7 +228,7 @@
 						/>
 						{#if (item.badge && unread > 0) || (item.notifications && notificationUnread > 0) || (item.communities && communitiesUnread > 0)}
 							<span
-								class="absolute -top-2.5 -right-3 z-30 grid min-w-[1.2rem] place-items-center rounded-full bg-warm-500 px-1 py-[1px] text-[9px] leading-none font-extrabold text-white shadow-[var(--glow-primary)] ring-2 ring-[var(--surface-bg)]"
+								class="absolute -top-2.5 -right-3 z-30 grid min-w-[1.2rem] place-items-center rounded-full bg-[var(--brand-fill)] px-1 py-[1px] text-[9px] leading-none font-extrabold text-white shadow-[var(--glow-primary)] ring-2 ring-[var(--surface-bg)]"
 								>{item.notifications
 									? notificationUnread > 9
 										? '9+'

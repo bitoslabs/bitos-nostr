@@ -540,7 +540,7 @@
 					aria-activedescendant={mention && filteredMentions.length
 						? `composer-mention-option-${mentionIndex}`
 						: undefined}
-					class="min-h-[56px] border-transparent bg-transparent px-1 py-1.5 text-[15px] leading-relaxed placeholder:text-[var(--ui-text-dimmed)] focus:border-transparent"
+					class="min-h-[56px] border-transparent bg-transparent px-1 py-1.5 text-[15px] leading-relaxed placeholder:text-[var(--ui-text-muted)] focus:border-transparent"
 				/>
 				{#if mention && filteredMentions.length}
 					<div
@@ -576,14 +576,14 @@
 									<span class="block truncate text-[12.5px] font-bold text-[var(--ui-text)]"
 										>{candidate.name}</span
 									>
-									<span class="block truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]"
+									<span class="block truncate font-mono text-[10px] text-[var(--ui-text-muted)]"
 										>{shortKey(candidate.npub, 10, 6)}</span
 									>
 								</span>
 								{#if i === mentionIndex}
 									<Icon
 										name="i-lucide-corner-down-left"
-										class="size-3.5 text-[var(--ui-text-dimmed)]"
+										class="size-3.5 text-[var(--ui-text-muted)]"
 									/>
 								{/if}
 							</button>
@@ -630,7 +630,7 @@
 											name={p.error ? 'i-lucide-triangle-alert' : 'i-lucide-file'}
 											class="mx-auto size-6 {p.error
 												? 'text-[var(--tone-error-text)]'
-												: 'text-[var(--ui-text-dimmed)]'}"
+												: 'text-[var(--ui-text-muted)]'}"
 										/>
 									</div>
 								{/if}
@@ -645,7 +645,7 @@
 											<button
 												type="button"
 												onclick={() => retryUpload(p)}
-												class="flex flex-1 items-center justify-center gap-1 rounded-full bg-primary-500 px-2 py-1 text-[10px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
+												class="flex flex-1 items-center justify-center gap-1 rounded-full bg-[var(--accent-fill)] px-2 py-1 text-[10px] font-bold text-white transition hover:bg-primary-600 active:scale-95"
 											>
 												<Icon name="i-lucide-rotate-ccw" class="size-3" />
 												Retry
@@ -739,7 +739,7 @@
 										<div>
 											<Icon
 												name="i-lucide-file"
-												class="mx-auto size-6 text-[var(--ui-text-dimmed)]"
+												class="mx-auto size-6 text-[var(--ui-text-muted)]"
 											/>
 											<p class="mt-1 text-[10px] break-all text-[var(--ui-text-muted)]">
 												{humanBytes(a.bytes)}
@@ -776,7 +776,7 @@
 							)}…
 						</span>
 						{#if pendingUploads.length > 1}
-							<span class="shrink-0 text-[10px] font-medium text-[var(--ui-text-dimmed)]">
+							<span class="shrink-0 text-[10px] font-medium text-[var(--ui-text-muted)]">
 								{pendingUploads.length - uploadStats.active} done
 							</span>
 						{/if}
@@ -830,7 +830,7 @@
 					disabled={uploading || posting}
 					title="Create a bitz — short video or picture for the Bitz feed"
 					aria-label="Create a bitz"
-					class="grid size-9 place-items-center rounded-full text-warm-500 transition hover:bg-warm-500/10 hover:text-warm-500 disabled:pointer-events-none disabled:opacity-40"
+					class="grid size-9 place-items-center rounded-full text-[var(--brand-text)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:pointer-events-none disabled:opacity-40"
 				>
 					<Icon name="i-lucide-circle-play" class="size-[18px]" />
 				</button>
@@ -841,7 +841,7 @@
 					disabled={uploading || posting}
 					title="Make a meme — captioned picture or video, post as bitz or story"
 					aria-label="Make a meme"
-					class="grid size-9 place-items-center rounded-full text-warm-500 transition hover:bg-warm-500/10 hover:text-warm-500 disabled:pointer-events-none disabled:opacity-40"
+					class="grid size-9 place-items-center rounded-full text-[var(--brand-text)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:pointer-events-none disabled:opacity-40"
 				>
 					<Icon name="i-lucide-laugh" class="size-[18px]" />
 				</button>
@@ -851,7 +851,7 @@
 					width="auto"
 					class="w-72 max-w-[80vw] p-0 sm:w-80"
 					label="Pick a GIF"
-					triggerClass="grid size-9 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-warm-500"
+					triggerClass="grid size-9 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--brand-text)]"
 					triggerActiveClass="bg-primary-500/10 text-primary-600"
 				>
 					{#snippet trigger()}
@@ -921,7 +921,7 @@
 					/>
 					{#if showPow && pow > 0}
 						<span
-							class="absolute -top-0.5 -right-1 rounded-full bg-primary-500 px-1 py-px font-mono text-[8.5px] leading-none font-bold text-white"
+							class="absolute -top-0.5 -right-1 rounded-full bg-[var(--accent-fill)] px-1 py-px font-mono text-[8.5px] leading-none font-bold text-white"
 							aria-hidden="true">{pow}</span
 						>
 					{/if}
@@ -932,7 +932,7 @@
 					aria-pressed={sensitive}
 					title="Mark as sensitive content"
 					class="grid size-9 place-items-center rounded-full transition {sensitive
-						? 'bg-warm-500/15 text-warm-500'
+						? 'bg-warm-500/15 text-[var(--brand-text)]'
 						: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 				>
 					<Icon name="i-lucide-eye-off" class="size-[18px]" />
@@ -972,7 +972,7 @@
 						>
 							<div class="min-w-0">
 								<div>{provider.label}</div>
-								<div class="text-[11px] font-medium text-[var(--ui-text-dimmed)]">
+								<div class="text-[11px] font-medium text-[var(--ui-text-muted)]">
 									{media.isConfigured(provider.id)
 										? provider.description
 										: 'Configure this provider in Settings first'}
@@ -1023,7 +1023,7 @@
 					title={showPow && pow > 0
 						? `Mine ${pow} bits (${powEstimateLabel(pow)}), then post — Ctrl+Enter`
 						: 'Post (Ctrl+Enter)'}
-					class="flex items-center gap-1.5 rounded-full bg-primary-500 px-5 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:bg-primary-600 hover:shadow-[0_4px_18px_rgba(47,149,246,0.35)] active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+					class="flex items-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-5 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:bg-primary-600 hover:shadow-[0_4px_18px_rgba(47,149,246,0.35)] active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 				>
 					<Icon
 						name={posting

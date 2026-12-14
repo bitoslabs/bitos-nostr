@@ -47,6 +47,8 @@ export interface MemeStudioTemplate {
 export const STAGE_ZOOM_KEY = 'bitos:meme-stage-zoom';
 export const STAGE_ZOOM_STEPS = [0.6, 0.8, 1, 1.25, 1.5] as const;
 export const ARTBOARD_KEY = 'bitos:meme-artboard';
+/** Crop-guide overlay toggle — a per-device viewing pref, not project data. */
+export const CROP_GUIDES_KEY = 'bitos:meme-crop-guides';
 
 /** Sticker layer factory — a buddy figure OR a Bitzverse world prop
  *  (§14) placed on the stage. `endMs`/`startMs` optional windows keep the

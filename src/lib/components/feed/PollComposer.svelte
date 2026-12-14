@@ -131,7 +131,7 @@
 				rows="2"
 				maxlength={MAX_QUESTION}
 				placeholder="Ask a question…"
-				class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+				class="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
 			></textarea>
 		</div>
 		{#if question.length > 0}
@@ -140,7 +140,7 @@
 					? 'text-[var(--tone-error-text)]'
 					: remaining < 40
 						? 'text-warm-500'
-						: 'text-[var(--ui-text-dimmed)]'}"
+						: 'text-[var(--ui-text-muted)]'}"
 			>
 				{question.length}/{MAX_QUESTION}
 			</p>
@@ -163,13 +163,13 @@
 						type="text"
 						maxlength={MAX_OPTION}
 						placeholder={option ? `Option ${i + 1}` : `Option ${i + 1}`}
-						class="h-10 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3.5 text-[13.5px] text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20"
+						class="h-10 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3.5 text-[13.5px] text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:border-primary-500 focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/20"
 					/>
 					{#if options.length > MIN_OPTIONS}
 						<button
 							type="button"
 							onclick={() => removeOption(i)}
-							class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-dimmed)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
+							class="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--ui-text-muted)] transition hover:bg-[var(--tone-error-bg)] hover:text-[var(--tone-error-text)]"
 							aria-label="Remove option"
 						>
 							<Icon name="i-lucide-x" class="size-4" />
@@ -186,14 +186,14 @@
 				>
 					<Icon name="i-lucide-plus" class="size-4" />
 					Add option
-					<span class="text-[11px] font-medium text-[var(--ui-text-dimmed)]">
+					<span class="text-[11px] font-medium text-[var(--ui-text-muted)]">
 						({options.length}/{MAX_OPTIONS})
 					</span>
 				</button>
 			{/if}
 		</div>
 
-		<p class="text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="text-[11px] text-[var(--ui-text-muted)]">
 			Votes are published as Nostr reactions and are public. One vote per account (latest wins).
 		</p>
 
@@ -210,7 +210,7 @@
 						aria-pressed={duration.label === choice.label}
 						class="rounded-lg px-3 py-1.5 text-[12px] font-bold transition {duration.label ===
 						choice.label
-							? 'bg-primary-500 text-white shadow-[var(--glow-primary)]'
+							? 'bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)]'
 							: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]'}"
 					>
 						{choice.label}
@@ -218,7 +218,7 @@
 				{/each}
 			</div>
 			{#if duration.hours > 0}
-				<p class="text-[11px] text-[var(--ui-text-dimmed)]">
+				<p class="text-[11px] text-[var(--ui-text-muted)]">
 					Closes {new Intl.DateTimeFormat(undefined, {
 						dateStyle: 'medium',
 						timeStyle: 'short'
@@ -233,7 +233,7 @@
 					<p class="text-[11px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase">
 						Proof of Work
 					</p>
-					<p class="mt-0.5 text-[11px] text-[var(--ui-text-dimmed)]">
+					<p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">
 						{mining
 							? 'Mining your poll… keep this tab open.'
 							: 'Optionally mine this poll before publishing.'}
@@ -245,7 +245,7 @@
 					aria-label="Enable Proof of Work"
 					aria-pressed={showPow}
 					class="rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition {showPow
-						? 'bg-primary-500 text-white'
+						? 'bg-[var(--accent-fill)] text-white'
 						: 'bg-[var(--interactive-hover-bg)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 				>
 					{showPow ? `${pow} bits` : 'Off'}
@@ -276,7 +276,7 @@
 			type="button"
 			onclick={post}
 			disabled={!canPost}
-			class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-4 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+			class="flex items-center gap-1.5 rounded-lg bg-[var(--accent-fill)] px-4 py-2 text-[13px] font-bold text-white shadow-[var(--glow-primary)] transition-all hover:scale-105 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
 		>
 			<Icon
 				name={posting ? 'i-lucide-loader-circle' : 'i-lucide-bar-chart-3'}

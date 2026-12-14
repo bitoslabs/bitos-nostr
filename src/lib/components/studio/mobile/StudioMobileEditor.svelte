@@ -25,9 +25,14 @@
 	} from '$lib/stores/meme-drafts';
 	import { MemeBatchQueue } from '$lib/stores/meme-batch-queue.svelte';
 	import { powEstimateLabel, powPrefs } from '$lib/stores/pow-prefs.svelte';
-	import { exportSettings } from '$lib/stores/export-settings.svelte';
+	import {
+		EXPORT_FPS_OPTIONS,
+		EXPORT_QUALITY_OPTIONS,
+		exportSettings
+	} from '$lib/stores/export-settings.svelte';
 	import { formatTimecode, snapToFrame, stepFrames } from '$lib/meme/timecode';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
+	import { ALT_MAX_CHARS, normalizeAltText, suggestAltText } from '$lib/meme/alt-text';
 	import {
 		SPLIT_ROLES,
 		TOTAL_BASIS_POINTS,
@@ -68,8 +73,24 @@
 		type DrawingTool
 	} from '$lib/meme/drawing';
 	import type { StudioSoundSeed } from '$lib/stores/studio-handoff.svelte';
+	import { CROP_GUIDES, captionsOutsideCrop, cropRectFor } from '$lib/meme/crop-guide';
+	import {
+		STILL_MOTIONS,
+		STILL_MOTION_DURATION_SEC,
+		composeStillMotion,
+		stillMotionAt
+	} from '$lib/meme/still-motion';
+	import {
+		CAPTION_PRESETS,
+		applyStyleToAll,
+		captionPresetPatch,
+		captionStyleOf,
+		ensureKaraokeWindow,
+		type CaptionStyle
+	} from '$lib/meme/caption-preset';
 	import {
 		CAPTION_ALIGNS,
+		DEFAULT_LINE_HEIGHT,
 		CAPTION_POSITIONS,
 		CUSTOM_SOUND_KEY,
 		DEFAULT_BAR_OPACITY,
@@ -85,10 +106,12 @@
 		type MemeSfxId,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
+	import { captionBarFill, captionOutlineColor } from '$lib/meme/caption-visual';
 	import { SFX_BUCKETS, SFX_DURATIONS, SFX_LABELS } from '$lib/meme/sound-catalog';
 	import CueTrimWaveform from '$lib/components/bitz/CueTrimWaveform.svelte';
 	import { soundLibrary, type LibrarySound } from '$lib/stores/meme-sounds.svelte';
 	import { overlayVisibleAt } from '$lib/meme/schema';
+	import { MEME_FX_OPTIONS, fxTransformAt } from '$lib/meme/fx';
 	import { memeTemplates, type SavedMemeTemplate } from '$lib/stores/meme-templates.svelte';
 	import { sharedTemplatesStore } from '$lib/stores/meme-shared-templates.svelte';
 	import { templateMarketplace } from '$lib/stores/template-marketplace.svelte';
@@ -132,11 +155,20 @@
 		StudioProposalBatch,
 		StudioSnapshot
 	} from '$lib/ai/tools/host';
+	import { hashtagsOf, POST_CAPTION_LIMIT } from '$lib/meme/post-draft';
 	import { exportErrorMessage } from '$lib/meme/export-support';
+	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
+	import MusicBedRow from '$lib/components/bitz/MusicBedRow.svelte';
+	import MemeKaraokeText from '$lib/components/bitz/MemeKaraokeText.svelte';
+	import { DEFAULT_KARAOKE_COLOR, KARAOKE_COLORS, suggestedKaraokeWindow } from '$lib/meme/karaoke';
 	import {
+		clipDipSec,
+		clipDissolveSec,
 		clipExportWindows,
 		clipFreezeSec,
 		clipsExportDurationSec,
+		dipCoverageAt,
+		dissolveCoverageAt,
 		makeVideoClip,
 		moveClip,
 		removeClip,
@@ -187,6 +219,7 @@
 		DESTINATIONS,
 		LICENSE_OPTIONS,
 		OUTPUT_FORMATS,
+		CROP_GUIDES_KEY,
 		STAGE_ZOOM_KEY,
 		TEMPLATES,
 		type MemeArtboardId,
@@ -584,6 +617,21 @@
 		if (mediaNatural.w > 0 && mediaNatural.h > 0) return mediaNatural.w / mediaNatural.h;
 		return 9 / 16;
 	});
+	/** Crop guides — what a 4:5 feed / 1:1 preview re-frames away. Preview-only. */
+	let showCropGuides = $state(false);
+	const captionsOutsideFeed = $derived(
+		captionsOutsideCrop(
+			overlays,
+			cropRectFor(stageAspect, 1, CROP_GUIDES.find((g) => g.id === 'feed')?.aspect ?? 0.8)
+		)
+	);
+	const cropGuideRects = $derived(
+		CROP_GUIDES.map((guide) => ({
+			...cropRectFor(stageAspect, 1, guide.aspect),
+			id: guide.id,
+			label: guide.label
+		}))
+	);
 	/** Export canvas dims — the artboard preset, or the source's own frame
 	 *  capped (mirrors the desktop studio's `renderTarget` exactly, so the
 	 *  preview stage and the burned export are the same shape). */
@@ -616,6 +664,7 @@
 	/** Restore framing prefs (shared keys with the desktop studio). */
 	$effect(() => {
 		if (!browser) return;
+		if (localStorage.getItem(CROP_GUIDES_KEY) === '1') showCropGuides = true;
 		const savedZoom = Number(localStorage.getItem(STAGE_ZOOM_KEY));
 		if (Number.isFinite(savedZoom) && savedZoom >= 1 && savedZoom <= 4) zoom = savedZoom;
 		const savedBoard = localStorage.getItem(ARTBOARD_KEY) as MemeArtboardId | null;
@@ -665,6 +714,9 @@
 			// A blank canvas IS the layout — keep everything editable on top.
 			lookId = 'none';
 			adjust = { ...DEFAULT_ADJUST };
+			musicSoundId = null;
+			musicGain = DEFAULT_BED_GAIN;
+			musicLoop = true;
 			zoomWindows = [];
 			fxWindows = [];
 			speedWindows = [];
@@ -802,9 +854,14 @@
 		lookId: MemeLookId;
 		lookIntensity: number;
 		adjust: MemeAdjust;
+		musicSoundId: string | null;
+		musicGain: number;
+		musicLoop: boolean;
 		clips: VideoClip[];
 		clipMode: boolean;
 		selectedClipId: string | null;
+		/** Publish caption draft — an approved AI caption is one undo step. */
+		caption: string;
 	}
 	const undoStack: UndoState[] = [];
 	const redoStack: UndoState[] = [];
@@ -883,6 +940,8 @@
 	}
 	let editingId = $state<string | null>(page.url.searchParams.get('edit'));
 	const editing = $derived(overlays.find((o) => o.id === editingId) ?? null);
+	/** Copied caption look — survives closing the sheet, like the desktop ⌥⌘C. */
+	let captionStyleClipboard = $state<CaptionStyle | null>(null);
 
 	/** Layer style sheet — second tap on a selected sticker. */
 	let layerEditingId = $state<string | null>(page.url.searchParams.get('layer'));
@@ -1100,6 +1159,9 @@
 		lookId = memeLookOf(slot.lookId);
 		lookIntensity = memeLookIntensityOf(slot.lookIntensity);
 		adjust = normalizeAdjust(slot.adjust);
+		musicSoundId = slot.musicSoundId ?? null;
+		musicGain = normalizeBedGain(slot.musicGain);
+		musicLoop = slot.musicLoop !== false;
 		zoomWindows = normalizeZoomWindows(slot.zoomWindows ?? []);
 		fxWindows = normalizeFxWindows(slot.fxWindows ?? []);
 		speedWindows = normalizeSpeedWindows(slot.speedWindows ?? []);
@@ -1113,6 +1175,7 @@
 			playbackRate = 1;
 		}
 		caption = slot.caption;
+		altText = slot.altText ?? '';
 		sensitive = slot.sensitive;
 		destinations = slot.destinations?.length ? [...slot.destinations] : [slot.destination];
 		drawingGroups = normalizeDrawingGroups(slot.drawingGroups);
@@ -1233,6 +1296,7 @@
 		void clips;
 		void clipMode;
 		void draftMedia;
+		void altText;
 		// Never clobber a good draft with an empty canvas — the writer only
 		// fires once there is something worth recovering.
 		if (
@@ -1252,6 +1316,7 @@
 			media: draftMedia,
 			overlays,
 			caption,
+			altText: normalizeAltText(altText),
 			sensitive,
 			destination: destinations[0] ?? 'bitz',
 			destinations,
@@ -1259,6 +1324,9 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId: musicSoundId ?? undefined,
+			musicGain,
+			musicLoop,
 			mediaTransform: { scale: zoom, x: pan.x, y: pan.y },
 			sfxCues,
 			imageLayers,
@@ -1309,12 +1377,16 @@
 		playbackRate = Math.min(2, Math.max(0.5, draft.playbackRate ?? 1));
 		lookIntensity = memeLookIntensityOf(draft.lookIntensity);
 		adjust = normalizeAdjust(draft.adjust);
+		musicSoundId = draft.musicSoundId?.trim() ? draft.musicSoundId : null;
+		musicGain = normalizeBedGain(draft.musicGain);
+		musicLoop = draft.musicLoop !== false;
 		clips = parseClips(draft.clips);
 		clipMode = clips.length > 0;
 		selectedClipId = clips[0]?.id ?? null;
 		activeClipIndex = 0;
 		if (clipMode) clipEnvelope();
 		caption = draft.caption;
+		altText = normalizeAltText(draft.altText) ?? '';
 		sensitive = draft.sensitive;
 		destinations = draft.destinations?.length ? [...draft.destinations] : [draft.destination];
 		lookId = memeLookOf(draft.lookId);
@@ -1585,9 +1657,13 @@
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			clips: clips.map((clip) => ({ ...clip })),
 			clipMode,
-			selectedClipId
+			selectedClipId,
+			caption
 		};
 	}
 
@@ -1604,9 +1680,13 @@
 		lookId = state.lookId;
 		lookIntensity = state.lookIntensity ?? 1;
 		adjust = normalizeAdjust(state.adjust);
+		musicSoundId = state.musicSoundId ?? null;
+		musicGain = normalizeBedGain(state.musicGain);
+		musicLoop = state.musicLoop !== false;
 		clips = state.clips.map((clip) => ({ ...clip }));
 		clipMode = state.clipMode;
 		selectedClipId = state.selectedClipId;
+		caption = state.caption ?? '';
 		activeClipIndex = Math.min(activeClipIndex, Math.max(0, clips.length - 1));
 		// A restored window can land behind the playhead; the timeupdate loop
 		// would snap it back mid-playback, so do it here instead.
@@ -1700,6 +1780,11 @@
 			// Mobile has no template catalog UI; desktop-only tool stays empty.
 			templates: [],
 			captionLimit: MAX_OVERLAYS,
+			post: {
+				caption,
+				hashtags: hashtagsOf(caption),
+				limit: POST_CAPTION_LIMIT
+			},
 			hash: aiHash([
 				mediaKind,
 				Math.round(duration * 10),
@@ -1739,6 +1824,13 @@
 		lines.push(
 			`tracks: ${sfxCues.length} sfx, ${zoomWindows.length} zoom, ${fxWindows.length} fx, ${speedWindows.length} speed, ${imageLayers.length} image layers`
 		);
+		if (caption.trim()) {
+			lines.push(
+				`post caption (${caption.length}/${POST_CAPTION_LIMIT}): "${caption.slice(0, 300)}"`
+			);
+			const tags = hashtagsOf(caption);
+			if (tags.length) lines.push(`post hashtags: ${tags.map((tag) => `#${tag}`).join(' ')}`);
+		}
 		return lines.join('\n');
 	}
 
@@ -1746,6 +1838,7 @@
 	function applyAiBatch(batch: StudioProposalBatch): ApplyResult {
 		let changed = false;
 		let firstNewId: string | null = null;
+		let staleCaption = false;
 		// Mobile history is snapshot-before-edit (not debounced like desktop).
 		snapshot();
 
@@ -1783,6 +1876,15 @@
 					overlays = next;
 					changed = true;
 				}
+			} else if (change.op === 'post-caption') {
+				// Keep newer typing: the proposal carries the draft it was built from.
+				if (caption.trim() !== change.base.trim()) {
+					staleCaption = true;
+					continue;
+				}
+				if (caption === change.text) continue;
+				caption = change.text;
+				changed = true;
 			} else if (change.op === 'trim') {
 				const start = Math.max(0, Math.min(change.startSec, Math.max(0, duration - 0.5)));
 				const end = Math.max(start + 0.5, Math.min(change.endSec, duration));
@@ -1819,7 +1921,12 @@
 			// Nothing landed: drop the snapshot we just pushed.
 			undoStack.pop();
 			undoDepth = undoStack.length;
-			return { ok: false, reason: 'There was nothing to change.' };
+			return {
+				ok: false,
+				reason: staleCaption
+					? 'The post caption changed since this suggestion was made.'
+					: 'There was nothing to change.'
+			};
 		}
 		if (firstNewId) selectedId = firstNewId;
 		aiAssisted = true;
@@ -2333,6 +2440,9 @@
 			else setMode('image');
 			lookId = 'none';
 			adjust = { ...DEFAULT_ADJUST };
+			musicSoundId = null;
+			musicGain = DEFAULT_BED_GAIN;
+			musicLoop = true;
 			zoomWindows = [];
 			fxWindows = [];
 			speedWindows = [];
@@ -2784,8 +2894,15 @@
 				startSec?: unknown;
 				endSec?: unknown;
 				freezeSec?: unknown;
+				dipSec?: unknown;
+				dipTo?: unknown;
+				dissolveSec?: unknown;
 			};
-			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec));
+			const clip = makeVideoClip(Number(row.startSec), Number(row.endSec), Number(row.freezeSec), {
+				sec: row.dipSec,
+				to: row.dipTo,
+				dissolve: row.dissolveSec
+			});
 			if (!clip) continue;
 			if (typeof row.id === 'string' && row.id.trim()) clip.id = row.id.slice(0, 64);
 			out.push(clip);
@@ -2813,6 +2930,41 @@
 		});
 		haptic();
 		toasts.info(freezeSec > 0 ? `Holds ${freezeSec}s on the last frame` : 'Freeze removed');
+	}
+
+	/** Cross-dissolve into this clip from the previous tail (0 clears it). */
+	function setClipDissolve(dissolveSec: number): void {
+		const id = selectedClipId;
+		if (!id) return;
+		snapshot();
+		clips = clips.map((clip) => {
+			if (clip.id !== id) return clip;
+			if (dissolveSec <= 0) {
+				const { dissolveSec: _drop, ...rest } = clip;
+				void _drop;
+				return rest;
+			}
+			return { ...clip, dissolveSec };
+		});
+		haptic();
+	}
+
+	/** Dip this clip in from black/white (0 clears it). */
+	function setClipDip(dipSec: number, dipTo: 'black' | 'white'): void {
+		const id = selectedClipId;
+		if (!id) return;
+		snapshot();
+		clips = clips.map((clip) => {
+			if (clip.id !== id) return clip;
+			if (dipSec <= 0) {
+				const { dipSec: _drop, dipTo: _dropTo, ...rest } = clip;
+				void _drop;
+				void _dropTo;
+				return rest;
+			}
+			return { ...clip, dipSec, dipTo };
+		});
+		haptic();
 	}
 
 	function enableClips(): void {
@@ -2983,6 +3135,57 @@
 		return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 	}
 
+	/** First clip in LIST order — nothing to transition from. */
+	const selectedClipIsFirst = $derived(
+		!!selectedClip && clips.findIndex((clip) => clip.id === selectedClip.id) === 0
+	);
+
+	/** Live dissolve preview: while the source clock sits in a clip's dissolve
+	 *  window, a second element replays the PREVIOUS clip's tail underneath. */
+	const stageDissolve = $derived.by(() => {
+		if (!clipMode || clips.length < 2) return null;
+		const index = clips.findIndex(
+			(clip) => currentTime >= clip.startSec && currentTime <= clip.endSec
+		);
+		if (index <= 0) return null;
+		const clip = clips[index]!;
+		const prev = clips[index - 1]!;
+		const dur = clipDissolveSec(clip);
+		if (dur <= 0) return null;
+		const coverage = dissolveCoverageAt(clip, currentTime);
+		if (coverage >= 1) return null;
+		return {
+			coverage,
+			tailSec: Math.max(prev.startSec, prev.endSec - dur) + Math.max(0, currentTime - clip.startSec)
+		};
+	});
+	let tailVideoEl = $state<HTMLVideoElement | null>(null);
+	$effect(() => {
+		const tail = tailVideoEl;
+		const dissolve = stageDissolve;
+		if (!tail) return;
+		if (!dissolve) {
+			if (!tail.paused) tail.pause();
+			return;
+		}
+		if (Math.abs(tail.currentTime - dissolve.tailSec) > 0.25) tail.currentTime = dissolve.tailSec;
+		if (playing && tail.paused) void tail.play().catch(() => undefined);
+		if (!playing && !tail.paused) tail.pause();
+	});
+
+	/** Live dip preview: the source clock lands inside a clip that opens with a
+	 *  dip, so the stage shows the same ramp the export paints. */
+	const stageDip = $derived.by(() => {
+		const clip = clips.find(
+			(item) => item.dipSec && currentTime >= item.startSec && currentTime <= item.endSec
+		);
+		if (!clip) return { coverage: 0, color: '#000000' };
+		return {
+			coverage: dipCoverageAt(clip, currentTime),
+			color: clip.dipTo === 'white' ? '#ffffff' : '#000000'
+		};
+	});
+
 	const playheadPct = $derived(duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0);
 
 	/* ------------------------------------------------------------------ *
@@ -3127,12 +3330,16 @@
 			imageLayers,
 			drawingGroups,
 			caption,
+			altText: normalizeAltText(altText),
 			sensitive,
 			destination: destinations[0] ?? 'bitz',
 			destinations,
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			trimStartSec: trimStart,
 			trimEndSec: trimEnd,
 			playbackRate,
@@ -3272,6 +3479,9 @@
 		selectedId = null;
 		lookId = 'none';
 		adjust = { ...DEFAULT_ADJUST };
+		musicSoundId = null;
+		musicGain = DEFAULT_BED_GAIN;
+		musicLoop = true;
 		trimStart = 0;
 		trimEnd = null;
 		playbackRate = 1;
@@ -3280,6 +3490,7 @@
 		fxWindows = [];
 		speedWindows = [];
 		caption = '';
+		altText = '';
 		sensitive = false;
 		destinations = ['bitz'];
 		remixSource = null;
@@ -3338,6 +3549,10 @@
 	let destinations = $state<MemeDestination[]>(['bitz']);
 	let license = $state<RemixLicense>('CC0-1.0');
 	let sensitive = $state(false);
+	/** NIP-31 description (screen readers) — the burned-in captions are pixels,
+	 *  so this is the only description assistive tech receives. Empty = publish
+	 *  the live suggestion instead of nothing. */
+	let altText = $state('');
 	/** Publish extras (desktop parity): upload provider, rare-bitz PoW and
 	 *  AI-provenance — all ride the same options the desktop studio passes. */
 	let selectedProvider = $state<MediaProviderId | 'none'>('none');
@@ -3373,6 +3588,24 @@
 	let renderedInfo = $state<{ bytes: number; dim: string; durationSec?: number } | null>(null);
 	const publishBusy = $derived(
 		pubPhase === 'rendering' || pubPhase === 'uploading' || pubPhase === 'publishing'
+	);
+
+	/**
+	 * Live NIP-31 description draft — quotes the burned-in captions (a screen
+	 * reader cannot read pixels) and the exported length for moving work, so an
+	 * untouched publish still ships a real description.
+	 */
+	const altSuggestion = $derived(
+		suggestAltText({
+			caption,
+			lines: overlays.map((overlay) => overlay.text),
+			mediaKind,
+			durationSec:
+				mediaKind === 'video'
+					? Math.max(0, (trimEnd ?? duration) - trimStart) / (playbackRate || 1)
+					: 0,
+			motion: mediaKind === 'image' && (exportSettings.stillMotion !== 'none' || sfxCues.length > 0)
+		})
 	);
 
 	/** Which pipeline step the overlay is on (1–3) + its share of the bar —
@@ -3502,8 +3735,9 @@
 		// drawings sit above the media, beneath the captions).
 		paintDrawingGroups(ctx, drawingGroups, canvas);
 		paintOverlaysAt(ctx, canvas, 0);
-		// Plain still: encode straight to PNG.
-		if (!sfxCues.length) {
+		// Plain still: encode straight to PNG. A Ken Burns move is a clock too,
+		// so it records instead of encoding a single frame.
+		if (!sfxCues.length && exportSettings.stillMotion === 'none') {
 			const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
 			if (!blob) throw new Error('Rendering the meme failed');
 			return {
@@ -3513,8 +3747,10 @@
 		}
 		// Sound-on-static (desktop behavior): an image with cue sounds exports
 		// as a video — the painted frame plus the mixed cue track.
-		const runtimeSec = Math.max(1, (sfxCues[sfxCues.length - 1]!.atMs + 800) / 1000);
-		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound);
+		const cueEndSec = sfxCues.length ? (sfxCues[sfxCues.length - 1]!.atMs + 800) / 1000 : 0;
+		const motionFloor = exportSettings.stillMotion !== 'none' ? STILL_MOTION_DURATION_SEC : 0;
+		const runtimeSec = Math.max(motionFloor, cueEndSec, 1);
+		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound, musicBed);
 		const file = await recordMeme({
 			canvas,
 			fps: exportSettings.fps,
@@ -3529,7 +3765,13 @@
 					stageImg: img,
 					stageVideo: null,
 					lookCss: lookCss,
-					mediaTransform,
+					mediaTransform: composeStillMotion(
+						mediaTransform,
+						stillMotionAt(
+							exportSettings.stillMotion,
+							runtimeSec > 0 ? elapsedMs / (runtimeSec * 1000) : 0
+						)
+					),
 					// Static base: fx run on the sound-meme's export clock —
 					// windows fire at their times as the timeline advances.
 					fxWindows: fxWindows.length ? fxWindows : undefined,
@@ -3614,7 +3856,7 @@
 		canvas.height = size.height;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) throw new Error('Canvas is unavailable in this browser');
-		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound);
+		const cueTrack = await cueAudioTrack(runtimeSec, sfxCues, cueDecodeSound, musicBed);
 		const look = lookCss;
 		const file = await recordMeme({
 			canvas,
@@ -3680,7 +3922,7 @@
 			? retimeCuesToClips(sfxCues, clips, speedWindows, playbackRate)
 			: shiftCuesForExportWithSpeeds(sfxCues, speedWindows, winStart, playbackRate, runtimeSec);
 		const cueTrack = exportCues.length
-			? await cueAudioTrack(runtimeSec, exportCues, cueDecodeSound)
+			? await cueAudioTrack(runtimeSec, exportCues, cueDecodeSound, musicBed)
 			: null;
 		video.pause();
 		const { blob, mimeType } = await renderVideoMeme(video, overlays, {
@@ -3787,8 +4029,12 @@
 		}
 		if (gif) return renderGifVideo();
 		if (mediaKind === 'video') return renderVideo();
-		if (sfxCues.length) return renderStill(); // sound-on-static → recorder video
-		throw new Error('A video export needs a timeline — add a sound cue, or pick Image / GIF');
+		// Sound-on-static → recorder video; a Ken Burns move is a clock too, so a
+		// silent photo with a motion records instead of throwing.
+		if (sfxCues.length || exportSettings.stillMotion !== 'none') return renderStill();
+		throw new Error(
+			'A video export needs a timeline — add a sound cue, pick a still motion, or use Image / GIF'
+		);
 	}
 
 	/* ---- Export to device (functional export of image / GIF / video) ------ */
@@ -3802,7 +4048,10 @@
 		if (exportFormat === 'gif') return 'GIF';
 		if (exportFormat === 'video') return 'Video';
 		if (gif) return 'GIF';
-		if (mediaKind === 'image') return sfxCues.length ? 'Video' : 'Image';
+		// A photo with a Ken Burns move is a video export, exactly like one with
+		// sound cues — the motion is the clock.
+		if (mediaKind === 'image')
+			return sfxCues.length || exportSettings.stillMotion !== 'none' ? 'Video' : 'Image';
 		return 'Video';
 	});
 
@@ -3952,6 +4201,8 @@
 				if (destination === 'bitz') {
 					publishedEventId = await feed.postBitz(attachment, {
 						caption: finalCaption,
+						// NIP-31: the creator's description, else the derived one.
+						alt: normalizeAltText(altText) ?? altSuggestion,
 						sensitive,
 						dim: rendered.dim,
 						duration: rendered.durationSec,
@@ -3980,8 +4231,6 @@
 							...(splitRows.length && splitCheck.ok ? splitsTagsFor(splitRows) : []),
 							...rightsTagsFor(license, remixSource ? sourceCredit : '')
 						],
-						// NIP-31 alt — same default as the desktop studio.
-						alt: finalCaption.slice(0, 200) || undefined,
 						// Rare bitz: NIP-13 mining runs inside postBitz before the
 						// sign+broadcast (desktop parity — same worker + progress).
 						pow: showPow ? pow : 0,
@@ -4011,13 +4260,14 @@
 						mediaKind === 'image' ? [uploaded.url] : undefined,
 						undefined,
 						{
-							alt: finalCaption.slice(0, 200) || undefined,
+							alt: normalizeAltText(altText) ?? altSuggestion,
 							sensitive,
 							video
 						}
 					);
 				} else {
 					const noteId = await feed.post(finalCaption, {
+						alt: normalizeAltText(altText) ?? altSuggestion,
 						sensitive,
 						attachments: [attachment]
 					});
@@ -4141,6 +4391,28 @@
 		]
 	} as Record<EditorMode, { icon: string; label: string; action: () => void }[]>;
 
+	/** Sound search (desktop parity): filters the pads and the saved library. */
+	let soundQuery = $state('');
+	const soundMatches = $derived.by(() => {
+		const q = soundQuery.trim().toLowerCase();
+		if (!q) return null;
+		return {
+			buckets: SFX_BUCKETS.map((bucket) => ({
+				...bucket,
+				ids: bucket.ids.filter((id) => SFX_LABELS[id as MemeSfxId]?.toLowerCase().includes(q))
+			})).filter((bucket) => bucket.ids.length > 0),
+			library: soundLibrary.list.filter((sound) => sound.label.toLowerCase().includes(q))
+		};
+	});
+
+	/** Background music: one saved sound looped under the whole export. */
+	let musicSoundId = $state<string | null>(null);
+	let musicGain = $state(DEFAULT_BED_GAIN);
+	let musicLoop = $state(true);
+	const musicBed = $derived<MusicBedSettings | null>(
+		musicSoundId ? { soundId: musicSoundId, gain: musicGain, loop: musicLoop } : null
+	);
+
 	/** Manual correction dials (labels shared by the Looks sheet). */
 	const ADJUST_DIALS = [
 		{ key: 'brightness', label: 'Brightness' },
@@ -4169,6 +4441,7 @@
 		const align = o.align ?? 'center';
 		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
 		const edge = Math.max(0.01, (o.strokeWidth ?? DEFAULT_STROKE_WIDTH) / 2);
+		const outline = captionOutlineColor(o);
 		const shadow = o.stroke
 			? `text-shadow:${[
 					[-1, -1],
@@ -4180,14 +4453,34 @@
 					[-1, 0],
 					[1, 0]
 				]
-					.map(([dx, dy]) => `${dx! * edge}em ${dy! * edge}em 0 #000`)
+					.map(([dx, dy]) => `${dx! * edge}em ${dy! * edge}em 0 ${outline}`)
 					.join(',')}, 0 0 ${edge * 3}em rgba(0,0,0,0.8);`
 			: '';
-		const alpha = o.barOpacity ?? DEFAULT_BAR_OPACITY;
-		const bar = o.bar
-			? `background:${o.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`}; border-radius:0.25em; padding:0.08em 0.3em;`
-			: '';
-		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow}`;
+		const barFill = captionBarFill(o);
+		const bar = o.bar ? `background:${barFill}; border-radius:0.25em; padding:0.08em 0.3em;` : '';
+		// Motion: the same transform/alpha the export paints (fxTransformAt). A
+		// still image has no clock, so entrances render settled — a pop caption
+		// at t=0 would otherwise be scale-0 and look missing.
+		let motion = '';
+		const fx = timelineActive ? fxTransformAt(o, Math.round(currentTime * 1000)) : null;
+		const parts: string[] = [];
+		if (fx) {
+			const w = stageEl?.clientWidth ?? 0;
+			const h = stageEl?.clientHeight ?? 0;
+			if (fx.dx || fx.dy)
+				parts.push(`translate(${(fx.dx * w).toFixed(2)}px, ${(fx.dy * h).toFixed(2)}px)`);
+			if (fx.scale !== 1) parts.push(`scale(${fx.scale.toFixed(3)})`);
+		}
+		// Static rotation + fx spin, one rotate() about the block centre.
+		const deg = (o.rotation ?? 0) + (fx ? (fx.rotate * 180) / Math.PI : 0);
+		if (deg) parts.push(`rotate(${deg.toFixed(1)}deg)`);
+		if (o.flipH) parts.push('scaleX(-1)');
+		if (o.flipV) parts.push('scaleY(-1)');
+		if (parts.length) motion += `transform:${parts.join(' ')};`;
+		if (fx && fx.alpha < 1) motion += `opacity:${fx.alpha.toFixed(3)};`;
+		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
+		const lineHeight = (o.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
+		return `left:${o.x * 100}%; top:${o.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; font-size:${o.size * 100}cqh; font-family:${FONT_STACKS[o.font]}; color:${o.color}; ${o.caps ? 'text-transform:uppercase;' : ''} ${bar} ${shadow} ${motion}`;
 	}
 </script>
 
@@ -4260,6 +4553,19 @@
 			onpointerup={onStagePointerUp}
 			onpointercancel={onStagePointerUp}
 		>
+			<!-- Dissolve: the outgoing clip's tail fades out under the live frame. -->
+			{#if stageDissolve && mediaUrl}
+				<video
+					src={mediaUrl}
+					bind:this={tailVideoEl}
+					muted
+					playsinline
+					preload="auto"
+					class="pointer-events-none absolute inset-0 size-full object-cover"
+					style="filter: {lookCss}; opacity: {1 - stageDissolve.coverage}"
+					aria-hidden="true"
+				></video>
+			{/if}
 			<!-- Media layer -->
 			{#if mediaUrl && mediaKind === 'video'}
 				<video
@@ -4395,7 +4701,7 @@
 							type="button"
 							onclick={() => removeLayer(layer.id)}
 							aria-label="Delete sticker"
-							class="absolute z-20 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-warm-500 text-white shadow-lg active:scale-90"
+							class="absolute z-20 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[var(--brand-fill)] text-white shadow-lg active:scale-90"
 							style="left:calc({layer.x * 100}% + {((layer.size * (layer.aspect || 1)) / 2) *
 								100}cqh); top:calc({layer.y * 100}% - {(layer.size / 2) * 100}cqh);"
 						>
@@ -4404,6 +4710,25 @@
 					{/if}
 				{/if}
 			{/each}
+
+			<!-- Crop guides: the centred 4:5 / 1:1 windows a feed re-frame keeps.
+			     DOM-only and pointer-transparent — they never reach the export. -->
+			{#if showCropGuides && mediaUrl}
+				<div class="pointer-events-none absolute inset-0 z-[5]" aria-hidden="true">
+					{#each cropGuideRects as guide (guide.id)}
+						<div
+							class="absolute border border-dashed border-white/75"
+							style="left:{guide.left * 100}%; top:{guide.top * 100}%; width:{guide.width *
+								100}%; height:{guide.height * 100}%; box-shadow: 0 0 0 9999px rgba(0,0,0,0.28);"
+						>
+							<span
+								class="absolute -top-4 left-1 rounded-sm bg-black/70 px-1 py-px text-[9px] font-bold text-white"
+								>{guide.label}</span
+							>
+						</div>
+					{/each}
+				</div>
+			{/if}
 
 			<!-- Overlay layer (draggable captions / text / stickers) — timing
 			     windows gate the stage exactly like the export (`overlayVisibleAt`):
@@ -4435,15 +4760,31 @@
 								type="button"
 								onclick={() => removeOverlay(o.id)}
 								aria-label="Delete overlay"
-								class="absolute top-[-2.5] right-[-2.5] z-20 grid size-6 place-items-center rounded-full bg-warm-500 text-white shadow-lg active:scale-90"
+								class="absolute top-[-2.5] right-[-2.5] z-20 grid size-6 place-items-center rounded-full bg-[var(--brand-fill)] text-white shadow-lg active:scale-90"
 							>
 								<Icon name="i-lucide-x" class="size-3.5" />
 							</button>
 						{/if}
-						{o.caps ? o.text.toUpperCase() : o.text}
+						{#if o.karaoke}
+							<MemeKaraokeText
+								overlay={o}
+								text={o.caps ? o.text.toUpperCase() : o.text}
+								atMs={Math.round(currentTime * 1000)}
+							/>
+						{:else}
+							{o.caps ? o.text.toUpperCase() : o.text}
+						{/if}
 					</div>
 				{/if}
 			{/each}
+
+			{#if stageDip.coverage > 0}
+				<div
+					class="pointer-events-none absolute inset-0 z-20"
+					style="background:{stageDip.color};opacity:{stageDip.coverage}"
+					aria-hidden="true"
+				></div>
+			{/if}
 
 			<!-- AI proposal preview: ghost captions, never exported. -->
 			{#each aiPreviewOverlays as o (o.id)}
@@ -4492,7 +4833,7 @@
 						aria-selected={mode === m.key}
 						onclick={() => setMode(m.key)}
 						class="rounded-full px-3 py-1.5 text-[12px] font-semibold transition {mode === m.key
-							? 'bg-warm-500 text-white shadow-lg shadow-warm-500/30'
+							? 'bg-[var(--brand-fill)] text-white shadow-lg shadow-warm-500/30'
 							: 'text-white/55'}"
 					>
 						{m.label}
@@ -4524,7 +4865,7 @@
 					onclick={() => openPanel('publish')}
 					aria-label="Publish to Nostr"
 					title="Publish"
-					class="grid size-10 shrink-0 place-items-center rounded-full bg-warm-500 text-white shadow-lg shadow-warm-500/30 transition active:scale-95"
+					class="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--brand-fill)] text-white shadow-lg shadow-warm-500/30 transition active:scale-95"
 				>
 					<Icon name="i-lucide-send" class="size-4.5" />
 				</button>
@@ -4559,7 +4900,7 @@
 					<button
 						type="button"
 						onclick={toggleSelectMode}
-						class="rounded-full bg-warm-500 px-2.5 py-1.5 text-[11px] font-bold text-white transition active:scale-95"
+						class="rounded-full bg-[var(--brand-fill)] px-2.5 py-1.5 text-[11px] font-bold text-white transition active:scale-95"
 					>
 						Done
 					</button>
@@ -4567,9 +4908,13 @@
 			</div>
 		{/if}
 
-		<!-- Right quick tools -->
+		<!-- Right quick tools. Centered in the space BELOW the top bar: the rail
+		     is ~574px tall, so a plain 50% centre put its first button over the
+		     Publish control on phone heights (390×844 with a video loaded left
+		     Publish unreachable). Capping the height keeps the rail scrollable
+		     when a short canvas can't fit every tool. -->
 		<div
-			class="absolute top-1/2 right-2 z-30 flex max-h-[70vh] -translate-y-1/2 scrollbar-none flex-col gap-2.5 overflow-y-auto pb-1"
+			class="absolute top-[calc(50%+2rem)] right-2 z-30 flex max-h-[calc(100%-4rem)] -translate-y-1/2 scrollbar-none flex-col gap-2.5 overflow-y-auto pb-1"
 		>
 			<button
 				type="button"
@@ -4597,7 +4942,7 @@
 					<span class="mt-0.5 text-[8px] font-bold">{tool.label}</span>
 					{#if tool.id === 'drafts' && memeSlots.list.length}
 						<span
-							class="absolute -top-1 -right-1 grid size-4.5 place-items-center rounded-full bg-warm-500 text-[9px] font-bold text-white"
+							class="absolute -top-1 -right-1 grid size-4.5 place-items-center rounded-full bg-[var(--brand-fill)] text-[9px] font-bold text-white"
 							aria-hidden="true"
 						>
 							{memeSlots.list.length}
@@ -5112,7 +5457,7 @@
 				type="button"
 				onclick={addMemePair}
 				disabled={!memeTop.trim() && !memeBottom.trim()}
-				class="w-full rounded-full bg-warm-500 py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
+				class="w-full rounded-full bg-[var(--brand-fill)] py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
 			>
 				Add to canvas
 			</button>
@@ -5130,7 +5475,7 @@
 				type="button"
 				onclick={addFreeText}
 				disabled={!freeText.trim()}
-				class="w-full rounded-full bg-warm-500 py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
+				class="w-full rounded-full bg-[var(--brand-fill)] py-3 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-40"
 			>
 				Add text
 			</button>
@@ -5385,6 +5730,50 @@
 						class="accent-warm-500"
 					/>
 				</label>
+				<label class="flex items-center gap-2">
+					<span class="w-16 shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
+						Spacing
+					</span>
+					<input
+						type="range"
+						min="0.85"
+						max="1.8"
+						step="0.02"
+						value={editing.lineHeight ?? DEFAULT_LINE_HEIGHT}
+						oninput={(e) => patchOverlay(editing.id, { lineHeight: Number(e.currentTarget.value) })}
+						aria-label="Line spacing"
+						aria-valuetext={`${(editing.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×`}
+						class="min-w-0 flex-1 accent-warm-500"
+					/>
+					<span
+						class="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--ui-text-muted)] tabular-nums"
+					>
+						{(editing.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}×
+					</span>
+				</label>
+
+				<!-- One-tap looks (same list as the desktop caption row). Style
+				     only: placement, text and timing survive a preset. -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Style
+					</p>
+					<div class="flex gap-1.5" role="group" aria-label="Caption style presets">
+						{#each CAPTION_PRESETS as preset (preset.id)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, captionPresetPatch(preset, editing))}
+								title={preset.hint}
+								aria-label={`Apply ${preset.label} style`}
+								class="flex-1 rounded-full bg-[var(--ui-bg-accented)] px-1.5 py-2 text-[11.5px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
+							>
+								{preset.label}
+							</button>
+						{/each}
+					</div>
+				</div>
 
 				<!-- Placement presets (shared safe-area slots). Dragging on the
 				     stage still does the fine work; this is the one-tap start. -->
@@ -5403,12 +5792,94 @@
 								class="flex-1 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {Math.abs(
 									editing.y - preset.y
 								) < 0.04
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{preset.label}
 							</button>
 						{/each}
+					</div>
+				</div>
+
+				<!-- Static rotation about the block centre (canvas + stage agree). -->
+				<div>
+					<div class="mb-1.5 flex items-baseline justify-between gap-2">
+						<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+							Rotate
+						</p>
+						<span class="font-mono text-[10.5px] text-[var(--ui-text-muted)] tabular-nums">
+							{editing.rotation ?? 0}°
+						</span>
+					</div>
+					<div class="flex items-center gap-2" role="group" aria-label="Caption rotation">
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { rotation: (editing.rotation ?? 0) - 15 })}
+							disabled={(editing.rotation ?? 0) <= -180}
+							aria-label="Rotate 15 degrees counter-clockwise"
+							class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)] transition active:scale-90 disabled:opacity-40"
+						>
+							<Icon name="i-lucide-rotate-ccw" class="size-4" />
+						</button>
+						<input
+							type="range"
+							min="-180"
+							max="180"
+							step="1"
+							value={editing.rotation ?? 0}
+							oninput={(e) => patchOverlay(editing.id, { rotation: Number(e.currentTarget.value) })}
+							aria-label="Caption rotation degrees"
+							class="min-w-0 flex-1 accent-warm-500"
+						/>
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { rotation: (editing.rotation ?? 0) + 15 })}
+							disabled={(editing.rotation ?? 0) >= 180}
+							aria-label="Rotate 15 degrees clockwise"
+							class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)] transition active:scale-90 disabled:opacity-40"
+						>
+							<Icon name="i-lucide-rotate-cw" class="size-4" />
+						</button>
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { rotation: 0 })}
+							disabled={!(editing.rotation ?? 0)}
+							aria-label="Reset caption rotation"
+							class="shrink-0 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ui-text)] transition active:scale-95 disabled:opacity-40"
+						>
+							0°
+						</button>
+					</div>
+				</div>
+
+				<!-- Mirror (novelty lettering) about the same anchor. -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Mirror
+					</p>
+					<div class="flex gap-2" role="group" aria-label="Caption mirror">
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { flipH: !editing.flipH })}
+							aria-pressed={!!editing.flipH}
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {editing.flipH
+								? 'bg-[var(--brand-fill)] text-white'
+								: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+						>
+							<Icon name="i-lucide-flip-horizontal" class="size-3.5" /> Horizontal
+						</button>
+						<button
+							type="button"
+							onclick={() => patchOverlay(editing.id, { flipV: !editing.flipV })}
+							aria-pressed={!!editing.flipV}
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {editing.flipV
+								? 'bg-[var(--brand-fill)] text-white'
+								: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+						>
+							<Icon name="i-lucide-flip-vertical" class="size-3.5" /> Vertical
+						</button>
 					</div>
 				</div>
 
@@ -5428,7 +5899,7 @@
 								aria-label={`Align ${value}`}
 								class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {(editing.align ??
 									'center') === value
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								<Icon name={`i-lucide-align-${value}`} class="size-3.5" />
@@ -5444,7 +5915,7 @@
 						type="button"
 						onclick={() => patchOverlay(editing.id, { stroke: !editing.stroke })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.stroke
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						Outline
@@ -5453,7 +5924,7 @@
 						type="button"
 						onclick={() => patchOverlay(editing.id, { bar: !editing.bar })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold transition {editing.bar
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						Bar
@@ -5462,11 +5933,93 @@
 						type="button"
 						onclick={() => patchOverlay(editing.id, { caps: !editing.caps })}
 						class="flex-1 rounded-full py-2 text-[12px] font-bold uppercase transition {editing.caps
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						caps
 					</button>
+				</div>
+
+				<!-- Karaoke: words light up one at a time across the caption's
+					     window. Mobile has no caption timing UI, so switching it on
+					     starts the window at the playhead and paces it by word count. -->
+				<div>
+					<button
+						type="button"
+						onclick={() => {
+							if (editing.karaoke) {
+								patchOverlay(editing.id, { karaoke: false });
+								return;
+							}
+							patchOverlay(editing.id, {
+								karaoke: true,
+								...suggestedKaraokeWindow(
+									editing.text,
+									editing.startMs ?? Math.round(currentTime * 1000),
+									editing.endMs
+								)
+							});
+						}}
+						aria-pressed={!!editing.karaoke}
+						aria-label="Karaoke captions"
+						class="w-full rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {editing.karaoke
+							? 'bg-[var(--brand-fill)] text-white'
+							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+					>
+						Karaoke words
+					</button>
+					{#if editing.karaoke}
+						<div class="mt-2 flex items-center gap-2">
+							<span class="text-[10.5px] font-bold text-[var(--ui-text-muted)]">Sung</span>
+							{#each KARAOKE_COLORS as color (color)}
+								<button
+									type="button"
+									onclick={() => patchOverlay(editing.id, { karaokeColor: color })}
+									aria-pressed={(editing.karaokeColor ?? DEFAULT_KARAOKE_COLOR) === color}
+									aria-label={`Karaoke highlight ${color}`}
+									class="size-6 rounded-full border border-black/20 transition active:scale-90 {(editing.karaokeColor ??
+										DEFAULT_KARAOKE_COLOR) === color
+										? 'ring-2 ring-warm-500 ring-offset-2 ring-offset-[var(--ui-bg)]'
+										: ''}"
+									style={`background:${color}`}
+								></button>
+							{/each}
+							<span class="ml-auto text-[9.5px] font-semibold text-[var(--ui-text-muted)]">
+								{editing.startMs !== undefined
+									? `${(editing.startMs / 1000).toFixed(1)}–${editing.endMs !== undefined ? (editing.endMs / 1000).toFixed(1) : 'end'}s`
+									: 'set a window'}
+							</span>
+						</div>
+					{/if}
+				</div>
+
+				<!-- Motion: the same entrance/loop effects the desktop caption row
+					     offers (pop / fade / shake / spin). The renderer and the stage
+				     already animate `overlay.fx`; mobile simply had no way to pick
+				     one, so every caption it made was static. -->
+				<div>
+					<p
+						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
+					>
+						Motion
+					</p>
+					<div class="flex flex-wrap gap-1.5" role="group" aria-label="Caption motion">
+						{#each MEME_FX_OPTIONS as option (option.id)}
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, { fx: option.id })}
+								aria-pressed={(editing.fx ?? 'none') === option.id}
+								title={option.hint}
+								class="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-bold transition active:scale-95 {(editing.fx ??
+									'none') === option.id
+									? 'bg-[var(--brand-fill)] text-white'
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+							>
+								<Icon name={option.icon} class="size-3.5" />
+								{option.label}
+							</button>
+						{/each}
+					</div>
 				</div>
 
 				<!-- Strength knobs (export parity): the outline width and bar
@@ -5500,6 +6053,31 @@
 								</span>
 							</label>
 						{/if}
+						<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Outline colour">
+							<button
+								type="button"
+								onclick={() => patchOverlay(editing.id, { strokeColor: undefined })}
+								aria-pressed={!editing.strokeColor}
+								class="rounded-full px-2 py-0.5 text-[10px] font-bold transition {!editing.strokeColor
+									? 'bg-[var(--brand-fill)] text-white'
+									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+							>
+								Auto
+							</button>
+							{#each MEME_COLORS as color (color)}
+								<button
+									type="button"
+									onclick={() => patchOverlay(editing.id, { strokeColor: color })}
+									aria-pressed={editing.strokeColor === color}
+									aria-label={`Outline colour ${color}`}
+									class="size-5 rounded-full border border-black/20 transition active:scale-90 {editing.strokeColor ===
+									color
+										? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+										: ''}"
+									style={`background:${color}`}
+								></button>
+							{/each}
+						</div>
 						{#if editing.bar}
 							<label class="flex items-center gap-2">
 								<span class="w-16 shrink-0 text-[10.5px] font-bold text-[var(--ui-text-muted)]">
@@ -5523,6 +6101,31 @@
 									{Math.round((editing.barOpacity ?? DEFAULT_BAR_OPACITY) * 100)}%
 								</span>
 							</label>
+							<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Bar colour">
+								<button
+									type="button"
+									onclick={() => patchOverlay(editing.id, { barColor: undefined })}
+									aria-pressed={!editing.barColor}
+									class="rounded-full px-2 py-0.5 text-[10px] font-bold transition {!editing.barColor
+										? 'bg-[var(--brand-fill)] text-white'
+										: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+								>
+									Auto
+								</button>
+								{#each MEME_COLORS as color (color)}
+									<button
+										type="button"
+										onclick={() => patchOverlay(editing.id, { barColor: color })}
+										aria-pressed={editing.barColor === color}
+										aria-label={`Bar colour ${color}`}
+										class="size-5 rounded-full border border-black/20 transition active:scale-90 {editing.barColor ===
+										color
+											? 'ring-2 ring-warm-500 ring-offset-1 ring-offset-[var(--ui-bg-muted)]'
+											: ''}"
+										style={`background:${color}`}
+									></button>
+								{/each}
+							</div>
 						{/if}
 					</div>
 				{/if}
@@ -5582,6 +6185,46 @@
 						{/if}
 					</div>
 				{/if}
+				<!-- Look clipboard (desktop ⌥⌘C/⌥⌘V parity) + "make them all match".
+				     Only appearance travels; each caption keeps its text, place and
+				     window. -->
+				<div class="mt-1 flex gap-2">
+					<button
+						type="button"
+						onclick={() => {
+							captionStyleClipboard = captionStyleOf(editing);
+							toasts.info('Caption look copied');
+						}}
+						class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98]"
+					>
+						Copy look
+					</button>
+					<button
+						type="button"
+						onclick={() => {
+							if (!captionStyleClipboard) return;
+							patchOverlay(editing.id, ensureKaraokeWindow(editing, { ...captionStyleClipboard }));
+						}}
+						disabled={!captionStyleClipboard}
+						class="flex-1 rounded-full bg-[var(--ui-bg-accented)] py-2.5 text-[12px] font-bold text-[var(--ui-text)] transition active:scale-[0.98] disabled:opacity-40"
+					>
+						Paste look
+					</button>
+					<button
+						type="button"
+						onclick={() => {
+							const next = applyStyleToAll(overlays, editing.id);
+							if (next === overlays) return;
+							overlays = next;
+							toasts.success('Look applied to every caption');
+						}}
+						disabled={overlays.length < 2}
+						aria-label="Apply this look to all captions"
+						class="flex-1 rounded-full bg-warm-500/15 py-2.5 text-[12px] font-bold text-[var(--brand-text)] transition active:scale-[0.98] disabled:opacity-40"
+					>
+						All captions
+					</button>
+				</div>
 				<div class="mt-1 flex gap-2">
 					<button
 						type="button"
@@ -5603,7 +6246,7 @@
 					<button
 						type="button"
 						onclick={closeSheet}
-						class="flex-1 rounded-full bg-warm-500 py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
+						class="flex-1 rounded-full bg-[var(--brand-fill)] py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
 					>
 						Done
 					</button>
@@ -5664,7 +6307,7 @@
 						onclick={() => patchLayer(id, { flipH: !layerEditing.flipH })}
 						aria-pressed={layerEditing.flipH ?? false}
 						class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[12px] font-bold transition {layerEditing.flipH
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						<Icon name="i-lucide-flip-horizontal" class="size-4" />Flip H
@@ -5674,7 +6317,7 @@
 						onclick={() => patchLayer(id, { flipV: !layerEditing.flipV })}
 						aria-pressed={layerEditing.flipV ?? false}
 						class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[12px] font-bold transition {layerEditing.flipV
-							? 'bg-warm-500 text-white'
+							? 'bg-[var(--brand-fill)] text-white'
 							: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 					>
 						<Icon name="i-lucide-flip-vertical" class="size-4" />Flip V
@@ -5719,7 +6362,7 @@
 				{#if !layerAssets.isAnimatedSource(layerEditing.src)}
 					<div class="rounded-xl bg-[var(--ui-bg-muted)] p-2.5">
 						<div class="flex items-center gap-2">
-							<Icon name="i-lucide-wand-2" class="size-4 shrink-0 text-warm-600" />
+							<Icon name="i-lucide-wand-2" class="size-4 shrink-0 text-[var(--brand-text)]" />
 							<span
 								class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 							>
@@ -5736,7 +6379,7 @@
 								}}
 								aria-pressed={!!layerEditing.bg}
 								class="ml-auto rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {layerEditing.bg
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{layerEditing.bg ? 'Removed' : 'Remove'}
@@ -5784,7 +6427,7 @@
 								aria-pressed={erasingLayerId === id}
 								class="rounded-full px-2.5 py-1 text-[10.5px] font-bold transition {erasingLayerId ===
 								id
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{erasingLayerId === id ? 'Erasing…' : 'Erase edges'}
@@ -5829,7 +6472,7 @@
 								<button
 									type="button"
 									onclick={stopLayerErase}
-									class="ml-auto rounded-full bg-warm-500 px-2.5 py-1 text-[10.5px] font-bold text-white"
+									class="ml-auto rounded-full bg-[var(--brand-fill)] px-2.5 py-1 text-[10.5px] font-bold text-white"
 								>
 									Done
 								</button>
@@ -5918,7 +6561,7 @@
 					<button
 						type="button"
 						onclick={closeSheet}
-						class="flex-1 rounded-full bg-warm-500 py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
+						class="flex-1 rounded-full bg-[var(--brand-fill)] py-3 text-[13px] font-bold text-white transition active:scale-[0.98]"
 					>
 						Done
 					</button>
@@ -5937,7 +6580,7 @@
 		{#if duration > 0}
 			<div class="flex flex-col gap-4">
 				<p
-					class="text-center font-mono text-[13px] text-warm-600 tabular-nums"
+					class="text-center font-mono text-[13px] text-[var(--brand-text)] tabular-nums"
 					title="In / out timecode at {exportSettings.fps}fps"
 				>
 					{formatTimecode(trimStart, exportSettings.fps)} —
@@ -5972,6 +6615,12 @@
 										{index + 1} · {clip.startSec.toFixed(1)}–{clip.endSec.toFixed(1)}s
 										{#if clipFreezeSec(clip) > 0}
 											<span class="ml-1 opacity-80">❄{clipFreezeSec(clip)}s</span>
+										{/if}
+										{#if clipDipSec(clip) > 0}
+											<span class="ml-1 opacity-80">◐{clipDipSec(clip)}s</span>
+										{/if}
+										{#if clipDissolveSec(clip) > 0}
+											<span class="ml-1 opacity-80">⇄{clipDissolveSec(clip)}s</span>
 										{/if}
 									</button>
 								{/each}
@@ -6034,6 +6683,75 @@
 										</button>
 									{/each}
 								</div>
+								<!-- Transition into this clip: overlaps the picture, so the
+								     export length above never changes. -->
+								{#if selectedClipIsFirst}
+									<p class="mt-1.5 text-[10px] leading-snug text-[var(--ui-text-muted)]">
+										This is the first clip — dips and dissolves need a clip before it.
+									</p>
+								{:else}
+									<div class="mt-1.5 flex items-center gap-1">
+										<span
+											class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+										>
+											<Icon name="i-lucide-circle-dot" class="size-3" /> Dip
+										</span>
+										{#each [0, 0.3, 0.5, 1] as step (step)}
+											<button
+												type="button"
+												onclick={() =>
+													setClipDip(step, selectedClip?.dipTo === 'white' ? 'white' : 'black')}
+												aria-pressed={clipDipSec(selectedClip) === step}
+												aria-label={step === 0 ? 'No dip' : `Dip ${step} seconds`}
+												class="flex-1 rounded-lg py-1.5 text-[10.5px] font-bold transition active:scale-95 {clipDipSec(
+													selectedClip
+												) === step
+													? 'bg-violet-500 text-[var(--ui-text)]'
+													: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+											>
+												{step === 0 ? 'Off' : `${step}s`}
+											</button>
+										{/each}
+										<button
+											type="button"
+											onclick={() =>
+												setClipDip(
+													clipDipSec(selectedClip) || 0.5,
+													selectedClip?.dipTo === 'white' ? 'black' : 'white'
+												)}
+											aria-pressed={selectedClip?.dipTo === 'white'}
+											aria-label="Dip to white"
+											class="rounded-lg px-2 py-1.5 text-[10.5px] font-bold transition active:scale-95 {selectedClip?.dipTo ===
+											'white'
+												? 'bg-white text-black'
+												: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+										>
+											W
+										</button>
+									</div>
+									<div class="mt-1.5 flex items-center gap-1">
+										<span
+											class="flex items-center gap-1 text-[10px] font-bold text-[var(--ui-text-muted)]"
+										>
+											<Icon name="i-lucide-shuffle" class="size-3" /> Dissolve
+										</span>
+										{#each [0, 0.3, 0.5, 1] as step (step)}
+											<button
+												type="button"
+												onclick={() => setClipDissolve(step)}
+												aria-pressed={clipDissolveSec(selectedClip) === step}
+												aria-label={step === 0 ? 'No dissolve' : `Dissolve ${step} seconds`}
+												class="flex-1 rounded-lg py-1.5 text-[10.5px] font-bold transition active:scale-95 {clipDissolveSec(
+													selectedClip
+												) === step
+													? 'bg-violet-500 text-[var(--ui-text)]'
+													: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
+											>
+												{step === 0 ? 'Off' : `${step}s`}
+											</button>
+										{/each}
+									</div>
+								{/if}
 							{/if}
 							<button
 								type="button"
@@ -6170,7 +6888,7 @@
 								}}
 								class="flex-1 rounded-lg py-2 text-[12px] font-bold transition {playbackRate ===
 								rate
-									? 'bg-warm-500 text-white'
+									? 'bg-[var(--brand-fill)] text-white'
 									: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)]'}"
 							>
 								{rate}×
@@ -6281,6 +6999,9 @@
 						onclick={() => {
 							snapshot();
 							adjust = { ...DEFAULT_ADJUST };
+							musicSoundId = null;
+							musicGain = DEFAULT_BED_GAIN;
+							musicLoop = true;
 						}}
 						class="rounded-full bg-[var(--ui-bg-accented)] px-2 py-0.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition active:scale-95"
 					>
@@ -6322,7 +7043,7 @@
 			<button
 				type="button"
 				onclick={() => soundIO.stopPreview()}
-				class="self-start rounded-full border border-[var(--ui-border-muted)] px-3 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:border-warm-500/60 hover:text-warm-600"
+				class="self-start rounded-full border border-[var(--ui-border-muted)] px-3 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:border-warm-500/60 hover:text-[var(--brand-text)]"
 			>
 				<Icon name="i-lucide-square" class="mr-1 inline size-3" /> Stop sound preview
 			</button>
@@ -6436,7 +7157,7 @@
 			<!-- Saved library sounds (shared store — the /more/sounds page writes
 			     here): tap = audition + stage a custom cue, mixed into exports
 			     through the same library decoder the desktop uses. -->
-			{#if soundLibrary.list.length}
+			{#if soundLibrary.list.length && (!soundMatches || soundMatches.library.length)}
 				<div>
 					<p
 						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
@@ -6444,7 +7165,7 @@
 						Your sounds · {soundLibrary.list.length}
 					</p>
 					<div class="flex flex-col gap-1.5">
-						{#each soundLibrary.list as sound (sound.id)}
+						{#each soundMatches ? soundMatches.library : soundLibrary.list as sound (sound.id)}
 							<button
 								type="button"
 								onclick={() => {
@@ -6470,6 +7191,72 @@
 					</div>
 				</div>
 			{/if}
+
+			<!-- Voiceover: the desktop sound dialog has had a mic since V1, mobile
+			     had no recording path at all. Records through the shared store, so
+			     the take lands in "Your sounds" and one tap stages it as a cue. -->
+			{#if soundIO.micSupported}
+				<div
+					class="rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-2.5"
+				>
+					<div class="flex items-center gap-2">
+						<button
+							type="button"
+							onclick={() => void soundIO.toggleMic('Voiceover')}
+							aria-pressed={soundIO.recording}
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-bold transition active:scale-[0.98] {soundIO.recording
+								? 'bg-red-500/90 text-white'
+								: 'bg-[var(--brand-fill)] text-white'}"
+						>
+							<Icon
+								name={soundIO.recording ? 'i-lucide-square' : 'i-lucide-mic'}
+								class="size-3.5"
+							/>
+							{soundIO.recording ? 'Stop recording' : 'Record voiceover'}
+						</button>
+						{#if soundIO.recording}
+							<span
+								class="shrink-0 font-mono text-[11px] font-bold text-[var(--ui-text)] tabular-nums"
+								aria-live="polite"
+							>
+								{soundIO.recordingElapsedSec.toFixed(1)}s
+							</span>
+							<button
+								type="button"
+								onclick={() => soundIO.pauseResumeMic()}
+								aria-label={soundIO.recordingPaused ? 'Resume recording' : 'Pause recording'}
+								class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--ui-bg-accented)] text-[var(--ui-text)]"
+							>
+								<Icon
+									name={soundIO.recordingPaused ? 'i-lucide-play' : 'i-lucide-pause'}
+									class="size-3.5"
+								/>
+							</button>
+						{/if}
+					</div>
+					<p class="mt-1.5 text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
+						{#if soundIO.micDenied}
+							Microphone access was blocked — allow it in the browser, or import an audio file
+							below.
+						{:else}
+							The take lands in “Your sounds” — tap it to drop the voiceover at the playhead.
+						{/if}
+					</p>
+				</div>
+			{/if}
+
+			<!-- Background music: one saved sound looped under everything. -->
+			<MusicBedRow
+				soundId={musicSoundId}
+				gain={musicGain}
+				loop={musicLoop}
+				onChange={(patch) => {
+					snapshot();
+					if (patch.soundId !== undefined) musicSoundId = patch.soundId;
+					if (patch.gain !== undefined) musicGain = patch.gain;
+					if (patch.loop !== undefined) musicLoop = patch.loop;
+				}}
+			/>
 
 			<!-- Import from device (desktop `soundIO.importFile` parity): hidden
 		     input + full-width tile; the store handles size gates, duration
@@ -6501,8 +7288,37 @@
 				<Icon name="i-lucide-plus" class="size-4 shrink-0 text-[var(--ui-text-muted)]" />
 			</button>
 
+			<!-- Search: 31 synth sounds + a personal library is too much to scan
+			     on a phone, so the sheet filters like the desktop picker. -->
+			<label class="flex items-center gap-2 rounded-full bg-[var(--ui-bg-muted)] px-3 py-2">
+				<Icon name="i-lucide-search" class="size-3.5 shrink-0 text-[var(--ui-text-muted)]" />
+				<input
+					type="search"
+					bind:value={soundQuery}
+					placeholder="Search sounds"
+					aria-label="Search sounds"
+					class="min-w-0 flex-1 bg-transparent text-[12.5px] text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
+				/>
+				{#if soundQuery}
+					<button
+						type="button"
+						onclick={() => (soundQuery = '')}
+						aria-label="Clear sound search"
+						class="grid size-5 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)]"
+					>
+						<Icon name="i-lucide-x" class="size-3.5" />
+					</button>
+				{/if}
+			</label>
+
+			{#if soundMatches && !soundMatches.buckets.length && !soundMatches.library.length}
+				<p class="py-4 text-center text-[12px] text-[var(--ui-text-muted)]">
+					No sounds match “{soundQuery.trim()}”.
+				</p>
+			{/if}
+
 			<!-- Sound pads by vibe -->
-			{#each SFX_BUCKETS as bucket (bucket.id)}
+			{#each soundMatches ? soundMatches.buckets : SFX_BUCKETS as bucket (bucket.id)}
 				<div>
 					<p
 						class="mb-1.5 text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
@@ -6538,7 +7354,7 @@
 				onclick={() => (gifPickAsLayer = false)}
 				aria-pressed={!gifPickAsLayer}
 				class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {!gifPickAsLayer
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'text-[var(--ui-text-muted)]'}"
 			>
 				As base
@@ -6548,7 +7364,7 @@
 				onclick={() => (gifPickAsLayer = true)}
 				aria-pressed={gifPickAsLayer}
 				class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {gifPickAsLayer
-					? 'bg-warm-500 text-white'
+					? 'bg-[var(--brand-fill)] text-white'
 					: 'text-[var(--ui-text-muted)]'}"
 			>
 				As sticker
@@ -6807,7 +7623,7 @@
 						type="button"
 						onclick={saveCurrentTemplate}
 						disabled={!overlays.length}
-						class="h-10 shrink-0 rounded-full bg-warm-500 px-4 text-[12.5px] font-bold text-white transition active:scale-95 disabled:opacity-40"
+						class="h-10 shrink-0 rounded-full bg-[var(--brand-fill)] px-4 text-[12.5px] font-bold text-white transition active:scale-95 disabled:opacity-40"
 					>
 						Save
 					</button>
@@ -6888,7 +7704,7 @@
 							title="{tpl.label} — {tpl.hint}"
 							class="flex flex-col items-center gap-1 rounded-lg bg-[var(--ui-bg-accented)] px-1 py-2.5 transition active:scale-90"
 						>
-							<Icon name={tpl.icon} class="size-5 text-warm-600" />
+							<Icon name={tpl.icon} class="size-5 text-[var(--brand-text)]" />
 							<span class="text-[9.5px] leading-tight font-bold text-[var(--ui-text)]"
 								>{tpl.label}</span
 							>
@@ -6910,7 +7726,7 @@
 							onclick={() => templateMarketplace.setCategory(cat.id)}
 							class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition {templateMarketplace.activeCategory ===
 							cat.id
-								? 'bg-primary-500/25 text-primary-400'
+								? 'bg-[var(--accent-fill)] text-white'
 								: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)]'}"
 						>
 							<Icon name={cat.icon} class="size-3.5" />
@@ -7037,11 +7853,52 @@
 								></span>
 							</span>
 							<span class="text-[11.5px] font-bold">{board.label}</span>
-							<span class="text-center text-[9px] leading-tight text-[var(--ui-text-muted)]"
+							<span class="text-center text-[9px] leading-tight text-[var(--ui-text)]"
 								>{board.hint}</span
 							>
 						</button>
 					{/each}
+				</div>
+			</div>
+
+			<div>
+				<div class="flex items-center justify-between gap-2">
+					<div class="min-w-0">
+						<p class="text-[11px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase">
+							Crop guides
+						</p>
+						<p class="mt-0.5 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
+							See what a 4:5 feed and 1:1 crop keep before publishing.
+							{#if captionsOutsideFeed}
+								<span class="font-bold text-[var(--tone-warning-text)]">
+									{captionsOutsideFeed} caption{captionsOutsideFeed === 1 ? '' : 's'} would be cut.
+								</span>
+							{/if}
+						</p>
+					</div>
+					<button
+						type="button"
+						role="switch"
+						aria-checked={showCropGuides}
+						aria-label="Show crop guides"
+						onclick={() => {
+							showCropGuides = !showCropGuides;
+							try {
+								localStorage.setItem(CROP_GUIDES_KEY, showCropGuides ? '1' : '0');
+							} catch {
+								/* prefs are best-effort */
+							}
+						}}
+						class="inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition {showCropGuides
+							? 'justify-end bg-warm-500'
+							: 'justify-start bg-[var(--ui-bg-accented)]'}"
+					>
+						<span
+							class="size-5 rounded-full shadow-sm {showCropGuides
+								? 'bg-white'
+								: 'bg-[var(--ui-bg-elevated)] ring-1 ring-[var(--ui-border-accented)]'}"
+						></span>
+					</button>
 				</div>
 			</div>
 
@@ -7255,7 +8112,7 @@
 			<button
 				type="button"
 				onclick={closeSheet}
-				class="w-full rounded-full bg-warm-500 py-3 text-[14px] font-bold text-white transition active:scale-[0.98]"
+				class="w-full rounded-full bg-[var(--brand-fill)] py-3 text-[14px] font-bold text-white transition active:scale-[0.98]"
 			>
 				{drawActive ? 'Done — keep drawing' : 'Done'}
 			</button>
@@ -7323,11 +8180,11 @@
 									<span
 										class="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-[var(--ui-bg-muted)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ui-text)]"
 									>
-										<Icon name="i-lucide-zap" class="size-2.5 text-warm-600" /> Draft
+										<Icon name="i-lucide-zap" class="size-2.5 text-[var(--brand-text)]" /> Draft
 									</span>
 									{#if slot.id === resumedSlotId}
 										<span
-											class="absolute top-1 left-1 rounded-full bg-warm-500 px-1.5 py-0.5 text-[9px] font-bold text-white"
+											class="absolute top-1 left-1 rounded-full bg-[var(--brand-fill)] px-1.5 py-0.5 text-[9px] font-bold text-white"
 											>Editing</span
 										>
 									{/if}
@@ -7406,6 +8263,43 @@
 					</div>
 				</div>
 
+				<!-- NIP-31 alt: the burned-in captions are pixels, so this is the
+				     only description a screen reader receives. -->
+				<div class="rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3">
+					<div class="flex items-baseline justify-between gap-2">
+						<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
+							<Icon name="i-lucide-accessibility" class="size-3.5 text-[var(--ui-text-muted)]" />
+							Alt text
+						</span>
+						<span class="font-mono text-[10px] text-[var(--ui-text-muted)]"
+							>{altText.length}/{ALT_MAX_CHARS}</span
+						>
+					</div>
+					<textarea
+						bind:value={altText}
+						maxlength={ALT_MAX_CHARS}
+						rows="2"
+						disabled={publishBusy}
+						placeholder={altSuggestion}
+						aria-label="Alt text (screen reader description)"
+						class="mt-2 w-full resize-none rounded-lg bg-[var(--ui-bg)] px-2 py-1.5 text-[11.5px] leading-relaxed text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
+					></textarea>
+					<div class="mt-1.5 flex items-center justify-between gap-2">
+						<span class="text-[10px] text-[var(--ui-text-muted)]">
+							{altText.trim()
+								? 'Rides the publish as a NIP-31 tag.'
+								: 'Left empty, the suggestion above is published.'}
+						</span>
+						<button
+							type="button"
+							onclick={() => (altText = altSuggestion)}
+							disabled={publishBusy || !altSuggestion || altText.trim() === altSuggestion}
+							class="shrink-0 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10px] font-bold text-[var(--ui-text)] disabled:opacity-40"
+							>Use suggestion</button
+						>
+					</div>
+				</div>
+
 				<!-- Tag pills (nostr t-tags, parsed from the caption). -->
 				<div class="rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3">
 					<div class="mb-2 flex flex-wrap gap-1.5">
@@ -7465,7 +8359,9 @@
 							>
 								<Icon
 									name={option.icon}
-									class="size-4 {active ? 'text-warm-600' : 'text-[var(--ui-text-muted)]'}"
+									class="size-4 {active
+										? 'text-[var(--brand-text)]'
+										: 'text-[var(--ui-text-muted)]'}"
 								/>
 								<span class="text-[11.5px] font-bold">{option.label}</span>
 							</button>
@@ -7529,7 +8425,7 @@
 							class="flex w-full items-center justify-between gap-2 text-left"
 						>
 							<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
-								<Icon name="i-lucide-pickaxe" class="size-3.5 text-warm-600" />
+								<Icon name="i-lucide-pickaxe" class="size-3.5 text-[var(--brand-text)]" />
 								Rare bitz — mine proof-of-work
 							</span>
 							<span
@@ -7619,7 +8515,7 @@
 						class="flex w-full items-center justify-between gap-2 text-left"
 					>
 						<span class="flex items-center gap-1.5 text-[12px] font-bold text-[var(--ui-text)]">
-							<Icon name="i-lucide-git-fork" class="size-3.5 text-warm-600" />
+							<Icon name="i-lucide-git-fork" class="size-3.5 text-[var(--brand-text)]" />
 							Value splits
 							{#if splitRows.length}
 								<span class="font-mono text-[10px] text-[var(--ui-text-muted)]">
@@ -7815,7 +8711,7 @@
 									title={disabled || format.hint}
 									class="flex-1 rounded-full py-1.5 text-[12px] font-bold transition {exportFormat ===
 									format.id
-										? 'bg-warm-500 text-white'
+										? 'bg-[var(--brand-fill)] text-white'
 										: disabled
 											? 'cursor-not-allowed text-[var(--ui-text-muted)]'
 											: 'text-[var(--ui-text-muted)]'} disabled:opacity-40"
@@ -7824,6 +8720,80 @@
 								</button>
 							{/each}
 						</div>
+						{#if mediaKind === 'image'}
+							<div class="mt-1.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Motion</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Still motion">
+									{#each STILL_MOTIONS as motion (motion.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setStillMotion(motion.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.stillMotion === motion.id}
+											title={motion.hint}
+											class="flex-1 rounded-full py-1.5 text-[10.5px] font-bold transition {exportSettings.stillMotion ===
+											motion.id
+												? 'bg-[var(--brand-fill)] text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{motion.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						{#if outputFormatLabel === 'Video'}
+							<!-- Recording settings: the frame rate also defines the playhead's
+							     frame grid, so it belongs next to Export. -->
+							<div class="mt-2.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Frame rate</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Video frame rate">
+									{#each EXPORT_FPS_OPTIONS as fps (fps)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setFps(fps)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.fps === fps}
+											class="flex-1 rounded-full py-1.5 font-mono text-[11px] font-bold transition {exportSettings.fps ===
+											fps
+												? 'bg-[var(--brand-fill)] text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{fps}
+										</button>
+									{/each}
+								</div>
+							</div>
+							<div class="mt-1.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Quality</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Video quality">
+									{#each EXPORT_QUALITY_OPTIONS as option (option.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setQuality(option.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.quality === option.id}
+											title="{option.label} · {option.mbps} Mbps"
+											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.quality ===
+											option.id
+												? 'bg-[var(--brand-fill)] text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{option.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
 						<button
 							type="button"
 							onclick={() => void exportToDevice()}
@@ -7869,6 +8839,14 @@
 						Publishing needs a Nostr key — save the draft or export to device meanwhile.
 					</p>
 				{/if}
+				{#if captionsOutsideFeed > 0}
+					<!-- Same count as the Canvas sheet switch and the desktop footer:
+					     the feed re-frame is decided here, so the warning is here. -->
+					<p class="mb-2 text-[11px] font-bold text-[var(--tone-warning-text)]">
+						{captionsOutsideFeed} caption{captionsOutsideFeed === 1 ? '' : 's'} outside the 4:5 feed crop
+						— {captionsOutsideFeed === 1 ? "it'll" : "they'll"} be cut in feed previews.
+					</p>
+				{/if}
 				<div class="flex gap-2">
 					<button
 						type="button"
@@ -7883,7 +8861,7 @@
 							type="button"
 							onclick={publishNow}
 							disabled={publishBusy || !mediaUrl}
-							class="flex-[2] rounded-full bg-gradient-to-r from-warm-500 to-primary-500 py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-40"
+							class="flex-[2] rounded-full bg-gradient-to-r from-[var(--brand-fill)] to-[var(--accent-fill)] py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-40"
 						>
 							<span class="flex items-center justify-center gap-2">
 								<Icon name="i-lucide-send" class="size-4" />
@@ -7893,7 +8871,7 @@
 					{:else}
 						<a
 							href="/welcome"
-							class="flex flex-[2] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-warm-500 to-primary-500 py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98]"
+							class="flex flex-[2] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[var(--brand-fill)] to-[var(--accent-fill)] py-3 text-[14px] font-bold text-white shadow-lg transition active:scale-[0.98]"
 						>
 							<Icon name="i-lucide-log-in" class="size-4" />
 							Sign in to publish
@@ -7925,7 +8903,7 @@
 				<button
 					type="button"
 					onclick={finishPublish}
-					class="rounded-full bg-warm-500 px-8 py-3 text-[14px] font-bold text-white"
+					class="rounded-full bg-[var(--brand-fill)] px-8 py-3 text-[14px] font-bold text-white"
 				>
 					Done
 				</button>
@@ -7966,7 +8944,7 @@
 					<button
 						type="button"
 						onclick={publishNow}
-						class="rounded-full bg-warm-500 px-5 py-2.5 text-[13px] font-bold text-white"
+						class="rounded-full bg-[var(--brand-fill)] px-5 py-2.5 text-[13px] font-bold text-white"
 					>
 						Retry
 					</button>

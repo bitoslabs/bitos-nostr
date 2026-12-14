@@ -74,7 +74,7 @@
 	}
 
 	const rowActionClass =
-		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600';
+		'grid size-6 shrink-0 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]';
 </script>
 
 <div class="flex flex-col gap-3">
@@ -85,12 +85,16 @@
 		onclick={onNewDraft}
 		class="flex items-center gap-2.5 rounded-xl border border-dashed border-[var(--ui-border-accented)] bg-[var(--ui-bg-muted)] px-3 py-2.5 text-left transition hover:border-warm-500/50 hover:bg-[var(--ui-bg-accented)] active:scale-[0.99] disabled:opacity-40"
 	>
-		<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500">
+		<span
+			class="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+		>
 			<Icon name="i-lucide-plus" class="size-4" />
 		</span>
 		<span class="min-w-0">
 			<span class="block text-[12px] font-bold text-[var(--ui-text)]">New draft</span>
-			<span class="block text-[10.5px] text-[var(--ui-text-muted)]">Clear the canvas and start fresh</span>
+			<span class="block text-[10.5px] text-[var(--ui-text-muted)]"
+				>Clear the canvas and start fresh</span
+			>
 		</span>
 	</button>
 
@@ -106,14 +110,14 @@
 			onkeydown={(e) => {
 				if (e.key === 'Enter') void onSave();
 			}}
-			class="h-9 min-w-0 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 text-[12px] font-semibold outline-none placeholder:font-normal placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500/60 disabled:opacity-40"
+			class="h-9 min-w-0 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 text-[12px] font-semibold outline-none placeholder:font-normal placeholder:text-[var(--ui-text-muted)] focus:border-warm-500/60 disabled:opacity-40"
 		/>
 		<button
 			type="button"
 			onclick={() => void onSave()}
 			disabled={busy || !dirty}
 			title={currentSlotId ? 'Update the current draft' : 'Save this work as a draft'}
-			class="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-warm-500 px-2.5 text-[11.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+			class="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--brand-fill)] px-2.5 text-[11.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
 		>
 			<Icon name="i-lucide-save" class="size-3.5" />
 			{currentSlotId ? 'Update' : 'Save'}
@@ -173,7 +177,7 @@
 									</span>
 									{#if isCurrent}
 										<span
-											class="shrink-0 rounded-full bg-warm-500/15 px-1 py-px text-[9px] font-bold text-warm-600"
+											class="shrink-0 rounded-full bg-warm-500/15 px-1 py-px text-[9px] font-bold text-[var(--brand-text)]"
 										>
 											Editing
 										</span>
@@ -224,7 +228,8 @@
 		</div>
 	{:else}
 		<p class="px-1 py-3 text-[11.5px] leading-snug text-[var(--ui-text-muted)]">
-			No drafts yet — save the current work above, or exit with work on the canvas and it lands here.
+			No drafts yet — save the current work above, or exit with work on the canvas and it lands
+			here.
 		</p>
 	{/if}
 </div>

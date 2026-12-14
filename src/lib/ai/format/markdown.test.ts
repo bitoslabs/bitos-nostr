@@ -54,6 +54,35 @@ describe('parseMarkdown', () => {
 		]);
 	});
 
+	it('renders a pipe table with alignment and inline tokens', () => {
+		expect(parseMarkdown('| Step | Status |\n|:--|--:|\n| a | **b** |')).toEqual([
+			{
+				kind: 'table',
+				align: ['left', 'right'],
+				header: [[{ kind: 'text', text: 'Step' }], [{ kind: 'text', text: 'Status' }]],
+				rows: [[[{ kind: 'text', text: 'a' }], [{ kind: 'bold', text: 'b' }]]]
+			}
+		]);
+	});
+
+	it('pads short table rows and stops the table at a blank line', () => {
+		const blocks = parseMarkdown('A | B\n---|---\n1 |\n\n2');
+		expect(blocks[0]).toMatchObject({
+			kind: 'table',
+			rows: [[[{ kind: 'text', text: '1' }], [{ kind: 'text', text: '' }]]]
+		});
+		expect(blocks[1]).toEqual({ kind: 'paragraph', lines: [[{ kind: 'text', text: '2' }]] });
+	});
+
+	it('keeps a pipe line as text when the next line is not a delimiter', () => {
+		expect(parseMarkdown('a | b\nplain')).toEqual([
+			{
+				kind: 'paragraph',
+				lines: [[{ kind: 'text', text: 'a | b' }], [{ kind: 'text', text: 'plain' }]]
+			}
+		]);
+	});
+
 	it('separates paragraphs and keeps single newlines', () => {
 		expect(parseMarkdown('first\n\nsecond')).toEqual([
 			{ kind: 'paragraph', lines: [[{ kind: 'text', text: 'first' }]] },

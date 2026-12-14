@@ -41,7 +41,7 @@
 				<!-- Title icon in the system hex tile (same language as the mobile
 		     index / more tiles). -->
 				<span
-					class="hex-clip grid size-[26px] shrink-0 place-items-center bg-primary-500/10 text-primary-500"
+					class="hex-clip grid size-[26px] shrink-0 place-items-center bg-primary-500/10 text-[var(--ui-link)]"
 				>
 					<Icon name={icon} class="size-[14px]" />
 				</span>

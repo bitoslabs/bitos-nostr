@@ -54,7 +54,7 @@
 				type="button"
 				onclick={onBrowse}
 				disabled={loading}
-				class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 px-2.5 text-[12px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-50"
+				class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 px-2.5 text-[12px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-50"
 			>
 				<Icon name="i-lucide-upload" class="size-3.5" />
 				Upload
@@ -69,8 +69,8 @@
 				disabled={loading}
 				aria-pressed={showUrlForm}
 				class="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[12px] font-bold transition disabled:opacity-50 {showUrlForm
-					? 'bg-warm-500/20 text-warm-600'
-					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+					? 'bg-warm-500/20 text-[var(--brand-text)]'
+					: 'bg-[var(--ui-bg-accented)] text-[var(--ui-text)] hover:text-[var(--ui-text)]'}"
 			>
 				<Icon name="i-lucide-link" class="size-3.5" />
 				URL
@@ -84,7 +84,7 @@
 				onclick={() => void onInsertFrame()}
 				disabled={loading}
 				title="Grab the frame at the playhead and add it as a movable image layer"
-				class="flex w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/10 px-2.5 py-2 text-[11.5px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-50"
+				class="flex w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/10 px-2.5 py-2 text-[11.5px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-50"
 			>
 				<Icon
 					name={loading ? 'i-lucide-loader-circle' : 'i-lucide-image-up'}
@@ -102,7 +102,7 @@
 					inputmode="url"
 					bind:value={url}
 					placeholder="https://…/sticker.png"
-					class="h-9 min-w-0 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 text-[12px] outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500"
+					class="h-9 min-w-0 flex-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg)] px-3 text-[12px] outline-none placeholder:text-[var(--ui-text-muted)] focus:border-warm-500"
 					disabled={urlBusy}
 					onclick={(event) => event.stopPropagation()}
 					onkeydown={(e) => {
@@ -115,7 +115,7 @@
 				/>
 				<button
 					type="button"
-					class="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-warm-500 px-3 text-[12px] font-bold text-white transition hover:brightness-110 disabled:opacity-50"
+					class="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--brand-fill)] px-3 text-[12px] font-bold text-white transition hover:brightness-110 disabled:opacity-50"
 					disabled={urlBusy || !url.trim()}
 					onclick={() => void onAddUrl()}
 				>
@@ -146,7 +146,7 @@
 			width="auto"
 			label="GIF & sticker library"
 			triggerClass="flex h-10 w-full items-center gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-3 text-[12px] font-bold text-[var(--ui-text)] transition hover:border-warm-500/40"
-			triggerActiveClass="border-warm-500/50 text-warm-600"
+			triggerActiveClass="border-warm-500/50 text-[var(--brand-text)]"
 		>
 			{#snippet trigger()}
 				<Icon name="iconoven:gif" class="size-4 text-warm-500" />
@@ -179,8 +179,8 @@
 		placement="top-start"
 		width="auto"
 		label="Add an image layer"
-		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-		triggerActiveClass="bg-warm-500/15 text-warm-600"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 	>
 		{#snippet trigger()}
 			<Icon name="i-lucide-image-plus" class="size-3.5" />

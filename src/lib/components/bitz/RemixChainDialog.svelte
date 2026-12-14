@@ -201,7 +201,7 @@
 								/>
 							{/if}
 						</div>
-						<p class="text-[11px] text-[var(--ui-text-dimmed)]">
+						<p class="text-[11px] text-[var(--ui-text-muted)]">
 							{ancestor.depth === 0
 								? 'Direct source'
 								: `${ancestor.depth} step${ancestor.depth === 1 ? '' : 's'} back`}
@@ -221,7 +221,7 @@
 							disabled={!lightning}
 							title={lightning ? `Zap ${name}` : 'No Lightning address'}
 							aria-label={lightning ? `Zap ${name}` : 'No Lightning address'}
-							class="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-warm-500 disabled:pointer-events-none disabled:opacity-35"
+							class="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:pointer-events-none disabled:opacity-35"
 						>
 							<Icon name="i-lucide-zap" class="size-4" />
 						</button>
@@ -260,7 +260,7 @@
 			</div>
 		{/if}
 		{#if truncated}
-			<p class="mt-3 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+			<p class="mt-3 text-center text-[11px] text-[var(--ui-text-muted)]">
 				Chain longer than 32 — oldest steps hidden.
 			</p>
 		{/if}

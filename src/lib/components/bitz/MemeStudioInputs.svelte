@@ -4,28 +4,24 @@
 
 	let {
 		fileInput = $bindable(null),
-		otherSourceInput = $bindable(null),
 		layerInput = $bindable(null),
 		queueInput = $bindable(null),
 		soundInput = $bindable(null),
 		replaceInput = $bindable(null),
 		pickFormat,
 		onFile,
-		onOtherSource,
 		onLayer,
 		onReplace,
 		onQueue,
 		onSound
 	}: {
 		fileInput: HTMLInputElement | null;
-		otherSourceInput: HTMLInputElement | null;
 		layerInput: HTMLInputElement | null;
 		queueInput: HTMLInputElement | null;
 		soundInput: HTMLInputElement | null;
 		replaceInput: HTMLInputElement | null;
 		pickFormat: 'all' | MemeMediaFormat;
 		onFile: (event: Event) => void;
-		onOtherSource: (event: Event) => void;
 		onLayer: (event: Event) => void;
 		onReplace: (event: Event) => void;
 		onQueue: (event: Event) => void;
@@ -46,13 +42,6 @@
 </script>
 
 <input bind:this={fileInput} type="file" accept={mediaAccept} class="hidden" onchange={onFile} />
-<input
-	bind:this={otherSourceInput}
-	type="file"
-	accept="image/*,video/mp4,video/webm,video/quicktime,image/gif"
-	class="hidden"
-	onchange={onOtherSource}
-/>
 <input
 	bind:this={layerInput}
 	type="file"

@@ -67,6 +67,14 @@ export const settingsSections = [
 		guest: true
 	},
 	{
+		key: 'developer',
+		label: 'Developer',
+		icon: 'i-lucide-key-round',
+		tint: '#0EA5E9',
+		group: 'content',
+		guest: false
+	},
+	{
 		key: 'security',
 		label: 'Security & Relay',
 		icon: 'i-lucide-shield-check',

@@ -30,7 +30,7 @@
 				</p>
 			{/if}
 			{#if description}
-				<p class="mt-0.5 text-[12px] text-[var(--ui-text-dimmed)]">{description}</p>
+				<p class="mt-0.5 text-[12px] text-[var(--ui-text-muted)]">{description}</p>
 			{/if}
 		</div>
 	{/if}

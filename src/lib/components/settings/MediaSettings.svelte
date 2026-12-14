@@ -42,7 +42,7 @@
 
 <SectionCard class="mb-5 border-primary-500/20 bg-primary-500/5" bodyClass="p-4">
 	<div class="flex items-start gap-3">
-		<Icon name="i-lucide-shield-check" class="mt-0.5 size-[18px] text-primary-500" />
+		<Icon name="i-lucide-shield-check" class="mt-0.5 size-[18px] text-[var(--ui-link)]" />
 		<div>
 			<h3 class="text-[14px] font-bold">Upload privacy</h3>
 			<p class="mt-1 text-[12px] text-[var(--ui-text-muted)]">
@@ -65,7 +65,7 @@
 			type="button"
 			onclick={() => media.setDefaultProvider('none')}
 			class="rounded-xl border p-3 text-left transition {media.state.defaultProvider === 'none'
-				? 'border-primary-500 bg-primary-500/10 text-primary-500'
+				? 'border-primary-500 bg-primary-500/10 text-[var(--ui-link)]'
 				: 'border-[var(--ui-border)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}"
 		>
 			<p class="text-[13px] font-bold text-[var(--ui-text)]">None</p>
@@ -76,7 +76,7 @@
 				type="button"
 				onclick={() => media.setDefaultProvider(p.id)}
 				class="rounded-xl border p-3 text-left transition {media.state.defaultProvider === p.id
-					? 'border-primary-500 bg-primary-500/10 text-primary-500'
+					? 'border-primary-500 bg-primary-500/10 text-[var(--ui-link)]'
 					: 'border-[var(--ui-border)] text-[var(--ui-text-muted)] hover:bg-[var(--interactive-hover-bg)]'}"
 			>
 				<div class="flex items-center gap-2">
@@ -164,7 +164,7 @@
 				<button
 					type="button"
 					onclick={() => (revealCldSecret = !revealCldSecret)}
-					class="flex items-center gap-1 text-[11px] font-medium text-primary-500"
+					class="flex items-center gap-1 text-[11px] font-medium text-[var(--ui-link)]"
 					><Icon
 						name={revealCldSecret ? 'i-lucide-eye-off' : 'i-lucide-eye'}
 						class="size-3.5"
@@ -301,7 +301,7 @@
 				<button
 					type="button"
 					onclick={() => (revealS3Secret = !revealS3Secret)}
-					class="flex items-center gap-1 text-[11px] font-medium text-primary-500"
+					class="flex items-center gap-1 text-[11px] font-medium text-[var(--ui-link)]"
 					><Icon
 						name={revealS3Secret ? 'i-lucide-eye-off' : 'i-lucide-eye'}
 						class="size-3.5"

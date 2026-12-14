@@ -64,7 +64,7 @@
 			>
 				{#if failed[item.url]}
 					<div
-						class="grid size-full place-items-center text-[var(--ui-text-dimmed)]"
+						class="grid size-full place-items-center text-[var(--ui-text-muted)]"
 						title="Media unavailable"
 					>
 						<Icon name="i-lucide-image-off" class="size-5" />
@@ -126,7 +126,7 @@
 		class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--ui-border-accented)] bg-[var(--ui-bg-muted)] px-4 py-12 text-center"
 	>
 		<span
-			class="grid size-11 place-items-center rounded-2xl bg-[var(--surface-bg)] text-[var(--ui-text-dimmed)] ring-1 ring-[var(--ui-border-muted)]"
+			class="grid size-11 place-items-center rounded-2xl bg-[var(--surface-bg)] text-[var(--ui-text-muted)] ring-1 ring-[var(--ui-border-muted)]"
 		>
 			<Icon name="i-lucide-image" class="size-5" />
 		</span>

@@ -19,6 +19,9 @@ import type { MemeToolHost, StudioProposalBatch, StudioSnapshot } from './host';
 const FONTS = ['impact', 'sans', 'serif', 'mono'] as const;
 const COLOR_RE = /^#[0-9a-f]{3,8}$/i;
 const MAX_PROPOSED_CAPTIONS = 8;
+/** NIP-01 hashtag charset (same as the caption composer's chips). */
+const TAG_RE = /^[\p{L}\p{N}_-]{2,60}$/u;
+const MAX_POST_TAGS = 6;
 
 function num(raw: unknown, fallback: number): number {
 	const value = Number(raw);
@@ -79,6 +82,39 @@ export const STUDIO_TOOL_DEFINITIONS: AiToolDefinition[] = [
 		description:
 			'List the built-in meme templates the creator can apply (id, label, how many caption slots).',
 		parameters: { type: 'object', properties: {}, additionalProperties: false }
+	},
+	{
+		name: 'get_post_draft',
+		description:
+			'Read the publish draft of the finished meme: the public post caption text and the hashtags parsed from it. Call this before writing a caption so you extend the draft instead of discarding it.',
+		parameters: { type: 'object', properties: {}, additionalProperties: false }
+	},
+	{
+		name: 'propose_post_caption',
+		description:
+			'Propose the post caption that ships with the meme (and optional hashtags). This fills the caption draft only — it never publishes; the creator still taps Post. Read list_captions first so the post matches the joke. Requires approval.',
+		parameters: {
+			type: 'object',
+			properties: {
+				text: {
+					type: 'string',
+					description: 'Caption text (no @mentions; the composer caps it at 1000 chars)'
+				},
+				hashtags: {
+					type: 'array',
+					items: { type: 'string' },
+					maxItems: MAX_POST_TAGS,
+					description: 'Hashtags without the leading #; duplicates are dropped'
+				},
+				mode: {
+					type: 'string',
+					enum: ['replace', 'append'],
+					description: 'Default replace; append adds after the current draft'
+				}
+			},
+			required: ['text'],
+			additionalProperties: false
+		}
 	},
 	{
 		name: 'transcribe_clip',
@@ -221,9 +257,13 @@ export function runReadTool(name: string, snapshot: StudioSnapshot): ReadToolRes
 					captionCount: snapshot.captions.length,
 					captionLimit: snapshot.captionLimit,
 					tracks: snapshot.counts,
-					templateCount: snapshot.templates.length
+					templateCount: snapshot.templates.length,
+					postCaptionChars: snapshot.post.caption.length,
+					postHashtagCount: snapshot.post.hashtags.length
 				}
 			};
+		case 'get_post_draft':
+			return { tool: name, ok: true, data: snapshot.post };
 		case 'list_captions':
 			return { tool: name, ok: true, data: { captions: snapshot.captions } };
 		case 'list_templates':
@@ -281,6 +321,8 @@ export function buildProposal(
 			return proposeCaptionStyle(args, snapshot);
 		case 'propose_remove_captions':
 			return proposeRemoveCaptions(args, snapshot);
+		case 'propose_post_caption':
+			return proposePostCaption(args, snapshot);
 		case 'propose_trim':
 			return proposeTrim(args, snapshot);
 		case 'propose_look':
@@ -397,6 +439,55 @@ function proposeRemoveCaptions(
 	};
 }
 
+/** Normalize model tags: strip `#`, lowercase, valid charset, dedupe, cap. */
+function normalizeTags(raw: unknown): string[] {
+	if (!Array.isArray(raw)) return [];
+	const seen = new Set<string>();
+	const tags: string[] = [];
+	for (const item of raw) {
+		if (typeof item !== 'string') continue;
+		const tag = item.trim().replace(/^#+/, '').toLowerCase();
+		if (!TAG_RE.test(tag) || seen.has(tag)) continue;
+		seen.add(tag);
+		tags.push(tag);
+		if (tags.length >= MAX_POST_TAGS) break;
+	}
+	return tags;
+}
+
+function proposePostCaption(
+	args: Record<string, unknown>,
+	snapshot: StudioSnapshot
+): ProposalResult {
+	const limit = Math.max(1, snapshot.post.limit);
+	const base = snapshot.post.caption;
+	const mode = args.mode === 'append' ? 'append' : 'replace';
+	const rawText = typeof args.text === 'string' ? args.text.trim() : '';
+	const composed = mode === 'append' && base.trim() ? `${base.trim()} ${rawText}`.trim() : rawText;
+	if (!composed) return { ok: false, error: 'The post caption was empty.' };
+
+	// Keep tags the model asked for, but never duplicate one already in the draft.
+	const present = new Set(
+		[...composed.matchAll(/#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1].toLowerCase())
+	);
+	const extra = normalizeTags(args.hashtags).filter((tag) => !present.has(tag));
+	const suffix = extra.length ? ` ${extra.map((tag) => `#${tag}`).join(' ')}` : '';
+	const text = `${composed.slice(0, Math.max(0, limit - suffix.length)).trimEnd()}${suffix}`.trim();
+	if (!text) return { ok: false, error: 'The post caption was empty.' };
+	if (text === base.trim()) {
+		return { ok: false, error: 'That is already the current post caption — nothing to change.' };
+	}
+	return {
+		ok: true,
+		batch: {
+			title: mode === 'append' ? 'Extend the post caption' : 'Set the post caption',
+			kind: 'post',
+			destructive: false,
+			changes: [{ op: 'post-caption', text, base }]
+		}
+	};
+}
+
 function proposeTrim(args: Record<string, unknown>, snapshot: StudioSnapshot): ProposalResult {
 	if (snapshot.mediaKind !== 'video') {
 		return { ok: false, error: 'Trim only applies to video memes.' };
@@ -497,6 +588,8 @@ export function describeBatch(batch: StudioProposalBatch): string[] {
 			lines.push(`Restyle ${change.id.slice(0, 8)}: ${bits.join(', ')}`);
 		} else if (change.op === 'remove-captions') {
 			lines.push(`Remove ${change.ids.length} caption${change.ids.length === 1 ? '' : 's'}`);
+		} else if (change.op === 'post-caption') {
+			lines.push(`Post caption: "${change.text.slice(0, 140)}"`);
 		} else if (change.op === 'trim') {
 			lines.push(
 				`Trim ${change.startSec.toFixed(1)}s-${change.endSec.toFixed(1)}s${change.playbackRate ? ` at ${change.playbackRate}x` : ''}`

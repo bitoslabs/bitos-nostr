@@ -38,6 +38,8 @@
 		content: string;
 		createdAt: number;
 		sensitiveReason: string;
+		/** Accessibility description: imeta alt, else the event's NIP-31 alt. */
+		alt?: string;
 		source?: 'configured' | 'discovery';
 	};
 	type DiscoverCache = {
@@ -467,11 +469,15 @@
 			const media = mediaFromEvent(event);
 			if (media && nextMedia.length < mediaLimit) {
 				const reason = sensitiveMediaReason(event.tags, event.content);
+				const alt = event.tags.find((tag) => tag[0] === 'alt' && !!tag[1]?.trim())?.[1]?.trim();
 				nextMedia.push({
 					id: event.id,
 					url: media.url,
 					kind: media.kind,
-					...(media.kind === 'video' && media.fallbacks?.length ? { fallbacks: media.fallbacks } : {}),
+					...(alt ? { alt } : {}),
+					...(media.kind === 'video' && media.fallbacks?.length
+						? { fallbacks: media.fallbacks }
+						: {}),
 					pubkey: event.pubkey,
 					content: event.content,
 					createdAt: event.created_at,
@@ -809,7 +815,9 @@
 						id: event.id,
 						url: media.url,
 						kind: media.kind,
-						...(media.kind === 'video' && media.fallbacks?.length ? { fallbacks: media.fallbacks } : {}),
+						...(media.kind === 'video' && media.fallbacks?.length
+							? { fallbacks: media.fallbacks }
+							: {}),
 						pubkey: event.pubkey,
 						content: event.content,
 						createdAt: event.created_at,
@@ -1150,7 +1158,7 @@
 						onclick={() => (activeTab = tab.key)}
 						class="relative shrink-0 px-3 py-2.5 text-[12px] font-bold transition {activeTab ===
 						tab.key
-							? 'text-primary-600'
+							? 'text-[var(--ui-link)]'
 							: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 					>
 						{tab.label}<span class="ml-1.5 font-mono text-[10px] opacity-70">{tab.count}</span>
@@ -1166,17 +1174,17 @@
 		<div class="relative mb-6">
 			<Icon
 				name="i-lucide-search"
-				class="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[var(--ui-text-dimmed)]"
+				class="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[var(--ui-text-muted)]"
 			/>
 			<input
 				type="text"
 				bind:value={query}
 				placeholder="Search creators, hashtags, images, or videos..."
-				class="w-full rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] py-3.5 pr-12 pl-12 text-[14px] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:ring-2 focus:ring-primary-500/30"
+				class="w-full rounded-2xl border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] py-3.5 pr-12 pl-12 text-[14px] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:ring-2 focus:ring-primary-500/30"
 			/>
 			{#if searchingRelays}
 				<div
-					class="absolute top-1/2 right-12 grid size-6 -translate-y-1/2 place-items-center text-[var(--ui-text-dimmed)]"
+					class="absolute top-1/2 right-12 grid size-6 -translate-y-1/2 place-items-center text-[var(--ui-text-muted)]"
 				>
 					<Icon name="i-lucide-loader-circle" class="size-4 animate-spin" />
 				</div>
@@ -1206,7 +1214,7 @@
 					</div>
 					{#if filteredNotes.length}
 						<span
-							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-primary-600"
+							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--ui-link)]"
 						>
 							{filteredNotes.length} result{filteredNotes.length === 1 ? '' : 's'}
 						</span>
@@ -1240,7 +1248,7 @@
 							type="button"
 							onclick={showMoreNotes}
 							disabled={loadingMoreNotes && visibleNotes.length >= filteredNotes.length}
-							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 							>{visibleNotes.length < filteredNotes.length
 								? 'Load more notes'
 								: 'Loading older notes'}</button
@@ -1270,7 +1278,7 @@
 					</div>
 					{#if filteredNotes.length}
 						<span
-							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-primary-600"
+							class="rounded-full bg-primary-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--ui-link)]"
 						>
 							{filteredNotes.length} notes
 						</span>
@@ -1304,7 +1312,7 @@
 							type="button"
 							onclick={showMoreNotes}
 							disabled={loadingMoreNotes && visibleNotes.length >= filteredNotes.length}
-							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-3 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 							>{visibleNotes.length < filteredNotes.length
 								? 'Load more notes'
 								: 'Loading older notes'}</button
@@ -1333,7 +1341,7 @@
 								<a href={`/?tag=${encodeURIComponent(item.tag)}`} class="trend-tag">
 									<Icon name="i-lucide-hash" class="size-3.5 text-primary-500" />
 									#{item.tag}
-									<span class="font-normal text-[var(--ui-text-dimmed)]">{item.count}</span>
+									<span class="font-normal text-[var(--ui-text-muted)]">{item.count}</span>
 								</a>
 								<button
 									type="button"
@@ -1344,10 +1352,10 @@
 										else toasts.info(`Unfollowed #${item.tag}`);
 									}}
 									class="grid size-6 shrink-0 place-items-center rounded-full transition {hashtagFollows.has(
-											item.tag
-										)
-											? 'bg-primary-500/15 text-primary-600'
-											: 'text-[var(--ui-text-dimmed)] hover:bg-primary-500/10 hover:text-primary-600'}"
+										item.tag
+									)
+										? 'bg-primary-500/15 text-[var(--ui-link)]'
+										: 'text-[var(--ui-text-muted)] hover:bg-primary-500/10 hover:text-[var(--ui-link)]'}"
 									aria-label={hashtagFollows.has(item.tag)
 										? `Unfollow #${item.tag}`
 										: `Follow #${item.tag}`}
@@ -1356,9 +1364,9 @@
 										: `Follow #${item.tag} (synced via NIP-51)`}
 								>
 									<Icon
-											name={hashtagFollows.has(item.tag) ? 'i-lucide-check' : 'i-lucide-plus'}
-											class="size-3.5"
-										/>
+										name={hashtagFollows.has(item.tag) ? 'i-lucide-check' : 'i-lucide-plus'}
+										class="size-3.5"
+									/>
 								</button>
 							</div>
 						{/each}
@@ -1369,14 +1377,14 @@
 							type="button"
 							onclick={() => loadNextDiscoverResults('sentinel')}
 							disabled={loadingMoreNotes && visibleTrendTags.length >= activeTrendTags.length}
-							class="mt-4 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-4 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 						>
 							{visibleTrendTags.length < activeTrendTags.length
 								? 'Show more tags'
 								: 'Load older tags'}
 						</button>
 					{:else}
-						<p class="mt-4 text-center text-[11px] font-semibold text-[var(--ui-text-dimmed)]">
+						<p class="mt-4 text-center text-[11px] font-semibold text-[var(--ui-text-muted)]">
 							All available tags are shown
 						</p>
 					{/if}
@@ -1401,7 +1409,7 @@
 					{#if activeCreators.length}
 						<a
 							href="/settings/algorithm"
-							class="text-[11px] font-bold text-primary-500 transition hover:text-primary-600"
+							class="text-[11px] font-bold text-[var(--ui-link)] transition hover:underline"
 						>
 							{algorithmPreferences.isEnabled('discover') ? 'Ranked · Tune' : 'Tune'}
 						</a>
@@ -1423,7 +1431,7 @@
 									</a>
 									<a
 										href={`/profile/${creator.pubkey}`}
-										class="min-w-0 transition hover:text-primary-600"
+										class="min-w-0 transition hover:text-[var(--ui-link)]"
 									>
 										<p class="flex min-w-0 items-center gap-1 text-[14px] font-bold">
 											<span class="truncate">{name}</span>
@@ -1435,7 +1443,7 @@
 												/>
 											{/if}
 										</p>
-										<p class="truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+										<p class="truncate font-mono text-[10px] text-[var(--ui-text-muted)]">
 											{shortKey(npubEncode(creator.pubkey), 12, 4)}
 										</p>
 									</a>
@@ -1447,13 +1455,13 @@
 										`${creator.count} recent ${creator.count === 1 ? 'note' : 'notes'} from relays.`}
 								</p>
 								<div class="mt-3 flex items-center justify-between gap-3">
-									<span class="font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+									<span class="font-mono text-[10px] text-[var(--ui-text-muted)]">
 										{creator.count} notes · {timeAgo(creator.latest)}
 									</span>
 									<button
 										type="button"
 										onclick={() => toggleFollowCreator(creator.pubkey)}
-										class="rounded-full bg-primary-500 px-3.5 py-1.5 text-[11px] font-bold text-[var(--ui-text-inverted)] transition hover:bg-primary-600"
+										class="rounded-full bg-[var(--accent-fill)] px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:brightness-95"
 									>
 										{contacts.isFollowing(creator.pubkey) ? 'Following' : 'Follow'}
 									</button>
@@ -1467,14 +1475,14 @@
 							type="button"
 							onclick={() => loadNextDiscoverResults('sentinel')}
 							disabled={loadingMoreNotes && visibleCreators.length >= rankedCreators.length}
-							class="mt-5 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-primary-600 transition hover:bg-primary-500/5"
+							class="mt-5 w-full rounded-xl border border-[var(--ui-border-muted)] py-2.5 text-[12px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/5"
 						>
 							{visibleCreators.length < rankedCreators.length
 								? 'Load more people'
 								: 'Load older people'}
 						</button>
 					{:else}
-						<p class="mt-5 text-center text-[11px] font-semibold text-[var(--ui-text-dimmed)]">
+						<p class="mt-5 text-center text-[11px] font-semibold text-[var(--ui-text-muted)]">
 							All available people are shown
 						</p>
 					{/if}
@@ -1636,7 +1644,7 @@
 							onclick={revealMoreMedia}
 							disabled={loadingMoreMedia ||
 								(!hasUnrevealedMedia && (!hasMoreMedia || hasActiveRelaySearch))}
-							class="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-4 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500 hover:text-primary-500"
+							class="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--ui-border-muted)] bg-[var(--surface-bg)] px-4 text-[13px] font-bold text-[var(--ui-text)] transition hover:border-primary-500 hover:text-[var(--ui-link)]"
 						>
 							<Icon
 								name={loadingMoreMedia && !hasUnrevealedMedia
@@ -1653,7 +1661,7 @@
 										: 'All available media is shown'}
 						</button>
 						{#if !hasUnrevealedMedia && (!hasMoreMedia || hasActiveRelaySearch) && !loadingMoreMedia}
-							<p class="text-center text-[11px] font-semibold text-[var(--ui-text-dimmed)]">
+							<p class="text-center text-[11px] font-semibold text-[var(--ui-text-muted)]">
 								No additional media from these relay results
 							</p>
 						{/if}
@@ -1813,5 +1821,6 @@
 <ImageLightbox
 	bind:open={zoomOpen}
 	images={selectedMediaItem && selectedMediaItem.kind === 'image' ? [selectedMediaItem.url] : []}
+	alts={selectedMediaItem ? [selectedMediaItem.alt ?? ''] : []}
 	index={0}
 />

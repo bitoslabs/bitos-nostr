@@ -108,6 +108,26 @@
 		void goto(studioUrl(next), { keepFocus: true, noScroll: true });
 	}
 
+	/**
+	 * The URL is the source of truth for which surface is open. The tab bar is
+	 * one writer, but browser back/forward (and a deep link followed
+	 * client-side) changes `?tab=` without remounting this route — without this
+	 * effect the header highlights Bitz video while the Meme studio stays on
+	 * screen. `syncTab` is unaffected: it writes the URL after setting `tab`,
+	 * so the effect sees no change.
+	 */
+	$effect(() => {
+		const param = page.url.searchParams.get('tab');
+		if (param !== 'meme' && param !== 'bitz') return;
+		if (param === tab) return;
+		popovers.close();
+		if (tab === 'meme') memeOpen = false;
+		if (tab === 'bitz') bitzOpen = false;
+		tab = param;
+		if (param === 'meme') memeOpen = true;
+		if (param === 'bitz') bitzOpen = true;
+	});
+
 	/** Published + batch queue empty → back to the studio home. */
 	function afterPost() {
 		pendingTemplate = null;
@@ -134,6 +154,9 @@
 <svelte:window
 	onkeydown={(event) => {
 		if (event.key === 'Escape') {
+			// An editor that already handled Escape (deselect, close its own
+			// panel) wins: escaping the studio is the last resort, not the first.
+			if (event.defaultPrevented) return;
 			event.preventDefault();
 			// Native feel: with a bottom sheet open (`?panel=` / `?edit=` / `?layer=`),
 			// back/ESC closes the sheet instead of leaving the editor.
@@ -174,8 +197,8 @@
 						class="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition {tab ===
 						t.key
 							? t.key === 'meme'
-								? 'bg-warm-500/15 text-warm-600'
-								: 'bg-primary-500/15 text-primary-600'
+								? 'bg-warm-500/15 text-[var(--brand-text)]'
+								: 'bg-primary-500/10 text-[var(--tone-info-text)]'
 							: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
 					>
 						<Icon name={t.icon} class="size-4" />

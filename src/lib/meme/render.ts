@@ -9,18 +9,21 @@
  *     event stays a standard NIP-68/71 media note every client can play.
  */
 import {
-	DEFAULT_BAR_OPACITY,
+	DEFAULT_LINE_HEIGHT,
 	DEFAULT_STROKE_WIDTH,
 	overlayVisibleAt,
 	type MemeFont,
 	type MemeTextOverlay
 } from './schema';
+import { captionBarFill, captionOutlineColor } from './caption-visual';
 import { imageOverlayVisibleAt, type MemeImageOverlay } from './image-overlay';
 import { layerMotionTransform } from './layer-motion';
 import { memeLookCss } from './look';
 import { fxTransformAt } from './fx';
 import { paintFxFrame, type FrameFxWindow } from './fx-track';
 import { rateAt, type SpeedWindow } from './speed-track';
+import { dipCoverageAt, dissolveCoverageAt } from './video-clips';
+import { DEFAULT_KARAOKE_COLOR, karaokeLitCount, karaokePlan } from './karaoke';
 import { paintDrawingGroups, type DrawingGroup } from './drawing';
 
 /** Paints an animated layer frame into (x,y) — one scratch canvas per use. */
@@ -108,7 +111,14 @@ export interface VideoRenderOptions extends RenderOptions {
 	 * pauses across each seek (no stale frames muxed), and source time stays
 	 * the clock for overlays/FX/zooms/ramps.
 	 */
-	clipWindows?: Array<{ startSec: number; endSec: number; freezeSec?: number }>;
+	clipWindows?: Array<{
+		startSec: number;
+		endSec: number;
+		freezeSec?: number;
+		dipSec?: number;
+		dipTo?: 'black' | 'white';
+		dissolveSec?: number;
+	}>;
 	/** Playback rate for the export pass (0.5–2; audio pitch follows). */
 	playbackRate?: number;
 	/**
@@ -239,11 +249,24 @@ export function paintOverlay(
 	ctx.textBaseline = 'middle';
 	const maxWidth = canvas.width * 0.94;
 	const lines = wrapLines(text, (line) => ctx.measureText(line).width, maxWidth);
-	const lineHeight = px * 1.12;
+	const lineHeight = px * (overlay.lineHeight ?? DEFAULT_LINE_HEIGHT);
 	const centerX = overlay.x * canvas.width;
 	/** Block anchor for a measured line: left edge, centre, or right edge. */
 	const anchorX = (width: number) =>
 		align === 'left' ? centerX : align === 'right' ? centerX - width : centerX - width / 2;
+	// Static rotation + mirror, about the same (x, y) anchor the DOM stage
+	// transforms around, so preview and export agree. Mirroring is applied
+	// after rotation so "tilted and backwards" reads as one move.
+	const staticRotation = ((overlay.rotation ?? 0) * Math.PI) / 180;
+	const flipX = overlay.flipH ? -1 : 1;
+	const flipY = overlay.flipV ? -1 : 1;
+	if (staticRotation || flipX !== 1 || flipY !== 1) {
+		const centerY = overlay.y * canvas.height;
+		ctx.translate(centerX, centerY);
+		if (staticRotation) ctx.rotate(staticRotation);
+		if (flipX !== 1 || flipY !== 1) ctx.scale(flipX, flipY);
+		ctx.translate(-centerX, -centerY);
+	}
 	let top = overlay.y * canvas.height - (lines.length - 1) * (lineHeight / 2);
 	// Scale down a hair when the wrapped block overflows the canvas.
 	const blockHeight = lines.length * lineHeight;
@@ -255,22 +278,30 @@ export function paintOverlay(
 		lines.push(...resizedLines);
 		top = canvas.height / 2 - (lines.length * lineHeight * shrink) / 2;
 	}
+	// Karaoke: words flip to the highlight colour as the window elapses. The
+	// plan runs on the DISPLAY text (so `caps` counts the words that are drawn)
+	// and needs a real window — an untimed caption keeps painting as a block.
+	const karaokeColor = overlay.karaokeColor ?? DEFAULT_KARAOKE_COLOR;
+	const karaoke =
+		overlay.karaoke && options.atMs !== undefined
+			? karaokePlan(text, overlay.startMs, overlay.endMs)
+			: null;
+	const litThrough = karaoke?.length ? karaokeLitCount(karaoke, options.atMs!) : 0;
+	/** Words already drawn above the current line — karaoke's running index. */
+	let wordCursor = 0;
 	for (let i = 0; i < lines.length; i++) {
 		const y = top + i * lineHeight;
 		const line = lines[i];
 		if (!line) continue;
+		const lineWords = line.split(/\s+/).filter(Boolean);
 		if (overlay.bar) {
 			const metrics = ctx.measureText(line);
 			const padX = px * 0.35;
 			const padY = px * 0.22;
-			// Bar colour follows the text (dark pill for white text, light pill
-			// for colour) at the creator's opacity.
-			const alpha = overlay.barOpacity ?? DEFAULT_BAR_OPACITY;
+			// Bar colour: the creator's pick, else auto (dark pill for white
+			// text, light pill for colour) at the creator's opacity.
 			ctx.save();
-			ctx.fillStyle =
-				overlay.color.toLowerCase() === '#ffffff'
-					? `rgba(0,0,0,${alpha})`
-					: `rgba(255,255,255,${alpha})`;
+			ctx.fillStyle = captionBarFill(overlay);
 			roundRect(
 				ctx,
 				anchorX(metrics.width) - padX,
@@ -284,13 +315,29 @@ export function paintOverlay(
 		}
 		if (overlay.stroke) {
 			ctx.lineWidth = Math.max(2, px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH));
-			ctx.strokeStyle = overlay.color.toLowerCase() === '#ffffff' ? '#000000' : '#ffffff';
+			ctx.strokeStyle = captionOutlineColor(overlay);
 			ctx.lineJoin = 'round';
 			ctx.miterLimit = 2;
 			ctx.strokeText(line, centerX, y);
 		}
-		ctx.fillStyle = overlay.color;
-		ctx.fillText(line, centerX, y);
+		if (litThrough && lineWords.length) {
+			// Per-word fill: word N starts where the prefix of the whole line
+			// ends, so the glyph positions match one `fillText(line)` exactly and
+			// the outline drawn above still lines up.
+			ctx.textAlign = 'left';
+			let x = anchorX(ctx.measureText(line).width);
+			for (let w = 0; w < lineWords.length; w++) {
+				const word = lineWords[w]!;
+				ctx.fillStyle = wordCursor + w < litThrough ? karaokeColor : overlay.color;
+				ctx.fillText(word, x, y);
+				x += ctx.measureText(`${word} `).width;
+			}
+			ctx.textAlign = align;
+		} else {
+			ctx.fillStyle = overlay.color;
+			ctx.fillText(line, centerX, y);
+		}
+		wordCursor += lineWords.length;
 	}
 	ctx.restore();
 }
@@ -550,6 +597,30 @@ function pickVideoMimeType(): string {
 	return '';
 }
 
+/**
+ * Does this browser let us PUSH frames into a canvas capture stream?
+ * `captureStream(0)` + `track.requestFrame()` makes the recorder take exactly
+ * the frames we paint — the only way a held frame (freeze) survives, because
+ * timed capture skips frames whose pixels did not change.
+ */
+export function supportsManualFrames(): boolean {
+	if (typeof HTMLCanvasElement === 'undefined') return false;
+	if (typeof HTMLCanvasElement.prototype.captureStream !== 'function') return false;
+	try {
+		const probe = document.createElement('canvas');
+		probe.width = 1;
+		probe.height = 1;
+		const stream = probe.captureStream(0);
+		const track = stream.getVideoTracks()[0] as
+			(MediaStreamTrack & { requestFrame?: () => void }) | undefined;
+		const supported = typeof track?.requestFrame === 'function';
+		stream.getTracks().forEach((item) => item.stop());
+		return supported;
+	} catch {
+		return false;
+	}
+}
+
 export function canRenderVideoMeme(): boolean {
 	return (
 		typeof MediaRecorder !== 'undefined' &&
@@ -607,21 +678,38 @@ export async function grabVideoFrame(
 /** Source windows a clip-sequence export can actually play (ordered, clamped
  *  to the media length, slivers dropped). */
 export function sequenceWindows(
-	windows: Array<{ startSec: number; endSec: number; freezeSec?: number }> | undefined,
+	windows: VideoRenderOptions['clipWindows'],
 	durationSec: number
-): Array<{ startSec: number; endSec: number; freezeSec?: number }> | null {
+): VideoRenderOptions['clipWindows'] | null {
 	if (!windows?.length) return null;
 	const limit = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : Infinity;
-	const out: Array<{ startSec: number; endSec: number; freezeSec?: number }> = [];
+	const out = [];
 	for (const win of windows) {
 		const startSec = Math.max(0, Math.min(win.startSec, limit));
 		const endSec = Math.min(win.endSec, limit);
 		if (endSec - startSec < 0.05) continue;
-		// The hold must survive sanitizing — dropping it here made a frozen clip
-		// export at its plain window length (the file was silently 2s short).
+		// The hold and the transition must survive sanitizing — dropping the hold
+		// here made a frozen clip export at its plain window length (silently 2s
+		// short), and the same shape carries the dip.
 		const freezeSec =
 			Number.isFinite(win.freezeSec) && (win.freezeSec ?? 0) > 0 ? win.freezeSec : undefined;
-		out.push(freezeSec ? { startSec, endSec, freezeSec } : { startSec, endSec });
+		const dipSec =
+			Number.isFinite(win.dipSec) && (win.dipSec ?? 0) > 0
+				? Math.min(win.dipSec!, endSec - startSec)
+				: undefined;
+		const dissolveSec =
+			Number.isFinite(win.dissolveSec) && (win.dissolveSec ?? 0) > 0
+				? Math.min(win.dissolveSec!, endSec - startSec)
+				: undefined;
+		out.push({
+			startSec,
+			endSec,
+			...(freezeSec ? { freezeSec } : {}),
+			...(dipSec
+				? { dipSec, dipTo: win.dipTo === 'white' ? ('white' as const) : ('black' as const) }
+				: {}),
+			...(dissolveSec ? { dissolveSec } : {})
+		});
 	}
 	return out.length ? out : null;
 }
@@ -686,12 +774,20 @@ function playUntil(source: HTMLVideoElement, endSec: number, signal?: AbortSigna
  * pushing identical frames, which is what makes the hold real in the file.
  */
 async function playClipSequence(
-	windows: Array<{ startSec: number; endSec: number; freezeSec?: number }>,
+	windows: VideoRenderOptions['clipWindows'] & {},
 	source: HTMLVideoElement,
 	recorder: MediaRecorder,
 	signal: AbortSignal | undefined,
 	onStep: (index: number, doneSec: number) => void,
-	paintFrame: () => void
+	paintFrame: () => void,
+	/** Cross-dissolve support: a second element plays the OUTGOING clip's tail
+	 *  underneath while the incoming window fades over it. `begin` tells the
+	 *  paint loop to composite; `end` puts it back to a plain frame. */
+	dissolve?: {
+		tail: HTMLVideoElement;
+		begin: (startSec: number, durSec: number) => void;
+		end: () => void;
+	}
 ): Promise<void> {
 	let doneSec = 0;
 	for (let i = 0; i < windows.length; i++) {
@@ -702,6 +798,16 @@ async function playClipSequence(
 			source.pause();
 			await seekMedia(source, win.startSec);
 			if (signal?.aborted) break;
+			// Prime the outgoing tail while the recorder is still paused, so the
+			// dissolve starts on the boundary frame instead of after a seek.
+			const prev = windows[i - 1]!;
+			const dissolveSec = win.dissolveSec ?? 0;
+			if (dissolve && dissolveSec > 0) {
+				dissolve.tail.pause();
+				await seekMedia(dissolve.tail, Math.max(prev.startSec, prev.endSec - dissolveSec));
+				void dissolve.tail.play().catch(() => undefined);
+				dissolve.begin(win.startSec, dissolveSec);
+			}
 			// Draw the post-seek frame BEFORE resuming, otherwise the recorder
 			// can mux a frame from the previous window into the new one.
 			paintFrame();
@@ -715,6 +821,10 @@ async function playClipSequence(
 		await source.play().catch(() => undefined);
 		await playUntil(source, win.endSec, signal);
 		doneSec += Math.max(0, win.endSec - win.startSec);
+		if (dissolve && (win.dissolveSec ?? 0) > 0) {
+			dissolve.end();
+			dissolve.tail.pause();
+		}
 		const freezeSec = win.freezeSec ?? 0;
 		if (freezeSec > 0 && !signal?.aborted) {
 			// Hold the frame: pause playback and keep painting so the recorder
@@ -784,7 +894,21 @@ export async function renderVideoMeme(
 	const wasVolume = source.volume;
 	source.muted = false;
 	source.volume = 1;
-	const stream = canvas.captureStream(options.fps ?? 30);
+	// Manual frame pushing when the browser supports it: repainting identical
+	// pixels still submits a frame, so a freeze hold is really in the file and a
+	// throttled tab produces fewer (identical) frames instead of no hold at all.
+	const manualFrames = supportsManualFrames();
+	const stream = canvas.captureStream(manualFrames ? 0 : (options.fps ?? 30));
+	const frameTrack = manualFrames
+		? (stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined)
+		: undefined;
+	const pumpFrame = () => {
+		try {
+			frameTrack?.requestFrame?.();
+		} catch {
+			/* stream already ended — nothing to push */
+		}
+	};
 	// Assemble the ENTIRE audio plan BEFORE constructing the recorder — tracks
 	// added to a stream after `new MediaRecorder(stream)` are never recorded
 	// (the cue-meme "sound missing from the export" bug).
@@ -792,12 +916,17 @@ export async function renderVideoMeme(
 	let mixDest: MediaStreamAudioDestinationNode | null = null;
 	let monitor: GainNode | null = null;
 	let audioTracks: MediaStreamTrack[] = [];
+	/** Dissolve audio crossfade: the tail joins the same mix at gain 0. */
+	let audioCtx: AudioContext | null = null;
+	let primaryGain: GainNode | null = null;
+	let tailGain: GainNode | null = null;
 	if (options.sourceAudio === false && !extra.length) {
 		// nothing audible — pure video export
 	} else {
 		try {
 			const [ctx, dest] = exportAudioGraph();
 			mixDest = dest;
+			audioCtx = ctx;
 			if (options.sourceAudio !== false) {
 				// element → graph (cached route: a second createMediaElementSource
 				// on the same element throws, so the first node is reused forever)
@@ -807,6 +936,7 @@ export async function renderVideoMeme(
 				route.node.connect(gain);
 				gain.connect(dest);
 				monitor = route.monitor;
+				primaryGain = gain;
 			}
 			for (const track of extra) {
 				if (track.readyState === 'ended') continue;
@@ -873,11 +1003,58 @@ export async function renderVideoMeme(
 	let seqDoneSec = 0;
 	// Duck the speaker monitor while the pass runs (graph audio unaffected).
 	if (monitor) monitor.gain.value = 0;
+	// Cross-dissolve: one hidden clone plays the OUTGOING clip's tail while the
+	// incoming window fades in over it. A clone (not an ImageBitmap cache) so the
+	// tail keeps its motion; it is muted, so audio still cuts at the boundary.
+	const needsTail = !!sequence?.some((win) => (win.dissolveSec ?? 0) > 0);
+	const tail: HTMLVideoElement | null = needsTail
+		? (source.cloneNode(false) as HTMLVideoElement)
+		: null;
+	if (tail) {
+		tail.muted = true;
+		tail.playsInline = true;
+		tail.src = source.currentSrc || source.src;
+		// Detached elements can stop decoding — park it off-screen instead.
+		tail.style.cssText =
+			'position:fixed;left:-10000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+		document.body.appendChild(tail);
+		tail.load();
+		if (audioCtx && mixDest) {
+			try {
+				// `muted` would silence the graph output too, so unmute and rely on
+				// the gain (0) plus a ducked monitor for silence until the ramp.
+				tail.muted = false;
+				const route = elementAudioNode(audioCtx, tail);
+				route.monitor.gain.value = 0;
+				const gain = audioCtx.createGain();
+				gain.gain.value = 0;
+				route.node.connect(gain);
+				gain.connect(mixDest);
+				tailGain = gain;
+			} catch {
+				/* picture-only dissolve if the tail cannot be routed */
+			}
+		}
+	}
+	/** Set while a dissolve runs: the incoming window's start + duration. */
+	let dissolveCue: { startSec: number; durSec: number } | null = null;
+
 	const restore = () => {
 		source.muted = wasMuted;
 		source.volume = wasVolume;
 		source.playbackRate = 1;
 		if (monitor) monitor.gain.value = 1; // preview sound works again
+		if (tail) {
+			tail.pause();
+			tail.removeAttribute('src');
+			tail.load();
+			tail.remove();
+			elementRoutes.delete(tail);
+			tailGain?.disconnect();
+			tailGain = null;
+		}
+		if (primaryGain)
+			primaryGain.gain.value = Math.max(0, Math.min(1, options.sourceAudioGain ?? 1));
 	};
 	const drawFrame = () => {
 		// Speed ramps: re-apply the rate every frame (clamped to the same
@@ -887,6 +1064,38 @@ export async function renderVideoMeme(
 			const next = clampNum(rate * rateAt(ramps, source.currentTime * 1000), 0.5, 2);
 			if (Math.abs(source.playbackRate - next) > 0.001) source.playbackRate = next;
 		}
+		// Dissolve: paint the outgoing tail first, then the incoming frame at the
+		// ramp's alpha. Everything picture-locked (media, fx, layers, ink) rides
+		// the same alpha; captions stay crisp and are painted after.
+		const cue = dissolveCue;
+		const coverage =
+			cue && tail
+				? dissolveCoverageAt(
+						{ startSec: cue.startSec, dissolveSec: cue.durSec },
+						source.currentTime
+					)
+				: 1;
+		if (cue && tail && coverage < 1) {
+			drawCover(
+				ctx,
+				tail,
+				canvas,
+				options.lookCss,
+				options.mediaTransformAt
+					? options.mediaTransformAt(tail.currentTime * 1000)
+					: options.mediaTransform
+			);
+		}
+		// Audio rides the same ramp: the outgoing tail fades out while the
+		// incoming clip fades in, so the cut is heard as well as seen.
+		if (primaryGain && tailGain) {
+			const base = Math.max(0, Math.min(1, options.sourceAudioGain ?? 1));
+			const mixing = !!cue && coverage < 1;
+			primaryGain.gain.value = mixing ? base * coverage : base;
+			tailGain.gain.value = mixing ? base * (1 - coverage) : 0;
+		}
+		ctx.save();
+		if (cue && coverage < 1) ctx.globalAlpha = coverage;
 		drawCover(
 			ctx,
 			source,
@@ -911,6 +1120,7 @@ export async function renderVideoMeme(
 		}
 		if (options.drawingGroups?.length)
 			paintDrawingGroups(ctx, options.drawingGroups, canvas, source.currentTime * 1000);
+		ctx.restore();
 		paintAll(ctx, overlays, canvas, source.currentTime * 1000);
 		if (options.onProgress && sequence) {
 			const win = sequence[Math.min(seqIndex, sequence.length - 1)]!;
@@ -937,6 +1147,23 @@ export async function renderVideoMeme(
 				deterministic: true
 			});
 		}
+		// Transition: dip to the chosen colour over the clip's first moments.
+		// Painted last so nothing (captions, stickers) punches through it.
+		if (sequence) {
+			const win = sequence[Math.min(seqIndex, sequence.length - 1)]!;
+			if (win.dipSec) {
+				const coverage = dipCoverageAt(win, source.currentTime);
+				if (coverage > 0) {
+					ctx.save();
+					ctx.globalAlpha = coverage;
+					ctx.fillStyle = win.dipTo === 'white' ? '#ffffff' : '#000000';
+					ctx.fillRect(0, 0, canvas.width, canvas.height);
+					ctx.restore();
+				}
+			}
+		}
+		// Manual capture: this exact frame goes to the encoder (no dedupe).
+		pumpFrame();
 	};
 	const paint = () => {
 		drawFrame();
@@ -955,7 +1182,14 @@ export async function renderVideoMeme(
 				seqIndex = index;
 				seqDoneSec = doneSec;
 			},
-			drawFrame
+			drawFrame,
+			tail
+				? {
+						tail,
+						begin: (startSec, durSec) => (dissolveCue = { startSec, durSec }),
+						end: () => (dissolveCue = null)
+					}
+				: undefined
 		);
 	} else {
 		source.currentTime = startSec;

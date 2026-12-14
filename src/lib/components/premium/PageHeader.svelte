@@ -62,6 +62,6 @@
 		{@render children()}
 	{/if}
 	{#if tabs && activeTab}
-		<SegmentedTabs tabs={tabs} active={activeTab} onChange={onTabChange} />
+		<SegmentedTabs {tabs} active={activeTab} onChange={onTabChange} />
 	{/if}
 </header>

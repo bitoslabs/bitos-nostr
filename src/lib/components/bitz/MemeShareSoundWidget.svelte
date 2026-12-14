@@ -135,7 +135,7 @@
 	<button
 		type="button"
 		onclick={() => (open = true)}
-		class="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-500/20"
+		class="flex items-center gap-1 rounded-full bg-primary-500/10 px-2.5 py-1 text-[11px] font-bold text-[var(--tone-info-text)] transition hover:bg-primary-500/20"
 	>
 		<Icon name="i-lucide-share-2" class="size-3.5" />
 		Share sound
@@ -183,7 +183,7 @@
 					/>
 				{:else}
 					<span
-						class="grid size-8 shrink-0 place-items-center rounded-full bg-primary-500 text-white"
+						class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white"
 						><Icon name="i-lucide-user" class="size-4" /></span
 					>
 				{/if}
@@ -195,7 +195,7 @@
 					<p class="mt-1 text-[11.5px] leading-relaxed text-[var(--ui-text)]">
 						{#if description.trim()}
 							<RichText content={description.trim()} />
-						{:else}<span class="text-[var(--ui-text-dimmed)]">No public description.</span>{/if}
+						{:else}<span class="text-[var(--ui-text-muted)]">No public description.</span>{/if}
 					</p>
 					<div class="mt-2 flex flex-wrap items-center gap-1.5">
 						{#if selectedSound}
@@ -274,7 +274,7 @@
 						onclick={() => void soundIO.preview(selectedSound)}
 						aria-label={`Play ${selectedSound.label}`}
 						title="Preview sound"
-						class="grid size-9 shrink-0 place-items-center rounded-full bg-primary-500 text-white transition hover:brightness-110"
+						class="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white transition hover:brightness-110"
 					>
 						<Icon name="i-lucide-play" class="size-4" />
 					</button>
@@ -352,7 +352,7 @@
 			{/if}
 			{#if suggestedTags.length}
 				<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-					<span class="text-[10px] font-semibold text-[var(--ui-text-dimmed)]">Quick add:</span>
+					<span class="text-[10px] font-semibold text-[var(--ui-text-muted)]">Quick add:</span>
 					{#each suggestedTags as tag (tag)}
 						<button
 							type="button"
@@ -427,20 +427,20 @@
 			></button
 		>
 
-		<p class="text-center text-[10.5px] leading-relaxed text-[var(--ui-text-dimmed)]">
+		<p class="text-center text-[10.5px] leading-relaxed text-[var(--ui-text-muted)]">
 			Only publish audio you have permission to share under the selected license.
 		</p>
 	</div>
 	{#snippet footer()}
 		<div class="flex w-full items-center justify-between gap-3">
-			<p class="min-w-0 flex-1 truncate text-[10.5px] text-[var(--ui-text-dimmed)]">
+			<p class="min-w-0 flex-1 truncate text-[10.5px] text-[var(--ui-text-muted)]">
 				{publishHint || 'Public to your write relays · ⌘↵ to publish'}
 			</p>
 			<button
 				type="button"
 				disabled={!canPublish}
 				onclick={() => void publish()}
-				class="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary-500 px-5 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+				class="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-fill)] px-5 text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
 			>
 				<Icon
 					name={busy ? 'i-lucide-loader-circle' : 'i-lucide-send'}

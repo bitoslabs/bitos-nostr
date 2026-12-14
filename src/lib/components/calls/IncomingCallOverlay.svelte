@@ -120,7 +120,7 @@
 							class="relative"
 						/>
 						<span
-							class="absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-primary-500 text-white ring-2 ring-[var(--surface-bg)]"
+							class="absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-[var(--accent-fill)] text-white ring-2 ring-[var(--surface-bg)]"
 						>
 							<Icon
 								name={alert.kind === 'video' ? 'i-lucide-video' : 'i-lucide-phone'}
@@ -147,7 +147,7 @@
 					</div>
 					<button
 						type="button"
-						class="grid size-8 shrink-0 place-items-center rounded-xl text-[var(--ui-text-dimmed)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
+						class="grid size-8 shrink-0 place-items-center rounded-xl text-[var(--ui-text-muted)] transition hover:bg-[var(--interactive-hover-bg)] hover:text-[var(--ui-text)]"
 						aria-label="Dismiss incoming call"
 						onclick={() => decline(alert)}
 					>
@@ -171,7 +171,7 @@
 							style={`width: ${(remaining / (MISS_AFTER_MS / 1000)) * 100}%`}
 						></div>
 					</div>
-					<p class="mt-1 text-center text-[10px] font-semibold text-[var(--ui-text-dimmed)]">
+					<p class="mt-1 text-center text-[10px] font-semibold text-[var(--ui-text-muted)]">
 						Auto-miss in {remaining}s
 					</p>
 				</div>

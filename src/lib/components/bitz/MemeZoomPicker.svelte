@@ -52,7 +52,7 @@
 		<p
 			class="text-[11px] leading-snug font-semibold text-[var(--ui-text-muted)] {inline
 				? ''
-				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase'}"
+				: 'px-1 pb-1.5 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase'}"
 		>
 			Punch in on the hit — windows play live and bake into the export.
 		</p>
@@ -60,7 +60,7 @@
 			<button
 				type="button"
 				onclick={onEnableTimeline}
-				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+				class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500/12 text-[12px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20"
 			>
 				<Icon name="i-lucide-timer" class="size-4" />
 				Enable timeline
@@ -70,7 +70,7 @@
 			type="button"
 			disabled={!timelineActive || busy || atCap}
 			onclick={onAdd}
-			class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-warm-500 text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
+			class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-fill)] text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-40"
 			title={atCap ? `Zoom punches cap out at ${MAX_ZOOM_WINDOWS}` : undefined}
 		>
 			<Icon name="i-lucide-plus" class="size-4" />
@@ -134,14 +134,16 @@
 		placement="top-start"
 		width="auto"
 		label="Zoom punches"
-		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
-		triggerActiveClass="bg-warm-500/15 text-warm-600"
+		triggerClass="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+		triggerActiveClass="bg-warm-500/15 text-[var(--brand-text)]"
 	>
 		{#snippet trigger()}
 			<Icon name="i-lucide-zoom-in" class="size-3.5" />
 			Zoom
 			{#if windows.length}
-				<span class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-warm-600">
+				<span
+					class="rounded-full bg-warm-500/20 px-1.5 text-[10px] font-extrabold text-[var(--brand-text)]"
+				>
 					{windows.length}
 				</span>
 			{/if}

@@ -13,7 +13,7 @@
 		label,
 		hint,
 		icon,
-		tint = 'text-primary-500',
+		tint = 'text-[var(--ui-link)]',
 		control,
 		class: cls,
 		children

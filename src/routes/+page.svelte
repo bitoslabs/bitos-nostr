@@ -596,13 +596,15 @@
 		explainerOpen = true;
 	}
 
+	// Inline styles carry `var()` so a theme toggle re-resolves them — a hex
+	// here froze the light-mode colour into dark mode.
 	const RANK_TAG_COLORS: Record<string, string> = {
-		recency: '#3b82f6',
-		engagement: '#f97316',
-		zaps: '#eab308',
-		affinity: '#ec4899',
-		wot: '#22c55e',
-		novelty: '#14b8a6'
+		recency: 'var(--signal-recency)',
+		engagement: 'var(--signal-engagement)',
+		zaps: 'var(--signal-zaps)',
+		affinity: 'var(--signal-affinity)',
+		wot: 'var(--signal-wot)',
+		novelty: 'var(--signal-topics)'
 	};
 	const RANK_TAG_ICONS: Record<string, string> = {
 		recency: 'i-lucide-clock',
@@ -719,7 +721,7 @@
 						onclick={() => (feedMode = 'foryou')}
 						class="relative flex shrink-0 items-center gap-1.5 px-3.5 py-3 text-[13.5px] font-bold whitespace-nowrap transition-colors {!activeTag &&
 						feedMode === 'foryou'
-							? 'text-primary-600'
+							? 'text-[var(--ui-link)]'
 							: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						aria-current={!activeTag && feedMode === 'foryou' ? 'page' : undefined}
 					>
@@ -737,7 +739,7 @@
 						onclick={() => (feedMode = 'following')}
 						class="relative flex shrink-0 items-center gap-1.5 px-3.5 py-3 text-[13.5px] font-bold whitespace-nowrap transition-colors {!activeTag &&
 						feedMode === 'following'
-							? 'text-primary-600'
+							? 'text-[var(--ui-link)]'
 							: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 						aria-current={!activeTag && feedMode === 'following' ? 'page' : undefined}
 					>
@@ -760,7 +762,7 @@
 								href={`/?tag=${encodeURIComponent(tag)}`}
 								class="relative flex shrink-0 items-center px-3 py-3 text-[13px] font-semibold whitespace-nowrap transition-colors {activeTag ===
 								tag
-									? 'text-primary-600'
+									? 'text-[var(--ui-link)]'
 									: 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
 								aria-current={activeTag === tag ? 'page' : undefined}
 							>
@@ -817,7 +819,7 @@
 							class="size-4 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)] {!activeFilters.includes(
 								'all'
 							) || activeFilters.length > 1
-								? 'is-active text-primary-500'
+								? 'is-active text-[var(--ui-link)]'
 								: ''}"
 							aria-label="Filters"
 							aria-expanded={filterOpen}
@@ -837,7 +839,7 @@
 								class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-semibold transition-colors hover:bg-[var(--interactive-hover-bg)] {isFilterSelected(
 									option.key
 								)
-									? 'text-primary-600'
+									? 'text-[var(--ui-link)]'
 									: 'text-[var(--ui-text-muted)]'}"
 							>
 								<Icon name={option.icon} class="size-4 shrink-0" />
@@ -855,7 +857,7 @@
 				<div
 					class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-500/15 bg-primary-500/10 px-3 py-2 text-[12px]"
 				>
-					<div class="flex min-w-0 items-center gap-2 font-semibold text-primary-600">
+					<div class="flex min-w-0 items-center gap-2 font-semibold text-[var(--ui-link)]">
 						<Icon name="i-lucide-filter" class="size-4 shrink-0" />
 						<span class="truncate">
 							{activeTag ? `#${activeTag}` : activeFilterLabel}
@@ -864,7 +866,7 @@
 					</div>
 					<div class="flex items-center gap-2">
 						<span
-							class="rounded-full border border-primary-500/15 bg-white/70 px-2.5 py-1 text-[11px] font-bold text-primary-600"
+							class="rounded-full border border-primary-500/15 bg-[var(--surface-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-link)]"
 						>
 							{#if useRelayFeed}
 								{relayFeedMerging || relayFeedLoading
@@ -887,7 +889,7 @@
 										toasts.success(`Following #${activeTag} — its notes now appear in your feeds`);
 									else toasts.info(`Unfollowed #${activeTag}`);
 								}}
-								class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-primary-600 transition hover:bg-primary-500/10"
+								class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-[var(--ui-link)] transition hover:bg-primary-500/10"
 								aria-label={hashtagFollows.has(activeTag)
 									? `Unfollow hashtag #${activeTag}`
 									: `Follow hashtag #${activeTag}`}
@@ -905,7 +907,7 @@
 								activeFilters = ['all'];
 								feedMode = 'foryou';
 							}}
-							class="rounded-lg px-2 py-1 font-bold text-primary-600 transition hover:bg-primary-500/10"
+							class="rounded-lg px-2 py-1 font-bold text-[var(--ui-link)] transition hover:bg-primary-500/10"
 						>
 							Clear
 						</a>
@@ -927,7 +929,7 @@
 				<div class="mb-4 rounded-2xl border border-primary-500/15 bg-primary-500/10 px-4 py-3">
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<div>
-							<p class="text-[14px] font-bold text-primary-600">Browsing BitOS as a guest</p>
+							<p class="text-[14px] font-bold text-[var(--ui-link)]">Browsing BitOS as a guest</p>
 							<p class="mt-1 text-[12px] text-[var(--ui-text-muted)]">
 								Public notes stay open to everyone. Create or import a key when you want to post,
 								reply, react, bookmark, or message.
@@ -935,7 +937,7 @@
 						</div>
 						<a
 							href="/welcome"
-							class="rounded-full bg-primary-500 px-4 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
+							class="rounded-full bg-[var(--accent-fill)] px-4 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
 						>
 							Create or import a key
 						</a>
@@ -948,7 +950,7 @@
 					<button
 						type="button"
 						onclick={showNewNotes}
-						class="pointer-events-auto inline-flex items-center gap-3 rounded-full border border-primary-500/20 bg-primary-500 px-3 py-2 text-left text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 active:scale-95 sm:px-4"
+						class="pointer-events-auto inline-flex items-center gap-3 rounded-full border border-primary-500/20 bg-[var(--accent-fill)] px-3 py-2 text-left text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 active:scale-95 sm:px-4"
 					>
 						<Icon name="i-lucide-arrow-up" class="size-4" />
 						{#if pendingAuthors.length}
@@ -991,9 +993,11 @@
 				>
 					<div class="mb-0 flex items-center justify-between gap-3 px-[clamp(1rem,3vw,1.5rem)]">
 						<div class="flex min-w-0 items-center gap-2">
-							<Icon name="i-lucide-sparkles" class="size-4 shrink-0 text-primary-500" />
+							<Icon name="i-lucide-sparkles" class="size-4 shrink-0 text-[var(--ui-link)]" />
 							<div class="min-w-0">
-								<p class="truncate text-[13px] font-bold text-primary-600">New posts · just now</p>
+								<p class="truncate text-[13px] font-bold text-[var(--ui-link)]">
+									New posts · just now
+								</p>
 								<p class="text-[11px] text-[var(--ui-text-muted)]">
 									{newlyRevealedNotes.length}
 									{newlyRevealedNotes.length === 1 ? 'post' : 'posts'} from your live feed
@@ -1003,7 +1007,7 @@
 						<button
 							type="button"
 							onclick={dismissNewNotes}
-							class="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-500/10"
+							class="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/10"
 						>
 							Continue to For you
 						</button>
@@ -1029,7 +1033,7 @@
 			{#if feed.loading && !feed.notes.length}
 				<div role="status" aria-label="Loading feed">
 					<p
-						class="flex items-center justify-center gap-2 pt-5 pb-1 font-mono text-[11px] text-[var(--ui-text-dimmed)]"
+						class="flex items-center justify-center gap-2 pt-5 pb-1 font-mono text-[11px] text-[var(--ui-text-muted)]"
 					>
 						<span class="relative flex size-2">
 							<span
@@ -1046,7 +1050,7 @@
 			{:else if !feed.notes.length}
 				<div class="post-card flex flex-col items-center gap-3 py-16 text-center">
 					<div
-						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 					>
 						<Icon name="i-lucide-newspaper" class="size-7" />
 					</div>
@@ -1060,7 +1064,7 @@
 			{:else if !filteredNotes.length}
 				<div class="post-card flex flex-col items-center gap-3 py-16 text-center">
 					<div
-						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-dimmed)]"
+						class="grid size-14 place-items-center rounded-2xl bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)]"
 					>
 						<Icon name={followingOnly ? 'i-lucide-users' : 'i-lucide-filter-x'} class="size-7" />
 					</div>
@@ -1079,7 +1083,7 @@
 					{#if followingOnly}
 						<a
 							href="/discover"
-							class="rounded-full bg-primary-500 px-4 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
+							class="rounded-full bg-[var(--accent-fill)] px-4 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
 						>
 							Explore Discover
 						</a>
@@ -1090,7 +1094,7 @@
 								activeFilters = ['all'];
 								feedMode = 'foryou';
 							}}
-							class="rounded-full bg-primary-500 px-4 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
+							class="rounded-full bg-[var(--accent-fill)] px-4 py-2 text-[12px] font-bold text-white transition hover:bg-primary-600"
 						>
 							Show all
 						</a>
@@ -1101,13 +1105,15 @@
 					<div
 						class="-mx-[clamp(1rem,3vw,1.5rem)] flex flex-wrap items-center justify-between gap-2 border-b border-primary-500/15 bg-primary-500/5 px-[clamp(1rem,3vw,1.5rem)] py-2"
 					>
-						<div class="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-primary-600">
+						<div
+							class="flex min-w-0 items-center gap-2 text-[12px] font-semibold text-[var(--ui-link)]"
+						>
 							<Icon name="i-lucide-wand-sparkles" class="size-4 shrink-0" />
 							<span class="truncate">Ranked for you · {feedPresetLabel}</span>
 						</div>
 						<a
 							href="/settings/algorithm"
-							class="shrink-0 rounded-full px-2 py-1 text-[11px] font-bold text-primary-600 transition hover:bg-primary-500/10"
+							class="shrink-0 rounded-full px-2 py-1 text-[11px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/10"
 						>
 							<Icon name="i-lucide-sliders-horizontal" class="mr-1 inline size-3.5" />Tune
 						</a>

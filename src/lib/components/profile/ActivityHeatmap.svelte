@@ -73,7 +73,7 @@
 		<div
 			class="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--ui-border-accented)] bg-[var(--ui-bg-muted)] px-4 py-8 text-center"
 		>
-			<Icon name="i-lucide-calendar-x" class="size-5 text-[var(--ui-text-dimmed)]" />
+			<Icon name="i-lucide-calendar-x" class="size-5 text-[var(--ui-text-muted)]" />
 			<p class="text-[12.5px] font-semibold">No posts in this window</p>
 			<p class="text-[11.5px] text-[var(--ui-text-muted)]">
 				Activity will appear here once notes land.
@@ -85,7 +85,7 @@
 			<div class="inline-flex flex-col gap-1.5 pr-1">
 				<!-- Month labels -->
 				<div
-					class="relative ml-[18px] h-3.5 text-[9.5px] font-semibold text-[var(--ui-text-dimmed)]"
+					class="relative ml-[18px] h-3.5 text-[9.5px] font-semibold text-[var(--ui-text-muted)]"
 				>
 					{#each monthLabels as m (m.index)}
 						<span
@@ -98,7 +98,7 @@
 				<div class="flex gap-[3px]">
 					<!-- Weekday gutter (Mon / Wed / Fri) -->
 					<div
-						class="mr-[3px] flex flex-col gap-[3px] text-[9px] font-medium text-[var(--ui-text-dimmed)]"
+						class="mr-[3px] flex flex-col gap-[3px] text-[9px] font-medium text-[var(--ui-text-muted)]"
 					>
 						<div class="h-[11px] leading-[11px]">Sun</div>
 						<div class="h-[11px] leading-[11px]">Mon</div>
@@ -126,7 +126,7 @@
 
 				<!-- Legend -->
 				<div
-					class="mt-1 flex items-center justify-between pl-[18px] text-[10px] font-medium text-[var(--ui-text-dimmed)]"
+					class="mt-1 flex items-center justify-between pl-[18px] text-[10px] font-medium text-[var(--ui-text-muted)]"
 				>
 					<div class="flex items-center gap-1.5">
 						<span>Less</span>
@@ -142,21 +142,21 @@
 		<!-- Streak chips -->
 		<div class="mt-3 grid grid-cols-3 gap-2">
 			<div class="rounded-xl bg-[var(--ui-bg-muted)] px-3 py-2 text-center">
-				<div class="flex items-center justify-center gap-1 text-[var(--ui-text-dimmed)]">
+				<div class="flex items-center justify-center gap-1 text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-flame" class="size-3.5 text-warm-500" />
 				</div>
 				<div class="mt-0.5 text-[16px] font-extrabold tabular-nums">{data.currentStreak}</div>
 				<div class="text-[10px] font-semibold text-[var(--ui-text-muted)]">Day streak</div>
 			</div>
 			<div class="rounded-xl bg-[var(--ui-bg-muted)] px-3 py-2 text-center">
-				<div class="flex items-center justify-center gap-1 text-[var(--ui-text-dimmed)]">
+				<div class="flex items-center justify-center gap-1 text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-trophy" class="size-3.5 text-amber-500" />
 				</div>
 				<div class="mt-0.5 text-[16px] font-extrabold tabular-nums">{data.bestStreak}</div>
 				<div class="text-[10px] font-semibold text-[var(--ui-text-muted)]">Best run</div>
 			</div>
 			<div class="rounded-xl bg-[var(--ui-bg-muted)] px-3 py-2 text-center">
-				<div class="flex items-center justify-center gap-1 text-[var(--ui-text-dimmed)]">
+				<div class="flex items-center justify-center gap-1 text-[var(--ui-text-muted)]">
 					<Icon name="i-lucide-bar-chart-3" class="size-3.5 text-primary-500" />
 				</div>
 				<div class="mt-0.5 text-[16px] font-extrabold tabular-nums">{data.max}</div>

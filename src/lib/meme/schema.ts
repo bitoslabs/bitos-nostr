@@ -15,6 +15,7 @@
 
 import { memeLookOf } from './look';
 import { normalizeMemeFx, type MemeFx } from './fx';
+import { DEFAULT_KARAOKE_COLOR } from './karaoke';
 
 export const MEME_SCHEMA = 'com.bitos.bitz.meme';
 export const MEME_SCHEMA_VERSION = 1;
@@ -59,6 +60,10 @@ export type CaptionAlign = (typeof CAPTION_ALIGNS)[number];
 
 /** Outline thickness as a fraction of the font size (the old fixed 0.08). */
 export const DEFAULT_STROKE_WIDTH = 0.08;
+/** Line spacing as a multiple of the font size (tight meme lockup). */
+export const DEFAULT_LINE_HEIGHT = 1.12;
+export const MIN_LINE_HEIGHT = 0.85;
+export const MAX_LINE_HEIGHT = 1.8;
 export const MAX_STROKE_WIDTH = 0.2;
 /** Opacity of the caption's contrast bar (the old fixed 0.55). */
 export const DEFAULT_BAR_OPACITY = 0.55;
@@ -79,17 +84,37 @@ export interface MemeTextOverlay {
 	stroke: boolean;
 	/** Outline thickness as a fraction of the font size (0–0.2). */
 	strokeWidth?: number;
+	/** Outline colour (hex). Missing = auto: the opposite of the text colour. */
+	strokeColor?: string;
 	/** Contrast pill behind each line ("subtitle bar" look). */
 	bar: boolean;
 	/** Opacity of that pill (0–1). */
 	barOpacity?: number;
+	/** Pill colour (hex). Missing = auto: the opposite of the text colour. */
+	barColor?: string;
 	/** Horizontal alignment of the text block around `x`. */
 	align?: CaptionAlign;
+	/** Line spacing × font size (−0.85…1.8). Missing = the tight default. */
+	lineHeight?: number;
+	/** Static rotation in degrees (−180…180, integer). Missing = upright. */
+	rotation?: number;
+	/** Mirror horizontally / vertically (novelty lettering). Missing = false. */
+	flipH?: boolean;
+	flipV?: boolean;
 	/** Visibility window in media time (ms). Missing = always visible. */
 	startMs?: number;
 	endMs?: number;
 	/** Burned-in motion effect (pop/fade/shake/spin). Missing = none. */
 	fx?: MemeFx;
+	/**
+	 * Word-level highlight across the visibility window (see meme/karaoke.ts).
+	 * Kept as a caption flag rather than a new entity: the pacing derives from
+	 * the window plus the word lengths, so there is no timing table to keep in
+	 * sync with edits. Without a window it degrades to a plain caption.
+	 */
+	karaoke?: boolean;
+	/** Colour sung words flip to (default: meme/karaoke DEFAULT_KARAOKE_COLOR). */
+	karaokeColor?: string;
 }
 
 export interface MemeProject {
@@ -133,6 +158,21 @@ function cleanColor(raw: unknown, fallback = '#ffffff'): string {
 	return typeof raw === 'string' && COLOR_RE.test(raw.trim()) ? raw.trim() : fallback;
 }
 
+/** `#rrggbb` + alpha → rgba(), for semi-transparent bars/text-shadows. */
+export function withAlpha(hex: string, alpha: number): string {
+	const match = hex.match(/^#([0-9a-f]{6})$/i);
+	if (!match) return `rgba(0,0,0,${alpha})`;
+	const value = parseInt(match[1]!, 16);
+	return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+}
+
+/** Optional colour: a valid hex survives (lowercased), anything else = auto. */
+function optionalColor(raw: unknown): string | undefined {
+	return typeof raw === 'string' && COLOR_RE.test(raw.trim())
+		? raw.trim().toLowerCase()
+		: undefined;
+}
+
 /** Tolerant overlay parser: coerces, clamps and drops unknown fields. */
 export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 	if (!raw || typeof raw !== 'object') return null;
@@ -152,12 +192,23 @@ export function normalizeOverlay(raw: unknown): MemeTextOverlay | null {
 		caps: o.caps === undefined ? true : !!o.caps,
 		stroke: o.stroke === undefined ? true : !!o.stroke,
 		strokeWidth: clamp(num(o.strokeWidth, DEFAULT_STROKE_WIDTH), 0, MAX_STROKE_WIDTH),
+		...(optionalColor(o.strokeColor) ? { strokeColor: optionalColor(o.strokeColor) } : {}),
 		bar: o.bar === undefined ? false : !!o.bar,
 		barOpacity: clamp(num(o.barOpacity, DEFAULT_BAR_OPACITY), 0, 1),
+		...(optionalColor(o.barColor) ? { barColor: optionalColor(o.barColor) } : {}),
 		align: CAPTION_ALIGNS.includes(o.align as CaptionAlign) ? (o.align as CaptionAlign) : 'center',
+		lineHeight:
+			Math.round(
+				clamp(num(o.lineHeight, DEFAULT_LINE_HEIGHT), MIN_LINE_HEIGHT, MAX_LINE_HEIGHT) * 100
+			) / 100,
+		rotation: clamp(Math.round(num(o.rotation, 0)), -180, 180),
+		flipH: o.flipH === true,
+		flipV: o.flipV === true,
 		startMs: optionalMs(o.startMs),
 		endMs: optionalMs(o.endMs),
-		fx: normalizeMemeFx(o.fx)
+		fx: normalizeMemeFx(o.fx),
+		karaoke: o.karaoke === true,
+		karaokeColor: cleanColor(o.karaokeColor, DEFAULT_KARAOKE_COLOR)
 	};
 	// Defensive: a nonsensical window means "always visible".
 	if (

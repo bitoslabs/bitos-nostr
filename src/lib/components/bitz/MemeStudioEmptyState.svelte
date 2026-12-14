@@ -66,7 +66,9 @@
 		<div
 			class="mb-4 flex w-full max-w-sm items-center gap-3 rounded-2xl border border-warm-500/30 bg-warm-500/10 px-4 py-3"
 		>
-			<span class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/15 text-warm-500">
+			<span
+				class="grid size-9 shrink-0 place-items-center rounded-xl bg-warm-500/15 text-[var(--brand-text)]"
+			>
 				<Icon name="i-lucide-repeat" class="size-5" />
 			</span>
 			<div class="min-w-0">
@@ -127,7 +129,7 @@
 			width="auto"
 			class="w-72 max-w-[80vw] p-0 sm:w-80"
 			label="Pick a GIF from the library"
-			triggerClass="flex items-center gap-1 rounded-full bg-warm-500/10 px-3 py-1.5 text-[11.5px] font-bold text-warm-600 transition hover:bg-warm-500/20"
+			triggerClass="flex items-center gap-1 rounded-full bg-warm-500/10 px-3 py-1.5 text-[11.5px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20"
 			triggerActiveClass="bg-warm-500/20"
 		>
 			{#snippet trigger()}
@@ -195,12 +197,12 @@
 				type="url"
 				bind:value={url}
 				placeholder="Paste an image / GIF / video URL"
-				class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3.5 text-[12.5px] outline-none placeholder:text-[var(--ui-text-dimmed)] focus:border-warm-500"
+				class="h-9 min-w-0 flex-1 rounded-full border border-[var(--ui-border-muted)] bg-transparent px-3.5 text-[12.5px] outline-none placeholder:text-[var(--ui-text-muted)] focus:border-warm-500"
 				disabled={urlBusy}
 			/>
 			<button
 				type="submit"
-				class="flex h-9 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-3 text-[11.5px] font-bold text-warm-600 transition hover:bg-warm-500/20 disabled:opacity-50"
+				class="flex h-9 shrink-0 items-center gap-1 rounded-full bg-warm-500/10 px-3 text-[11.5px] font-bold text-[var(--brand-text)] transition hover:bg-warm-500/20 disabled:opacity-50"
 				disabled={urlBusy || !url.trim()}
 			>
 				<Icon

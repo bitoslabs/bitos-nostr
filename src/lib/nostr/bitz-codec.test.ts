@@ -266,6 +266,16 @@ describe('buildKind22', () => {
 		expect(event.created_at).toBeGreaterThan(0);
 	});
 
+	it('puts the description inside imeta as a NIP-92 alt segment', () => {
+		const event = buildKind22({
+			pubkey: 'pk'.padEnd(64, 'x'),
+			caption: 'gm',
+			media: { ...baseMedia, alt: '  A cat in a tiny hat. ' }
+		});
+		const imeta = event.tags.find((tag) => tag[0] === 'imeta')!;
+		expect(imeta).toContain('alt A cat in a tiny hat.');
+	});
+
 	it('appends a content-warning tag for sensitive media', () => {
 		const event = buildKind22({
 			pubkey: 'pk'.padEnd(64, 'x'),

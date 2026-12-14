@@ -189,7 +189,7 @@
 			</div>
 			<a
 				href={noteHref}
-				class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-bold text-primary-500 transition hover:bg-primary-500/10 hover:text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:outline-none"
+				class="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-bold text-[var(--ui-link)] transition hover:bg-primary-500/10 hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:outline-none"
 				aria-label={`View original note by ${displayName}`}
 			>
 				View original <Icon name="i-lucide-arrow-up-right" class="size-3.5" />
@@ -229,7 +229,7 @@
 		href={noteId || address
 			? `/note/${noteId ?? raw}?returnTo=${encodeURIComponent(returnTo)}`
 			: reference}
-		class="my-1 inline-flex items-center gap-1 text-[12px] font-semibold text-accent-500 hover:underline"
+		class="my-1 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--ui-link)] hover:underline"
 		><Icon name="i-lucide-file-question" class="size-3.5" />Referenced note unavailable</a
 	>
 {/if}

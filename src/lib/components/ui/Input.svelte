@@ -33,12 +33,12 @@
 		cls
 	)}
 >
-	{#if icon}<Icon name={icon} class="size-4 shrink-0 text-[var(--ui-text-dimmed)]" />{/if}
+	{#if icon}<Icon name={icon} class="size-4 shrink-0 text-[var(--ui-text-muted)]" />{/if}
 	<input
 		bind:this={ref}
 		bind:value
 		class={cn(
-			'min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--ui-text)] placeholder:text-[var(--ui-text-dimmed)] focus:outline-none',
+			'min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--ui-text)] placeholder:text-[var(--ui-text-muted)] focus:outline-none',
 			inputClass
 		)}
 		{...rest}

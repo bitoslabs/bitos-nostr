@@ -56,6 +56,7 @@
 	import { fetchSourceFile, MAX_SOURCE_BYTES } from '$lib/meme/source-fetch';
 	import { memeTemplates } from '$lib/stores/meme-templates.svelte';
 	import { aiAssistedTag } from '$lib/meme/ai-provenance';
+	import { normalizeAltText, suggestAltText } from '$lib/meme/alt-text';
 	import {
 		sourceMonoPcm,
 		cueTrackMonoPcm as cueTrackMonoPcmModule,
@@ -80,7 +81,7 @@
 	} from '$lib/stores/meme-drafts';
 	import { formatDuration } from '$lib/utils/format';
 	import {
-		DEFAULT_BAR_OPACITY,
+		DEFAULT_LINE_HEIGHT,
 		DEFAULT_STROKE_WIDTH,
 		MAX_OVERLAYS,
 		normalizeOverlay,
@@ -89,6 +90,7 @@
 		type MemeFont,
 		type MemeTextOverlay
 	} from '$lib/meme/schema';
+	import { captionBarFill, captionOutlineColor } from '$lib/meme/caption-visual';
 	import type {
 		MemeToolHost,
 		StudioAudioClip,
@@ -158,10 +160,28 @@
 		retimeCuesToClips,
 		sourceTimeAt,
 		splitClipAt,
+		clipDissolveSec,
+		dipCoverageAt,
+		dissolveCoverageAt,
 		timelineTimeAt,
 		type VideoClip
 	} from '$lib/meme/video-clips';
 	import MemeSoundDialog from '$lib/components/bitz/MemeSoundDialog.svelte';
+	import MemeKaraokeText from '$lib/components/bitz/MemeKaraokeText.svelte';
+	import {
+		captionStyleOf,
+		ensureKaraokeWindow,
+		applyStyleToAll,
+		type CaptionStyle
+	} from '$lib/meme/caption-preset';
+	import { groupNudgeDelta, nudgeDeltaFor, nudgeLayer, nudgeOverlay } from '$lib/meme/stage-nudge';
+	import { CROP_GUIDES, captionsOutsideCrop, cropRectFor } from '$lib/meme/crop-guide';
+	import {
+		STILL_MOTION_DURATION_SEC,
+		composeStillMotion,
+		stillMotionAt
+	} from '$lib/meme/still-motion';
+	import { DEFAULT_BED_GAIN, normalizeBedGain, type MusicBedSettings } from '$lib/meme/music-bed';
 	import {
 		DEFAULT_ADJUST,
 		composeMediaFilter,
@@ -252,6 +272,7 @@
 	import { syncOverlaysToCues } from '$lib/meme/caption-sync';
 	import { popovers } from '$lib/stores/popovers.svelte';
 	import { recentHashtags } from '$lib/stores/recent-hashtags.svelte';
+	import { hashtagsOf, POST_CAPTION_LIMIT } from '$lib/meme/post-draft';
 	import {
 		canvasFiltersSupported,
 		MEME_LOOKS,
@@ -294,7 +315,8 @@
 		type MemeExportFormat,
 		type MemeStudioPhase as Phase,
 		type MemeStudioTemplate as Template,
-		type MemeImageLayout
+		type MemeImageLayout,
+		CROP_GUIDES_KEY
 	} from '$lib/components/bitz/meme-studio-config';
 
 	const DRAWING_RECENT_COLORS_KEY = 'bitos.meme-drawing-recent-colors.v1';
@@ -917,6 +939,16 @@
 	/** Strength of the selected look (0–1). The chain is scaled toward no-op,
 	 *  so preview and export stay one string apart. */
 	let lookIntensity = $state(1);
+	/** Background music: one library sound under the cue sheet, for the whole
+	 *  export. Null id = no bed. */
+	let musicSoundId = $state<string | null>(null);
+	let musicGain = $state(DEFAULT_BED_GAIN);
+	let musicLoop = $state(true);
+	/** The bed shape the export mix wants (null when unset). */
+	const musicBed = $derived<MusicBedSettings | null>(
+		musicSoundId ? { soundId: musicSoundId, gain: musicGain, loop: musicLoop } : null
+	);
+
 	/** Manual brightness/contrast/saturation fix-up, applied after the grade. */
 	let adjust = $state<MemeAdjust>({ ...DEFAULT_ADJUST });
 	const lookCss = $derived(composeMediaFilter(memeLookCssAt(lookId, lookIntensity), adjust));
@@ -1102,7 +1134,13 @@
 		lines.push(
 			`tracks: ${sfxCues.length} sfx, ${zoomWindows.length} zoom, ${fxWindows.length} fx, ${speedWindows.length} speed, ${imageLayers.length} image layers`
 		);
-		if (caption.trim()) lines.push(`post caption: "${caption.slice(0, 160)}"`);
+		if (caption.trim()) {
+			lines.push(
+				`post caption (${caption.length}/${POST_CAPTION_LIMIT}): "${caption.slice(0, 300)}"`
+			);
+			const tags = hashtagsOf(caption);
+			if (tags.length) lines.push(`post hashtags: ${tags.map((tag) => `#${tag}`).join(' ')}`);
+		}
 		return lines.join('\n');
 	}
 
@@ -1155,6 +1193,11 @@
 				slots: template.overlays().length
 			})),
 			captionLimit: MAX_OVERLAYS,
+			post: {
+				caption,
+				hashtags: hashtagsOf(caption),
+				limit: POST_CAPTION_LIMIT
+			},
 			hash: aiHash([
 				mediaKind,
 				Math.round(timelineDurationSec * 10),
@@ -1175,6 +1218,7 @@
 	function applyAiBatch(batch: StudioProposalBatch): { ok: true } | { ok: false; reason: string } {
 		let changed = false;
 		let firstNewId: string | null = null;
+		let staleCaption = false;
 
 		for (const change of batch.changes) {
 			if (change.op === 'add-captions') {
@@ -1211,6 +1255,16 @@
 					overlays = next;
 					changed = true;
 				}
+			} else if (change.op === 'post-caption') {
+				// The creator may have kept typing while the card was open — do not
+				// overwrite newer text with the proposal's pre-caption.
+				if (caption.trim() !== change.base.trim()) {
+					staleCaption = true;
+					continue;
+				}
+				if (caption === change.text) continue;
+				caption = change.text;
+				changed = true;
 			} else if (change.op === 'trim') {
 				const duration = timelineDurationSec;
 				const start = Math.max(0, Math.min(change.startSec, Math.max(0, duration - 0.5)));
@@ -1245,7 +1299,14 @@
 		}
 
 		aiPreviewOverlays = [];
-		if (!changed) return { ok: false, reason: 'There was nothing to change.' };
+		if (!changed) {
+			return {
+				ok: false,
+				reason: staleCaption
+					? 'The post caption changed since this suggestion was made.'
+					: 'There was nothing to change.'
+			};
+		}
 
 		if (firstNewId) {
 			selectedId = firstNewId;
@@ -1253,7 +1314,10 @@
 		}
 		// Provenance (AI-004): the creator accepted a machine-assisted edit.
 		aiAssisted = true;
-		toasts.success(`${batch.title} — undo with ⌘Z`, 3500);
+		// Dismissing/retyping the caption is the undo for a draft-only batch —
+		// project history deliberately excludes the publish draft.
+		const projectEdit = batch.changes.some((change) => change.op !== 'post-caption');
+		toasts.success(`${batch.title}${projectEdit ? ' — undo with ⌘Z' : ''}`, 3500);
 		return { ok: true };
 	}
 
@@ -1632,6 +1696,37 @@
 		return ab.w > 0 ? `${ab.w} / ${ab.h}` : '9 / 16';
 	});
 
+	// ---- crop guides (what a feed / square re-frame keeps) ---------------------
+	/** Toggle for the stage overlay; preview-only, never exported. */
+	let showCropGuides = $state(false);
+	/** The artboard's aspect as a number (the CSS string is for `aspect-ratio`). */
+	const stageAspectRatio = $derived.by(() => {
+		const [w, h] = stageAspect.split('/').map((part) => Number(part.trim()));
+		return w && h && w > 0 && h > 0 ? w / h : 9 / 16;
+	});
+	/** The 4:5 feed window, and how many captions fall outside it. */
+	const feedCrop = $derived(
+		cropRectFor(stageAspectRatio, 1, CROP_GUIDES.find((g) => g.id === 'feed')?.aspect ?? 0.8)
+	);
+	const captionsOutsideFeed = $derived(captionsOutsideCrop(overlays, feedCrop));
+
+	/** Flip the guides and remember it — you leave them on while working a batch. */
+	function toggleCropGuides(): void {
+		showCropGuides = !showCropGuides;
+		try {
+			localStorage.setItem(CROP_GUIDES_KEY, showCropGuides ? '1' : '0');
+		} catch {
+			/* prefs are best-effort */
+		}
+	}
+	const cropGuides = $derived(
+		CROP_GUIDES.map((guide) => ({
+			...cropRectFor(stageAspectRatio, 1, guide.aspect),
+			id: guide.id,
+			label: guide.label
+		}))
+	);
+
 	// ---- crop & zoom (base-media framing) --------------------------------------
 	/** Zoom ≥1 multiplies the cover fit; pan −1…1 travels the overflow per
 	 *  axis. Layers/captions stay fixed to the artboard — only the media
@@ -1872,19 +1967,23 @@
 		// sticker at t=0 is scale-0, which made stickers invisible on image
 		// memes ("the system thinks it's a video"). The export path agrees
 		// (paintAll with no atMs = untransformed).
-		if (!timelineActive) return '';
-		const fx = fxTransformAt(overlay, stageMediaMs());
-		if (fx.scale === 1 && fx.rotate === 0 && fx.dx === 0 && fx.dy === 0 && fx.alpha === 1)
-			return '';
+		const fx = timelineActive ? fxTransformAt(overlay, stageMediaMs()) : null;
 		const parts: string[] = [];
-		const w = stageBox?.clientWidth ?? 0;
-		const h = stageBox?.clientHeight ?? 0;
-		if (fx.dx || fx.dy)
-			parts.push(`translate(${(fx.dx * w).toFixed(2)}px, ${(fx.dy * h).toFixed(2)}px)`);
-		if (fx.rotate) parts.push(`rotate(${((fx.rotate * 180) / Math.PI).toFixed(1)}deg)`);
-		if (fx.scale !== 1) parts.push(`scale(${fx.scale.toFixed(3)})`);
+		if (fx) {
+			const w = stageBox?.clientWidth ?? 0;
+			const h = stageBox?.clientHeight ?? 0;
+			if (fx.dx || fx.dy)
+				parts.push(`translate(${(fx.dx * w).toFixed(2)}px, ${(fx.dy * h).toFixed(2)}px)`);
+			if (fx.scale !== 1) parts.push(`scale(${fx.scale.toFixed(3)})`);
+		}
+		// Static rotation and the fx spin share one rotate() about the block
+		// centre — the same anchor paintOverlay rotates around.
+		const deg = (overlay.rotation ?? 0) + (fx ? (fx.rotate * 180) / Math.PI : 0);
+		if (deg) parts.push(`rotate(${deg.toFixed(1)}deg)`);
+		if (overlay.flipH) parts.push('scaleX(-1)');
+		if (overlay.flipV) parts.push('scaleY(-1)');
 		const transform = parts.length ? `transform:${parts.join(' ')};` : '';
-		const opacity = fx.alpha < 1 ? `opacity:${fx.alpha.toFixed(3)};` : '';
+		const opacity = fx && fx.alpha < 1 ? `opacity:${fx.alpha.toFixed(3)};` : '';
 		return transform + opacity;
 	}
 
@@ -2210,6 +2309,24 @@
 	}
 
 	/**
+	 * Collapse the expert cut list back into ONE trim window (first start → last
+	 * end). Expert mode used to be a one-way door: the only way out was starting
+	 * over. Deleted inner ranges come back, so this is explicit and undoable.
+	 */
+	function exitExpertTimeline(): void {
+		if (!expertTimeline) return;
+		const starts = videoClips.map((clip) => clip.startSec);
+		const ends = videoClips.map((clip) => clip.endSec);
+		if (starts.length) trimStartSec = Math.min(...starts);
+		if (ends.length) trimEndSec = Math.max(...ends);
+		videoClips = [];
+		selectedClipId = null;
+		expertTimeline = false;
+		clampPlayheadToTrimWindow();
+		toasts.info('Simple timeline — one trim window · ⌘Z restores the clip list');
+	}
+
+	/**
 	 * Tool panels (FX, speed) need a clock. Video gets the expert timeline;
 	 * a static meme gets a 5s length so timing controls stop being a dead end.
 	 */
@@ -2331,6 +2448,24 @@
 	// nostr:npub entities at publish (same as the feed Composer).
 	let captionMentions = $state<TrackedMention[]>([]);
 	let sensitive = $state(false);
+	// NIP-31 alt text (screen readers). The burned-in captions are pixels, so
+	// this is the only description assistive tech receives. Empty = publish the
+	// live suggestion (derived below) instead of nothing.
+	let altText = $state('');
+	/**
+	 * Live NIP-31 description draft. Quotes the burned-in captions (they are
+	 * pixels — a screen reader cannot read them) plus the exported length for a
+	 * video, so even an untouched publish ships a real description.
+	 */
+	const altSuggestion = $derived(
+		suggestAltText({
+			caption,
+			lines: overlays.map((overlay) => overlay.text),
+			mediaKind,
+			durationSec: publicVideoDurationSec,
+			motion: mediaKind === 'image' && (exportSettings.stillMotion !== 'none' || sfxCues.length > 0)
+		})
+	);
 	// Remix rights (S-013, §17.3): advisory license stamped on every bitz
 	// publish. Default CC-BY — derivatives allowed with credit.
 	let license = $state<RemixLicense>('CC-BY-4.0');
@@ -2341,7 +2476,6 @@
 	let destinations = $state<Destination[]>(['bitz']);
 	let publishDetailsOpen = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
-	let otherSourceInput = $state<HTMLInputElement | null>(null);
 	let confirmDiscard = $state(false);
 	// ---- format-first start (user request: “select type meme”) --------------------
 	/** Which meme format the creator picked — filters the media chooser so the
@@ -3065,11 +3199,16 @@
 		speedWindows: SpeedWindow[];
 		zoomWindows: typeof zoomWindows;
 		videoClips: VideoClip[];
+		/** Expert vs simple timeline: part of the project, so undo restores it. */
+		expertTimeline: boolean;
 		trimStartSec: number;
 		trimEndSec: number | null;
 		lookId: MemeLookId;
 		lookIntensity: number;
 		adjust: MemeAdjust;
+		musicSoundId: string | null;
+		musicGain: number;
+		musicLoop: boolean;
 		mediaZoom: number;
 		mediaPanX: number;
 		mediaPanY: number;
@@ -3096,11 +3235,15 @@
 			speedWindows,
 			zoomWindows,
 			videoClips,
+			expertTimeline,
 			trimStartSec,
 			trimEndSec,
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			mediaZoom,
 			mediaPanX,
 			mediaPanY,
@@ -3126,11 +3269,15 @@
 		speedWindows = plain.speedWindows;
 		zoomWindows = plain.zoomWindows;
 		videoClips = plain.videoClips;
+		expertTimeline = plain.expertTimeline === true;
 		trimStartSec = plain.trimStartSec;
 		trimEndSec = plain.trimEndSec;
 		lookId = plain.lookId;
 		lookIntensity = plain.lookIntensity ?? 1;
 		adjust = normalizeAdjust(plain.adjust);
+		musicSoundId = plain.musicSoundId ?? null;
+		musicGain = normalizeBedGain(plain.musicGain);
+		musicLoop = plain.musicLoop !== false;
 		mediaZoom = plain.mediaZoom;
 		mediaPanX = plain.mediaPanX;
 		mediaPanY = plain.mediaPanY;
@@ -3177,6 +3324,9 @@
 		// past the look pick entirely.
 		void lookIntensity;
 		void adjust;
+		void musicSoundId;
+		void musicGain;
+		void musicLoop;
 		void mediaZoom;
 		void mediaPanX;
 		void mediaPanY;
@@ -3518,17 +3668,14 @@
 	}
 
 	// ---- style clipboard + group actions ------------------------------------------
+	/**
+	 * The overlay half is `CaptionStyle` from meme/caption-preset.ts — the ONE
+	 * list of appearance fields, shared with the preset chips. It used to be an
+	 * inline shape, so outline width, bar opacity, alignment and karaoke were
+	 * silently dropped by copy/paste as they were added.
+	 */
 	type CopiedStyle =
-		| {
-				kind: 'overlay';
-				size: number;
-				color: string;
-				font: MemeFont;
-				caps: boolean;
-				stroke: boolean;
-				bar: boolean;
-				fx?: MemeTextOverlay['fx'];
-		  }
+		| ({ kind: 'overlay' } & CaptionStyle)
 		| {
 				kind: 'layer';
 				opacity?: number;
@@ -3543,16 +3690,7 @@
 	function copySelectionStyle(): void {
 		const overlay = overlays.find((o) => o.id === selectedId);
 		if (overlay) {
-			copiedStyle = {
-				kind: 'overlay',
-				size: overlay.size,
-				color: overlay.color,
-				font: overlay.font,
-				caps: overlay.caps,
-				stroke: overlay.stroke,
-				bar: overlay.bar,
-				fx: overlay.fx
-			};
+			copiedStyle = { kind: 'overlay', ...captionStyleOf(overlay) };
 			toasts.info('Caption style copied');
 			return;
 		}
@@ -3584,9 +3722,12 @@
 			}
 			const { kind: _kind, ...patch } = style;
 			void _kind;
-			overlays = overlays.map((overlay) =>
-				ids.includes(overlay.id) ? { ...overlay, ...patch } : overlay
-			);
+			overlays = overlays.map((overlay) => {
+				if (!ids.includes(overlay.id)) return overlay;
+				// Pasting a karaoke style onto an untimed caption needs a window,
+				// or the pasted look would be indistinguishable from nothing.
+				return { ...overlay, ...ensureKaraokeWindow(overlay, { ...patch }) };
+			});
 			toasts.success(`Style applied to ${ids.length} caption${ids.length === 1 ? '' : 's'}`);
 			return;
 		}
@@ -3660,6 +3801,38 @@
 			else removeDrawingGroup(ref.id);
 		}
 		clearStageSelection();
+	}
+
+	/**
+	 * Move every selected stage object by the same delta. Drawings go through
+	 * `translateDrawingGroup`, which clamps to the frame as a whole, so a
+	 * multi-object nudge can't tear a group apart or push ink off-canvas.
+	 */
+	function nudgeSelection(delta: { dx: number; dy: number }): void {
+		const overlayIds = new Set(
+			selectionRefs.filter((ref) => ref.kind === 'overlay').map((ref) => ref.id)
+		);
+		const layerIds = new Set(
+			selectionRefs.filter((ref) => ref.kind === 'layer').map((ref) => ref.id)
+		);
+		const drawingIds = new Set(
+			selectionRefs.filter((ref) => ref.kind === 'drawing').map((ref) => ref.id)
+		);
+		if (overlayIds.size) {
+			overlays = overlays.map((overlay) =>
+				overlayIds.has(overlay.id) ? nudgeOverlay(overlay, delta) : overlay
+			);
+		}
+		if (layerIds.size) {
+			imageLayers = imageLayers.map((layer) =>
+				layerIds.has(layer.id) ? nudgeLayer(layer, delta) : layer
+			);
+		}
+		if (drawingIds.size) {
+			drawingGroups = drawingGroups.map((group) =>
+				drawingIds.has(group.id) ? translateDrawingGroup(group, delta.dx, delta.dy) : group
+			);
+		}
 	}
 
 	// ---- drag logic (pointer events, works with touch) -----------------------
@@ -3761,6 +3934,58 @@
 		return stacks[font];
 	}
 
+	/** A second stage element that shows the OUTGOING clip during a dissolve —
+	 *  the stage could only ever show one picture, so a cross-dissolve used to
+	 *  look like a hard cut until you exported. */
+	let stageTailVideo = $state<HTMLVideoElement | null>(null);
+	/** The dissolve under the playhead, or null. */
+	const stageDissolve = $derived.by(() => {
+		if (!expertTimeline || !videoClips.length) return null;
+		const mapped = sourceTimeAt(videoClips, stageSeconds);
+		if (!mapped) return null;
+		const clip = videoClips[mapped.clipIndex];
+		const prev = videoClips[mapped.clipIndex - 1];
+		if (!clip || !prev) return null;
+		const dur = clipDissolveSec(clip);
+		if (dur <= 0) return null;
+		const coverage = dissolveCoverageAt(clip, mapped.sourceSec);
+		if (coverage >= 1) return null;
+		const elapsed = Math.max(0, mapped.sourceSec - clip.startSec);
+		return {
+			coverage,
+			tailSec: Math.max(prev.startSec, prev.endSec - dur) + elapsed
+		};
+	});
+
+	/** Keep the tail element parked on its outgoing frame while a dissolve is
+	 *  on screen; pause it otherwise so we never decode two streams for nothing. */
+	$effect(() => {
+		const tail = stageTailVideo;
+		const dissolve = stageDissolve;
+		if (!tail) return;
+		if (!dissolve) {
+			if (!tail.paused) tail.pause();
+			return;
+		}
+		if (Math.abs(tail.currentTime - dissolve.tailSec) > 0.25) tail.currentTime = dissolve.tailSec;
+		if (previewPlaying && tail.paused) void tail.play().catch(() => undefined);
+		if (!previewPlaying && !tail.paused) tail.pause();
+	});
+
+	/** Live dip preview (expert timeline only): export second → clip → ramp.
+	 *  The export paints the same ramp over everything, so this sits above the
+	 *  captions and is pointer-transparent. */
+	const stageDip = $derived.by(() => {
+		if (!expertTimeline || !videoClips.length) return { coverage: 0, color: '#000000' };
+		const mapped = sourceTimeAt(videoClips, stageSeconds);
+		const clip = mapped ? videoClips[mapped.clipIndex] : null;
+		if (!mapped || !clip) return { coverage: 0, color: '#000000' };
+		return {
+			coverage: dipCoverageAt(clip, mapped.sourceSec),
+			color: clip.dipTo === 'white' ? '#ffffff' : '#000000'
+		};
+	});
+
 	/** Stage-relative font size in px for a live overlay. */
 	function overlayPx(overlay: MemeTextOverlay): number {
 		const height = stageBox?.clientHeight || 480;
@@ -3777,6 +4002,9 @@
 		const shiftX = align === 'left' ? '0' : align === 'right' ? '-100%' : '-50%';
 		// 8-neighbour offset ring ≈ canvas strokeText (which centres the line).
 		const edge = Math.max(1, (px * (overlay.strokeWidth ?? DEFAULT_STROKE_WIDTH)) / 2);
+		// Outline colour follows the canvas rule (shared helper — the DOM used
+		// to hard-code black while the export inverted).
+		const outline = captionOutlineColor(overlay);
 		const shadow = overlay.stroke
 			? `text-shadow:${[
 					[-1, -1],
@@ -3788,13 +4016,16 @@
 					[-1, 0],
 					[1, 0]
 				]
-					.map(([dx, dy]) => `${dx! * edge}px ${dy! * edge}px 0 #000`)
+					.map(([dx, dy]) => `${dx! * edge}px ${dy! * edge}px 0 ${outline}`)
 					.join(',')}, 0 0 ${edge * 3}px rgba(0,0,0,0.8);`
 			: '';
+		const barFill = captionBarFill(overlay);
 		const bar = overlay.bar
-			? `background:${overlay.color.toLowerCase() === '#ffffff' ? `rgba(0,0,0,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})` : `rgba(255,255,255,${overlay.barOpacity ?? DEFAULT_BAR_OPACITY})`}; border-radius: 0.25em; padding: 0.1em 0.35em;`
+			? `background:${barFill}; border-radius: 0.25em; padding: 0.1em 0.35em;`
 			: '';
-		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
+		const origin = align === 'left' ? '0%' : align === 'right' ? '100%' : '50%';
+		const lineHeight = (overlay.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2);
+		return `left:${overlay.x * 100}%; top:${overlay.y * 100}%; translate:${shiftX} -50%; transform-origin:${origin} 50%; line-height:${lineHeight}; text-align:${align}; color:${overlay.color}; font-family:${fontStack(overlay.font)}; font-size:${px}px; ${shadow}${bar}${overlayFxStyle(overlay)}`;
 	}
 
 	// Re-paint live overlays onto the WYSIWYG stage. The video's own `ontimeupdate`
@@ -3815,6 +4046,9 @@
 		resetGif();
 		lookIntensity = 1;
 		adjust = { ...DEFAULT_ADJUST };
+		musicSoundId = null;
+		musicGain = DEFAULT_BED_GAIN;
+		musicLoop = true;
 		sfxCues = [];
 		overlays = [];
 		zoomWindows = [];
@@ -3836,6 +4070,7 @@
 		timingId = null;
 		caption = '';
 		captionMentions = [];
+		altText = '';
 		sensitive = false;
 		confirmDiscard = false;
 		showTemplateSave = false;
@@ -4042,23 +4277,12 @@
 
 	function onFileInput(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
-		void acceptFile(input.files?.[0] ?? null);
+		// "Keep captions" is a source-bar toggle, so the plain Replace picker must
+		// honour it — it used to be ignored here while the URL/GIF/queue paths
+		// respected it, which made the checkbox look broken.
+		void acceptFile(input.files?.[0] ?? null, { keepLayout: keepLayoutOnSwap });
 		input.value = '';
 		pickFormat = 'all'; // one scoped pick — later choosers see everything again
-	}
-
-	/** Pick another base image, GIF, or video from the timeline. Unlike a fresh
-	 * start, captions, layers, and cues stay in place so creators can audition
-	 * another source without rebuilding the edit. */
-	function pickOtherTimelineSource(): void {
-		if (busy) return;
-		otherSourceInput?.click();
-	}
-
-	function onOtherSourceInput(e: Event): void {
-		const input = e.currentTarget as HTMLInputElement;
-		void acceptFile(input.files?.[0] ?? null, { keepRemix: true, keepLayout: true });
-		input.value = '';
 	}
 
 	function onVideoMetadata(e: Event) {
@@ -4089,6 +4313,9 @@
 		resetGif();
 		lookIntensity = 1;
 		adjust = { ...DEFAULT_ADJUST };
+		musicSoundId = null;
+		musicGain = DEFAULT_BED_GAIN;
+		musicLoop = true;
 		sfxCues = [];
 		overlays = [];
 		zoomWindows = [];
@@ -4387,6 +4614,14 @@
 		patchOverlay(id, { y: clamp01(overlay.y + dy) });
 	}
 
+	/** Give every caption the look of one caption (the "All" chip). */
+	function applyCaptionLookToAll(id: string): void {
+		const next = applyStyleToAll(overlays, id);
+		if (next === overlays) return;
+		overlays = next;
+		toasts.success('Look applied to every caption');
+	}
+
 	/** Templates APPEND onto existing captions (bug fix: applying one used to
 	 *  wipe every manually-added caption/sticker). An empty stage takes the
 	 *  layout whole; a busy one gets the rows added below the existing work,
@@ -4516,12 +4751,16 @@
 			imageLayers,
 			drawingGroups,
 			caption,
+			altText,
 			sensitive,
 			destination: destinations[0] ?? 'bitz',
 			destinations,
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			// Expert cuts export as the clip list, so the slot must carry it. The
 			// trim window stored alongside is the CLIP ENVELOPE (min start / max
 			// end) so surfaces that don't understand clips (mobile) still open a
@@ -4579,11 +4818,15 @@
 			speedWindows = normalizeSpeedWindows(slot.speedWindows);
 			zoomWindows = normalizeZoomWindows(slot.zoomWindows);
 			caption = slot.caption;
+			altText = slot.altText ?? '';
 			sensitive = slot.sensitive;
 			destinations = slot.destinations?.length ? [...slot.destinations] : [slot.destination];
 			lookId = memeLookOf(slot.lookId);
 			lookIntensity = memeLookIntensityOf(slot.lookIntensity);
 			adjust = normalizeAdjust(slot.adjust);
+			musicSoundId = slot.musicSoundId ?? null;
+			musicGain = normalizeBedGain(slot.musicGain);
+			musicLoop = slot.musicLoop !== false;
 			selectedId = overlays[0]?.id ?? null;
 			selectedDrawingGroupId = drawingGroups[0]?.id ?? null;
 			timingId = null;
@@ -5152,8 +5395,12 @@
 			}
 			if (gif) return exportGifMeme();
 			if (mediaKind === 'image') {
-				if (!sfxCues.length) {
-					throw new Error('A video export needs a timeline — add a sound cue, or pick Image / GIF');
+				// A sound cue is the usual clock for a still, but a Ken Burns move
+				// is one too — otherwise having motion picked would still refuse.
+				if (!sfxCues.length && exportSettings.stillMotion === 'none') {
+					throw new Error(
+						'A video export needs a timeline — add a sound cue, pick a still motion, or use Image / GIF'
+					);
 				}
 				return exportStaticVideoMeme();
 			}
@@ -5205,7 +5452,12 @@
 				);
 		// Export audio length follows the same curve — ramped spans shrink/grow
 		// the timeline the cues live on.
-		const cueTrack = await cueAudioTrack(mediaSpanExportSec, exportCues, libraryDecodeSound);
+		const cueTrack = await cueAudioTrack(
+			mediaSpanExportSec,
+			exportCues,
+			libraryDecodeSound,
+			musicBed
+		);
 		const extraTracks: MediaStreamTrack[] = [];
 		if (cueTrack) extraTracks.push(cueTrack);
 		const { blob, mimeType } = await renderVideoMeme(stageVideo, overlays, {
@@ -5273,7 +5525,7 @@
 		const exportLengthSec = Math.max(pinnedLengthSec ?? decoded.duration, 0.2);
 		track('rendering', 'Recording meme…', 0);
 		// Synthesized + custom cue mix (if any cues exist) becomes the audio track.
-		const cueTrack = await cueAudioTrack(exportLengthSec, sfxCues, libraryDecodeSound);
+		const cueTrack = await cueAudioTrack(exportLengthSec, sfxCues, libraryDecodeSound, musicBed);
 		// Real-time single pass: paint each frame for its own duration. GIF
 		// timestamps are wall-clock aligned so SFX cues stay in sync; the
 		// base painter loops (mod duration) so a longer Length pick
@@ -5341,12 +5593,15 @@
 		a.height = Math.max(2, size.height - (size.height % 2));
 		// Duration: last cue end + tail. A pinned Length overrides —
 		// shorter drops late cues, longer holds the last frame in silence.
+		// A motion-only still has no cues to time it, so it gets a real length
+		// (0.5s would barely move); a pinned Length still wins over everything.
+		const motionFloor = exportSettings.stillMotion !== 'none' ? STILL_MOTION_DURATION_SEC : 0;
 		const durationSec = Math.max(
-			pinnedLengthSec ?? cueTrackDurationSec(sfxCues, cueLengthSec),
+			pinnedLengthSec ?? Math.max(cueTrackDurationSec(sfxCues, cueLengthSec), motionFloor),
 			0.5
 		);
 		track('rendering', 'Recording sound meme…', 0);
-		const cueTrack = await cueAudioTrack(durationSec, sfxCues, libraryDecodeSound);
+		const cueTrack = await cueAudioTrack(durationSec, sfxCues, libraryDecodeSound, musicBed);
 		// Real-time pass: paint the static frame (look + image layers + timed
 		// captions), then re-paint as the timeline advances so start/end
 		// windows and cue-synced captions behave exactly like GIF export.
@@ -5370,9 +5625,14 @@
 					stageImg,
 					stageVideo,
 					lookCss,
-					mediaTransform: composeZoomWithFraming(
-						mediaTransform,
-						zoomTransformAt(zoomWindows, elapsedMs)
+					// The still's Ken Burns move rides on top of the creator's framing
+					// and any zoom windows: base → windows → motion.
+					mediaTransform: composeStillMotion(
+						composeZoomWithFraming(mediaTransform, zoomTransformAt(zoomWindows, elapsedMs)),
+						stillMotionAt(
+							exportSettings.stillMotion,
+							durationSec > 0 ? elapsedMs / (durationSec * 1000) : 0
+						)
 					),
 					fxWindows: fxWindows.length ? fxWindows : undefined,
 					fxAtMs: elapsedMs
@@ -5464,6 +5724,10 @@
 			},
 			{
 				caption,
+				// NIP-31: the creator's own description, else the derived one —
+				// never the (usually blank) caption, which describes nothing when
+				// the words are part of the picture.
+				alt: normalizeAltText(altText) ?? altSuggestion,
 				sensitive,
 				portrait,
 				duration: durationSec,
@@ -5510,7 +5774,7 @@
 		const asVideo = mediaKind === 'video' || (mediaKind === 'image' && sfxCues.length > 0);
 		const thumb = await posterThumbUrl();
 		return stories.publish(caption, asVideo ? undefined : [uploaded.url], undefined, {
-			alt: caption.slice(0, 200) || undefined,
+			alt: normalizeAltText(altText) ?? altSuggestion,
 			sensitive,
 			video: asVideo
 				? {
@@ -5533,6 +5797,7 @@
 		// clients can show the creator-selected video poster before decoding it.
 		const thumb = await posterThumbUrl();
 		return feed.post(caption, {
+			alt: normalizeAltText(altText) ?? altSuggestion,
 			sensitive,
 			attachments: [
 				{
@@ -5803,8 +6068,10 @@
 	}
 
 	/** Studio keyboard layer (both modes): Space = play/pause, ←/→ = nudge the
-	 *  playhead (Shift = 10×), 1–9 = audition + cue the nth synth sound at the
-	 *  playhead, ⌘/Ctrl+Enter = publish. Keys stay inert while typing, while a
+	 *  playhead (Shift = 10×) unless a caption/layer/drawing is selected, where
+	 *  the arrows move THAT object and ⌫ deletes it (Escape deselects),
+	 *  1–9 = audition + cue the nth synth sound at the playhead,
+	 *  ⌘/Ctrl+Enter = publish. Keys stay inert while typing, while a
 	 *  dialog/menu owns the screen, or mid-export. */
 	function handleStudioShortcut(event: KeyboardEvent): void {
 		if (!open || soundDialogOpen || popovers.active) return;
@@ -5869,6 +6136,15 @@
 			return;
 		}
 		if (busy) return;
+		// A multi-selection moves as ONE object, before the per-kind branches
+		// below: otherwise a layer-primary group would nudge only its layer.
+		// ⌥ stays with the layer z-order shortcut, which this helper excludes.
+		const groupDelta = groupNudgeDelta(event.key, event.shiftKey, event.altKey, selectionCount);
+		if (groupDelta) {
+			event.preventDefault();
+			nudgeSelection(groupDelta);
+			return;
+		}
 		// Selected image layer: arrows nudge (Shift = 10×), ⌥/Alt+↑/↓ arranges
 		// z-order, Delete/Backspace removes (mirrors the drawing shortcuts).
 		if (selectedLayerId) {
@@ -5934,6 +6210,33 @@
 			splitDrawingAtPlayhead();
 			return;
 		}
+		// A selected caption owns the arrows and ⌫, exactly like image layers and
+		// drawings: selection beats the playhead, and Escape hands it back.
+		if (selectedId && selectionCount <= 1) {
+			const delta = nudgeDeltaFor(event.key, event.shiftKey);
+			if (delta) {
+				event.preventDefault();
+				const target = overlays.find((overlay) => overlay.id === selectedId);
+				if (target) patchOverlay(selectedId, nudgeOverlay(target, delta));
+				return;
+			}
+			if (event.key === 'Delete' || event.key === 'Backspace') {
+				event.preventDefault();
+				removeOverlay(selectedId);
+				return;
+			}
+		}
+		// Escape clears the stage selection so the arrows go back to the playhead.
+		// The route's own Escape handler honours `defaultPrevented` for this.
+		if (event.key === 'Escape') {
+			if (selectedId || selectedLayerId || selectedDrawingGroupId) {
+				event.preventDefault();
+				selectedId = null;
+				selectedLayerId = null;
+				selectedDrawingGroupId = null;
+				return;
+			}
+		}
 		if (event.key === ' ') {
 			// Space also activates a focused control — leave that to the browser.
 			if (event.target instanceof Element && event.target.closest('button, a, [role="button"]'))
@@ -5995,7 +6298,40 @@
 	}
 
 	onMount(() => {
+		// Toasts are top-anchored app-wide, but a full-page editor owns that band
+		// with its surface tabs: drop notices below the 48px studio header while
+		// this editor is mounted instead of letting them cover the tab bar.
+		document.documentElement.style.setProperty('--toast-top', '3.5rem');
+		/**
+		 * Escape precedence. The studio page also listens for Escape and leaves
+		 * the editor; both listeners sit on `window`, so whichever registered
+		 * first wins — and the page's did. Claiming Escape in the CAPTURE phase
+		 * marks it handled before the page's bubble listener runs, so Escape
+		 * closes the thing the creator is looking at (discard prompt, crop,
+		 * eraser, stage selection) and only leaves the studio when nothing
+		 * owns it. The page honours `defaultPrevented`.
+		 */
+		const claimEscape = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || !open) return;
+			if (
+				confirmDiscard ||
+				croppingLayerId ||
+				erasingLayerId ||
+				selectedId ||
+				selectedLayerId ||
+				selectedDrawingGroupId
+			) {
+				event.preventDefault();
+			}
+		};
+		window.addEventListener('keydown', claimEscape, true);
+
 		// Stage zoom preference (per device) — tolerant parse, snapped to a step.
+		try {
+			if (localStorage.getItem(CROP_GUIDES_KEY) === '1') showCropGuides = true;
+		} catch {
+			/* ignore */
+		}
 		try {
 			const saved = Number(localStorage.getItem(STAGE_ZOOM_KEY));
 			if (STAGE_ZOOM_STEPS.some((z) => Math.abs(z - saved) < 0.001)) stageZoom = saved;
@@ -6072,11 +6408,15 @@
 									startSec?: unknown;
 									endSec?: unknown;
 									freezeSec?: unknown;
+									dipSec?: unknown;
+									dipTo?: unknown;
+									dissolveSec?: unknown;
 								};
 								const clip = makeVideoClip(
 									Number(row.startSec),
 									Number(row.endSec),
-									Number(row.freezeSec)
+									Number(row.freezeSec),
+									{ sec: row.dipSec, to: row.dipTo, dissolve: row.dissolveSec }
 								);
 								if (clip && typeof row.id === 'string' && row.id.trim())
 									clip.id = row.id.slice(0, 64);
@@ -6098,11 +6438,15 @@
 						? draft.selectedId
 						: (overlays[0]?.id ?? null);
 				caption = draft.caption;
+				altText = normalizeAltText(draft.altText) ?? '';
 				sensitive = draft.sensitive;
 				destinations = draft.destinations?.length ? [...draft.destinations] : [draft.destination];
 				lookId = memeLookOf(draft.lookId);
 				lookIntensity = memeLookIntensityOf(draft.lookIntensity);
 				adjust = normalizeAdjust(draft.adjust);
+				musicSoundId = draft.musicSoundId?.trim() ? draft.musicSoundId : null;
+				musicGain = normalizeBedGain(draft.musicGain);
+				musicLoop = draft.musicLoop !== false;
 				if (draft.mediaTransform) {
 					mediaZoom = Math.min(4, Math.max(1, draft.mediaTransform.scale || 1));
 					mediaPanX = Math.min(1, Math.max(-1, draft.mediaTransform.x || 0));
@@ -6125,6 +6469,8 @@
 		}
 
 		return () => {
+			window.removeEventListener('keydown', claimEscape, true);
+			document.documentElement.style.removeProperty('--toast-top');
 			stopPerformanceRecording();
 			revokePreview();
 			mineController?.abort();
@@ -6137,6 +6483,7 @@
 		// Track every editable field…
 		void overlays;
 		void caption;
+		void altText;
 		void sensitive;
 		void destinations;
 		void selectedId;
@@ -6167,12 +6514,16 @@
 			trimEndSec,
 			playbackRate,
 			caption,
+			altText,
 			sensitive,
 			destinations,
 			selectedId,
 			lookId,
 			lookIntensity,
 			adjust,
+			musicSoundId,
+			musicGain,
+			musicLoop,
 			framing: { scale: mediaZoom, x: mediaPanX, y: mediaPanY },
 			fxWindows,
 			speedWindows,
@@ -6191,6 +6542,7 @@
 					media,
 					overlays: snapshot.overlays,
 					caption: snapshot.caption,
+					altText: normalizeAltText(snapshot.altText),
 					sensitive: snapshot.sensitive,
 					destination: snapshot.destinations[0] ?? 'bitz',
 					destinations: snapshot.destinations,
@@ -6198,6 +6550,9 @@
 					lookId: snapshot.lookId,
 					lookIntensity: snapshot.lookIntensity,
 					adjust: snapshot.adjust,
+					musicSoundId: snapshot.musicSoundId ?? undefined,
+					musicGain: snapshot.musicGain,
+					musicLoop: snapshot.musicLoop,
 					sfxCues: snapshot.sfxCues,
 					imageLayers: snapshot.imageLayers,
 					drawingGroups: snapshot.drawingGroups,
@@ -6278,11 +6633,35 @@
 						<div class="mx-auto flex h-full min-h-0 w-full max-w-[720px] flex-col">
 							<div class="flex shrink-0 items-center justify-between gap-2 pb-1.5">
 								<p
-									class="text-[10px] font-bold tracking-wider text-[var(--ui-text-dimmed)] uppercase"
+									class="text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 								>
 									Preview — drag captions
 								</p>
 								<div class="flex items-center gap-1">
+									<!-- Crop guides: shows which edges a 4:5 feed or square
+									     preview re-frames away. Preview-only. -->
+									<button
+										type="button"
+										onclick={toggleCropGuides}
+										aria-pressed={showCropGuides}
+										aria-label={captionsOutsideFeed
+											? `Show crop guides — ${captionsOutsideFeed} caption${captionsOutsideFeed === 1 ? '' : 's'} outside the 4:5 feed crop`
+											: 'Show crop guides'}
+										title={captionsOutsideFeed
+											? `${captionsOutsideFeed} caption${captionsOutsideFeed === 1 ? '' : 's'} would be cut in a 4:5 feed crop`
+											: 'Show what a feed (4:5) and square (1:1) crop keep'}
+										class="relative grid size-6 place-items-center rounded-full transition {showCropGuides
+											? 'bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+											: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]'}"
+									>
+										<Icon name="i-lucide-crop" class="size-3.5" />
+										{#if captionsOutsideFeed}
+											<span
+												class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--tone-warning-text)]"
+												aria-hidden="true"
+											></span>
+										{/if}
+									</button>
 									<div class="flex items-center gap-0.5" role="group" aria-label="Undo and redo">
 										<button
 											type="button"
@@ -6290,7 +6669,7 @@
 											disabled={historyIndex <= 0}
 											aria-label="Undo"
 											title="Undo (⌘Z)"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-undo-2" class="size-3.5" />
 										</button>
@@ -6300,7 +6679,7 @@
 											disabled={historyIndex >= projectHistory.length - 1}
 											aria-label="Redo"
 											title="Redo (⇧⌘Z)"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-redo-2" class="size-3.5" />
 										</button>
@@ -6314,7 +6693,7 @@
 											disabled={stageZoom <= STAGE_ZOOM_STEPS[0] + 0.001}
 											aria-label="Zoom out stage"
 											title="Zoom out the preview canvas"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-zoom-out" class="size-3.5" />
 										</button>
@@ -6323,7 +6702,7 @@
 											onclick={() => setStageZoom(1)}
 											disabled={Math.abs(stageZoom - 1) < 0.001}
 											title="Reset zoom to fit"
-											class="min-w-11 rounded-full px-1 font-mono text-[10px] font-bold text-[var(--ui-text-dimmed)] tabular-nums transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-60"
+											class="min-w-11 rounded-full px-1 font-mono text-[10px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-60"
 										>
 											{Math.round(stageZoom * 100)}%
 										</button>
@@ -6333,7 +6712,7 @@
 											disabled={stageZoom >= STAGE_ZOOM_STEPS[STAGE_ZOOM_STEPS.length - 1] - 0.001}
 											aria-label="Zoom in stage"
 											title="Zoom in the preview canvas — pan by scrolling the stage"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-zoom-in" class="size-3.5" />
 										</button>
@@ -6356,7 +6735,7 @@
 											onclick={copySelectionStyle}
 											title="Copy style (⌥⌘C)"
 											aria-label="Copy style"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]"
 										>
 											<Icon name="i-lucide-paintbrush" class="size-3.5" />
 										</button>
@@ -6366,7 +6745,7 @@
 											disabled={!copiedStyle}
 											title="Paste style (⌥⌘V)"
 											aria-label="Paste style"
-											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600 disabled:opacity-30"
+											class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)] disabled:opacity-30"
 										>
 											<Icon name="i-lucide-paint-bucket" class="size-3.5" />
 										</button>
@@ -6376,7 +6755,7 @@
 										onclick={duplicateSelectionGroup}
 										title="Duplicate the selection"
 										aria-label="Duplicate selection"
-										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-warm-600"
+										class="grid size-6 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg)] hover:text-[var(--brand-text)]"
 									>
 										<Icon name="i-lucide-copy-plus" class="size-3.5" />
 									</button>
@@ -6460,7 +6839,7 @@
 													type="button"
 													onclick={stopLayerErase}
 													title="Leave the eraser (Esc)"
-													class="rounded-full bg-warm-500 px-2 py-0.5 text-[9.5px] font-bold text-white transition hover:bg-warm-600"
+													class="rounded-full bg-[var(--brand-fill)] px-2 py-0.5 text-[9.5px] font-bold text-white transition hover:bg-warm-600"
 												>
 													Done
 												</button>
@@ -6482,6 +6861,24 @@
 											</div>
 										{/if}
 										{#if mediaKind === 'video'}
+											<!-- Dissolve: the outgoing clip's tail sits UNDER the live frame
+											     and fades out as the incoming one ramps in — the same
+											     composite the recorder paints. -->
+											{#if stageDissolve}
+												<video
+													src={previewUrl}
+													bind:this={stageTailVideo}
+													muted
+													playsinline
+													preload="auto"
+													class="pointer-events-none absolute object-cover"
+													style="{mediaFrame
+														? `left:${mediaFrame.left}%; top:${mediaFrame.top}%; width:${mediaFrame.width}%; height:${mediaFrame.height}%;`
+														: ''} filter:{previewMediaFilterCss}; transform:{previewMediaBoxCss}; opacity:{1 -
+														stageDissolve.coverage};"
+													aria-hidden="true"
+												></video>
+											{/if}
 											<!-- The media box is the EXACT coverRect the export draws
 									     (artboard cover-fit + crop/zoom framing) — WYSIWYG. -->
 											<video
@@ -6690,6 +7087,27 @@
 											></div>
 										{/if}
 
+										<!-- Crop guides: the centred 4:5 and 1:1 windows a
+										     feed re-frames to. Pointer-transparent and
+										     DOM-only, so they never reach the export. -->
+										{#if showCropGuides && file}
+											<div class="pointer-events-none absolute inset-0 z-[5]" aria-hidden="true">
+												{#each cropGuides as guide (guide.id)}
+													<div
+														class="absolute border border-dashed border-white/75"
+														style="left:{guide.left * 100}%; top:{guide.top *
+															100}%; width:{guide.width * 100}%; height:{guide.height *
+															100}%; box-shadow: 0 0 0 9999px rgba(0,0,0,0.28);"
+													>
+														<span
+															class="absolute -top-4 left-1 rounded-sm bg-black/70 px-1 py-px text-[9px] font-bold text-white"
+															>{guide.label}</span
+														>
+													</div>
+												{/each}
+											</div>
+										{/if}
+
 										<!-- Live draggable overlay previews (video overlays honor
 							     their timing windows via the stage clock above). -->
 										{#each overlays as overlay, i (overlay.id)}
@@ -6697,6 +7115,9 @@
 												(mediaKind !== 'video' && !gif) ||
 												(overlay.startMs === undefined && overlay.endMs === undefined) ||
 												overlayVisibleAt(overlay, stageMediaMs())}
+											{@const captionText = overlay.caps
+												? overlay.text.toUpperCase()
+												: overlay.text}
 											{#if visible}
 												<button
 													type="button"
@@ -6711,7 +7132,11 @@
 													style={overlayCss(overlay)}
 													aria-label={`Caption ${i + 1}: ${overlay.text}`}
 												>
-													{overlay.caps ? overlay.text.toUpperCase() : overlay.text}
+													{#if overlay.karaoke}
+														<MemeKaraokeText {overlay} text={captionText} atMs={stageMediaMs()} />
+													{:else}
+														{captionText}
+													{/if}
 												</button>
 											{/if}
 										{/each}
@@ -6840,6 +7265,14 @@
 											{/if}
 										{/each}
 
+										{#if stageDip.coverage > 0}
+											<div
+												class="pointer-events-none absolute inset-0 z-10"
+												style="background:{stageDip.color};opacity:{stageDip.coverage}"
+												aria-hidden="true"
+											></div>
+										{/if}
+
 										{#if busy}
 											<div
 												class="absolute inset-0 z-20 grid place-items-center bg-black/55 backdrop-blur-[2px]"
@@ -6912,6 +7345,29 @@
 								}}
 								rate={playbackRate}
 								{speedWindows}
+								onDissolve={(clipId, dissolveSec) => {
+									videoClips = videoClips.map((item) => {
+										if (item.id !== clipId) return item;
+										if (dissolveSec <= 0) {
+											const { dissolveSec: _drop, ...rest } = item;
+											void _drop;
+											return rest;
+										}
+										return { ...item, dissolveSec };
+									});
+								}}
+								onDip={(clipId, dipSec, dipTo) => {
+									videoClips = videoClips.map((item) => {
+										if (item.id !== clipId) return item;
+										if (dipSec <= 0) {
+											const { dipSec: _dropSec, dipTo: _dropTo, ...rest } = item;
+											void _dropSec;
+											void _dropTo;
+											return rest;
+										}
+										return { ...item, dipSec, dipTo };
+									});
+								}}
 								onFreeze={(clipId, freezeSec) => {
 									videoClips = videoClips.map((item) =>
 										item.id === clipId
@@ -6925,6 +7381,7 @@
 											: item
 									);
 								}}
+								onExit={exitExpertTimeline}
 							/>
 						{/if}
 						<MemeTimeline
@@ -7013,68 +7470,65 @@
 							onPatchCueLane={moveSfxCueLane}
 							cueMetaFor={cueMeta}
 						/>
-						<!-- Insert-at-playhead actions for the timeline. -->
-						<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-							<MemeTimelineQuickActions
-								{busy}
-								{mediaKind}
-								{timelineActive}
-								{stageSeconds}
-								selectedOverlayId={selectedId}
-								{selectedLayerId}
-								bind:includeSourceAudio
-								bind:sourceAudioGain
-								{expertTimeline}
-								hasSelectedClip={!!selectedClipId}
-								canDeleteClip={videoClips.length > 1}
-								onOtherSource={pickOtherTimelineSource}
-								onEnableExpert={enableExpertTimeline}
-								onSplitVideo={splitVideoClipAtPlayhead}
-								onDeleteClip={removeSelectedVideoClip}
-								onCutVideo={cutVideoAtPlayhead}
-								onSplitSelected={splitSelectedAtPlayhead}
-								onAddCaption={addCaptionAtPlayhead}
-								onAddSound={() => popovers.open(sfxMenuId)}
-								onAutoMeme={() => {
-									// One-tap Auto Meme: analyze (if no cards yet), then open the
-									// Sound Studio where the ladder renders — no hunting for it.
-									if (!suggestionGroups.length) void buildSuggestions();
-									soundDialogOpen = true;
-								}}
-								autoMemeReady={suggestionGroups.length > 0}
-								analyzing={suggestBusy}
-							/>
-							<MemeTimelineImagePicker
-								id={tlImageMenuId}
-								seconds={stageSeconds}
-								busy={layerBusy}
-								bind:url={layerUrl}
-								bind:showUrl={showTlLayerUrlForm}
-								urlBusy={layerUrlBusy}
-								onBrowse={() => {
-									pendingLayerAtMs = stageMediaMs();
-									layerInput?.click();
-									popovers.close();
-								}}
-								onSubmitUrl={() => {
-									void addLayerFromUrl(stageMediaMs());
-									popovers.close();
-								}}
-								onPickGif={(gif) => void addLayerFromGifLib(gif, stageMediaMs())}
-							/>
-							{#if mediaKind === 'video'}
-								<button
-									type="button"
-									onclick={() => void pickPosterAt(currentSourceSec())}
-									disabled={busy || !stageVideo}
-									title="Use the frame at the playhead as the poster/thumbnail"
-									class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)] disabled:opacity-40"
-								>
-									<Icon name="i-lucide-image-up" class="size-3.5" />
-									Poster @ {formatDuration(currentSourceSec())}
-								</button>
-							{/if}
-						</div>
+						<MemeTimelineQuickActions
+							{busy}
+							{mediaKind}
+							{timelineActive}
+							{stageSeconds}
+							selectedOverlayId={selectedId}
+							{selectedLayerId}
+							{expertTimeline}
+							hasSelectedClip={!!selectedClipId}
+							canDeleteClip={videoClips.length > 1}
+							onEnableExpert={enableExpertTimeline}
+							onSplitVideo={splitVideoClipAtPlayhead}
+							onDeleteClip={removeSelectedVideoClip}
+							onCutVideo={cutVideoAtPlayhead}
+							onSplitSelected={splitSelectedAtPlayhead}
+							onAddCaption={addCaptionAtPlayhead}
+							onAddSound={() => popovers.open(sfxMenuId)}
+							onAutoMeme={() => {
+								// One-tap Auto Meme: analyze (if no cards yet), then open the
+								// Sound Studio where the ladder renders — no hunting for it.
+								if (!suggestionGroups.length) void buildSuggestions();
+								soundDialogOpen = true;
+							}}
+							autoMemeReady={suggestionGroups.length > 0}
+							analyzing={suggestBusy}
+						>
+							{#snippet insertExtra()}
+								<MemeTimelineImagePicker
+									id={tlImageMenuId}
+									seconds={stageSeconds}
+									busy={layerBusy}
+									bind:url={layerUrl}
+									bind:showUrl={showTlLayerUrlForm}
+									urlBusy={layerUrlBusy}
+									onBrowse={() => {
+										pendingLayerAtMs = stageMediaMs();
+										layerInput?.click();
+										popovers.close();
+									}}
+									onSubmitUrl={() => {
+										void addLayerFromUrl(stageMediaMs());
+										popovers.close();
+									}}
+									onPickGif={(gif) => void addLayerFromGifLib(gif, stageMediaMs())}
+								/>
+								{#if mediaKind === 'video'}
+									<button
+										type="button"
+										onclick={() => void pickPosterAt(currentSourceSec())}
+										disabled={busy || !stageVideo}
+										title="Use the frame at the playhead as the poster/thumbnail"
+										class="flex items-center gap-1 rounded-full bg-[var(--ui-bg-accented)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ui-text)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)] disabled:opacity-40"
+									>
+										<Icon name="i-lucide-image-up" class="size-3.5" />
+										Poster @ {formatDuration(currentSourceSec())}
+									</button>
+								{/if}
+							{/snippet}
+						</MemeTimelineQuickActions>
 					{/snippet}
 
 					{#snippet toolsPane()}
@@ -7098,16 +7552,20 @@
 									</h2>
 								</div>
 							{:else}
-								<!-- Tool grid: two columns of tiles with live hints. -->
-								<div class="grid shrink-0 grid-cols-2 gap-1.5">
+								<!-- Tool grid: two columns of tiles with live hints. On short
+								     viewports the GRID scrolls and Drafts stays pinned below it, so
+								     the resume surface never scrolls out of reach. -->
+								<div
+									class="grid shrink-0 scrollbar-thin grid-cols-2 gap-1.5 lg:min-h-0 lg:flex-1 lg:content-start lg:overflow-y-auto lg:pr-1"
+								>
 									{#if AI_ENABLED}
 										<button
 											type="button"
 											onclick={() => openTool('ai')}
-											class="group flex flex-col items-start gap-1 rounded-xl border border-warm-500/30 bg-warm-500/10 px-2 py-2 text-left transition hover:border-warm-500/50 hover:bg-warm-500/15 active:scale-[0.98]"
+											class="group flex flex-col items-start gap-0.5 rounded-xl border border-warm-500/30 bg-warm-500/6 px-2 py-1.5 text-left transition hover:border-warm-500/50 hover:bg-warm-500/12 active:scale-[0.98]"
 										>
 											<span
-												class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+												class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 											>
 												<Icon name="i-lucide-sparkles" class="size-4" />
 											</span>
@@ -7122,10 +7580,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('templates')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-layout-template" class="size-4" />
 										</span>
@@ -7140,10 +7598,10 @@
 										type="button"
 										disabled={busy}
 										onclick={() => addOverlay()}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-type" class="size-4" />
 										</span>
@@ -7159,10 +7617,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('stickers')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-smile-plus" class="size-4" />
 										</span>
@@ -7176,10 +7634,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('image')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-image-plus" class="size-4" />
 										</span>
@@ -7193,10 +7651,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('fx')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-wand-sparkles" class="size-4" />
 										</span>
@@ -7214,10 +7672,10 @@
 											? 'Color grades for the base media'
 											: 'This browser cannot preview looks'}
 										onclick={() => openTool('look')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98] disabled:opacity-40"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-sparkles" class="size-4" />
 										</span>
@@ -7236,27 +7694,27 @@
 									<button
 										type="button"
 										onclick={() => openTool('speed')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-gauge" class="size-4" />
 										</span>
 										<span class="w-full truncate text-[11.5px] font-bold text-[var(--ui-text)]">
-											Speed
+											Speed ramp
 										</span>
 										<span class="w-full truncate text-[10px] text-[var(--ui-text-muted)]">
-											{speedWindows.length ? `${speedWindows.length} ramps` : 'slow-mo · speed-up'}
+											{speedWindows.length ? `${speedWindows.length} ramps` : 'ramp inside a clip'}
 										</span>
 									</button>
 									<button
 										type="button"
 										onclick={() => openTool('zoom')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-zoom-in" class="size-4" />
 										</span>
@@ -7272,10 +7730,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('buddy')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-bitcoin" class="size-4" />
 										</span>
@@ -7289,10 +7747,10 @@
 									<button
 										type="button"
 										onclick={() => openTool('draw')}
-										class="group flex flex-col items-start gap-1 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-2 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
+										class="group flex flex-col items-start gap-0.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] px-2 py-1.5 text-left transition hover:border-warm-500/40 hover:bg-[var(--ui-bg-accented)] active:scale-[0.98]"
 									>
 										<span
-											class="relative grid size-7 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
+											class="relative grid size-6 place-items-center rounded-lg bg-[var(--ui-bg)] text-warm-500"
 										>
 											<Icon name="i-lucide-pencil-line" class="size-4" />
 											{#if drawActive}
@@ -7311,6 +7769,8 @@
 								</div>
 								<!-- Drafts live under the add-tools: it's the resume surface,
 								     not another thing to add. -->
+								<!-- Drafts is the resume surface: pinned below the scrolling
+								     grid so it never scrolls out of reach. -->
 								<button
 									type="button"
 									onclick={() => openTool('drafts')}
@@ -7363,7 +7823,7 @@
 										onclick={() => (drawActive = !drawActive)}
 										aria-pressed={drawActive}
 										class="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-[12.5px] font-bold transition active:scale-[0.99] disabled:opacity-40 {drawActive
-											? 'bg-warm-500 text-white'
+											? 'bg-[var(--brand-fill)] text-white'
 											: 'border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[var(--ui-text)] hover:border-warm-500/40'}"
 									>
 										<Icon name="i-lucide-pencil-line" class="size-4" />
@@ -7373,7 +7833,7 @@
 										type="button"
 										disabled={busy}
 										onclick={openRecordingPreflight}
-										class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/40 hover:text-warm-600 disabled:opacity-40"
+										class="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] text-[11.5px] font-bold text-[var(--ui-text-muted)] transition hover:border-warm-500/40 hover:text-[var(--brand-text)] disabled:opacity-40"
 									>
 										<Icon name="i-lucide-circle-dot" class="size-3.5 text-red-500" /> Record performance
 									</button>
@@ -7389,7 +7849,7 @@
 													type="button"
 													onclick={() => (recordingPreflightOpen = false)}
 													aria-label="Close performance check"
-													class="text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text)]"
+													class="text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
 													><Icon name="i-lucide-x" class="size-3" /></button
 												>
 											</div>
@@ -7404,7 +7864,7 @@
 												type="button"
 												disabled={!recordingCapabilities?.pointer}
 												onclick={beginPerformanceCountdown}
-												class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
+												class="mt-2 w-full rounded-full bg-[var(--brand-fill)] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
 												>Start drawing take</button
 											>
 											<button
@@ -7414,7 +7874,7 @@
 													recordingPreflightOpen = false;
 													soundDialogOpen = true;
 												}}
-												class="mt-2 w-full rounded-full bg-warm-500 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
+												class="mt-2 w-full rounded-full bg-[var(--brand-fill)] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
 												>Continue to microphone</button
 											>
 										</div>
@@ -7465,13 +7925,13 @@
 												<button
 													type="button"
 													onclick={() => (performanceReviewId = null)}
-													class="rounded-full bg-warm-500 px-2 py-1 text-[9px] font-bold text-white"
+													class="rounded-full bg-[var(--brand-fill)] px-2 py-1 text-[9px] font-bold text-white"
 													>Keep</button
 												>
 												<button
 													type="button"
 													onclick={() => retryPerformanceTake(performanceReview!.id)}
-													class="rounded-full px-2 py-1 text-[9px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+													class="rounded-full px-2 py-1 text-[9px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]"
 													>Retry</button
 												>
 												<button
@@ -7491,8 +7951,8 @@
 													onclick={() => (drawingTool = tool as DrawingTool)}
 													aria-pressed={drawingTool === tool}
 													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingTool === tool
-														? 'bg-warm-500/15 text-warm-600'
-														: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+														? 'bg-warm-500/15 text-[var(--brand-text)]'
+														: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 													>{tool}</button
 												>
 											{/each}
@@ -7577,8 +8037,8 @@
 												onclick={() => (drawingPressureEnabled = !drawingPressureEnabled)}
 												aria-pressed={drawingPressureEnabled}
 												class="rounded-full px-2 py-1 text-[10px] font-bold {drawingPressureEnabled
-													? 'bg-warm-500/15 text-warm-600'
-													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+													? 'bg-warm-500/15 text-[var(--brand-text)]'
+													: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 												>Pressure</button
 											>
 											<button
@@ -7586,8 +8046,8 @@
 												onclick={() => (drawWithFinger = !drawWithFinger)}
 												aria-pressed={drawWithFinger}
 												class="rounded-full px-2 py-1 text-[10px] font-bold {drawWithFinger
-													? 'bg-warm-500/15 text-warm-600'
-													: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+													? 'bg-warm-500/15 text-[var(--brand-text)]'
+													: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 												>Finger</button
 											>
 										</div>
@@ -7602,8 +8062,8 @@
 													aria-pressed={drawingSmoothing === smoothing}
 													class="rounded-full px-2 py-1 text-[10px] font-bold {drawingSmoothing ===
 													smoothing
-														? 'bg-warm-500/15 text-warm-600'
-														: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+														? 'bg-warm-500/15 text-[var(--brand-text)]'
+														: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 													>{smoothing}</button
 												>
 											{/each}
@@ -7613,7 +8073,7 @@
 												<span class="text-[10px] font-bold text-[var(--ui-text-muted)]"
 													>Live sound pad</span
 												>
-												<span class="font-mono text-[9px] text-[var(--ui-text-dimmed)]"
+												<span class="font-mono text-[9px] text-[var(--ui-text-muted)]"
 													>@ {formatDuration(performanceClockMs() / 1000)}</span
 												>
 											</div>
@@ -7623,7 +8083,7 @@
 														type="button"
 														disabled={busy || sfxCues.length >= 16}
 														onclick={() => addLiveSfxCue(sfx as MemeSfxId)}
-														class="rounded-md bg-[var(--ui-bg)] px-1.5 py-1.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-warm-600 disabled:opacity-30"
+														class="rounded-md bg-[var(--ui-bg)] px-1.5 py-1.5 text-[10px] font-bold text-[var(--ui-text-muted)] transition hover:bg-warm-500/10 hover:text-[var(--brand-text)] disabled:opacity-30"
 														>{sfxLabels[sfx as MemeSfxId]}</button
 													>
 												{/each}
@@ -7657,7 +8117,7 @@
 															aria-label={group.hidden
 																? `Show ${group.label}`
 																: `Hide ${group.label}`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]"
 															><Icon
 																name={group.hidden ? 'i-lucide-eye-off' : 'i-lucide-eye'}
 																class="size-3"
@@ -7670,7 +8130,7 @@
 															aria-label={group.locked
 																? `Unlock ${group.label}`
 																: `Lock ${group.label}`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]"
 															><Icon
 																name={group.locked ? 'i-lucide-lock' : 'i-lucide-lock-open'}
 																class="size-3"
@@ -7681,7 +8141,7 @@
 															disabled={index === drawingGroups.length - 1}
 															onclick={() => moveDrawingGroup(group.id, 1)}
 															aria-label={`Bring ${group.label} forward`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 															><Icon name="i-lucide-arrow-up" class="size-3" /></button
 														>
 														<button
@@ -7689,7 +8149,7 @@
 															disabled={index === 0}
 															onclick={() => moveDrawingGroup(group.id, -1)}
 															aria-label={`Send ${group.label} backward`}
-															class="rounded p-0.5 text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+															class="rounded p-0.5 text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 															><Icon name="i-lucide-arrow-down" class="size-3" /></button
 														>
 														<button
@@ -7783,8 +8243,8 @@
 														aria-pressed={selectedDrawingGroup?.playback === playback}
 														class="rounded-full px-2 py-1 text-[10px] font-bold {selectedDrawingGroup?.playback ===
 														playback
-															? 'bg-warm-500/15 text-warm-600'
-															: 'text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)]'}"
+															? 'bg-warm-500/15 text-[var(--brand-text)]'
+															: 'text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)]'}"
 														>{playback}</button
 													>
 												{/each}
@@ -7829,7 +8289,7 @@
 													type="button"
 													onclick={placeDrawingAtPlayhead}
 													title="Set drawing start to the current playhead"
-													class="rounded-full px-2 py-1 text-[10px] font-bold text-warm-600 hover:bg-warm-500/10"
+													class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--brand-text)] hover:bg-warm-500/10"
 													>Use playhead</button
 												>
 											</div>
@@ -7837,7 +8297,7 @@
 												type="button"
 												disabled={!selectedDrawingGroup || !timelineActive}
 												onclick={splitDrawingAtPlayhead}
-												class="mt-1.5 rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] disabled:opacity-30"
+												class="mt-1.5 rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] hover:text-[var(--ui-text)] disabled:opacity-30"
 												>Split at playhead</button
 											>
 										{/if}
@@ -7846,13 +8306,13 @@
 												type="button"
 												disabled={!drawingUndo.length}
 												onclick={undoDrawing}
-												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 												>Undo</button
 											><button
 												type="button"
 												disabled={!drawingRedo.length}
 												onclick={redoDrawing}
-												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text-muted)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
+												class="rounded-full px-2 py-1 text-[10px] font-bold text-[var(--ui-text)] hover:bg-[var(--ui-bg-accented)] disabled:opacity-30"
 												>Redo</button
 											><button
 												type="button"
@@ -8057,6 +8517,7 @@
 							{moveOverlayRow}
 							{removeOverlay}
 							onAddClassic={() => applyTemplate(TEMPLATES[0])}
+							onApplyStyleToAll={applyCaptionLookToAll}
 							bind:caption
 							softCaptionLimit={publicSoftCaptionLimit}
 							hardCaptionLimit={publicHardCaptionLimit}
@@ -8099,6 +8560,7 @@
 							menuId={sfxMenuId}
 							{animated}
 							bind:includeSourceAudio
+							bind:sourceAudioGain
 							analyzing={suggestBusy}
 							suggestions={suggestionGroups}
 							{smartMatches}
@@ -8145,7 +8607,7 @@
 						     Mobile stacks the panes in one scroll column. -->
 					{#if remixSource}
 						<div
-							class="flex shrink-0 items-center gap-2 border-b border-warm-500/25 bg-warm-500/10 px-4 py-2 text-[12px] font-semibold text-warm-600"
+							class="flex shrink-0 items-center gap-2 border-b border-warm-500/25 bg-warm-500/10 px-4 py-2 text-[12px] font-semibold text-[var(--brand-text)]"
 						>
 							<Icon name="i-lucide-repeat" class="size-3.5 shrink-0" />
 							<span class="truncate"
@@ -8199,6 +8661,7 @@
 			{#if file}
 				<MemeStudioFooter
 					captionCount={overlays.length}
+					{captionsOutsideFeed}
 					kindLabel={kindInfo?.label ?? 'Meme'}
 					{mediaKind}
 					width={renderTarget.width}
@@ -8248,14 +8711,12 @@
 
 <MemeStudioInputs
 	bind:fileInput
-	bind:otherSourceInput
 	bind:layerInput
 	bind:queueInput
 	bind:soundInput={soundFileInput}
 	bind:replaceInput={replaceLayerInput}
 	{pickFormat}
 	onFile={onFileInput}
-	onOtherSource={onOtherSourceInput}
 	onLayer={onLayerFileInput}
 	onReplace={onReplaceLayerInput}
 	onQueue={onQueueInput}
@@ -8265,6 +8726,8 @@
 	bind:destinations
 	bind:caption
 	bind:mentions={captionMentions}
+	bind:altText
+	{altSuggestion}
 	bind:open={publishDetailsOpen}
 	bind:sensitive
 	bind:showPow
@@ -8291,6 +8754,14 @@
 />
 <MemeShareSoundWidget bind:open={shareSoundDialogOpen} showTrigger={false} />
 <MemeSoundDialog
+	{musicSoundId}
+	{musicGain}
+	{musicLoop}
+	onMusicBed={(patch) => {
+		if (patch.soundId !== undefined) musicSoundId = patch.soundId;
+		if (patch.gain !== undefined) musicGain = patch.gain;
+		if (patch.loop !== undefined) musicLoop = patch.loop;
+	}}
 	bind:open={soundDialogOpen}
 	bind:cues={sfxCues}
 	labels={sfxLabels}

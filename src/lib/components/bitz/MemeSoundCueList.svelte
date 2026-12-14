@@ -86,7 +86,7 @@
 						<span class="truncate">{labelFor(cue)}</span>
 						{#if cue.durationMs}
 							<span
-								class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-warm-600"
+								class="shrink-0 rounded-full bg-warm-500/15 px-1 font-mono text-[9px] font-bold text-[var(--brand-text)]"
 							>
 								{(cue.durationMs / 1000).toFixed(2)}s
 							</span>
@@ -98,13 +98,13 @@
 							disabled={busy || !timelineActive}
 							title="Jump the playhead to this cue"
 							onclick={() => onSeek(cue.atMs / 1000)}
-							class="rounded-full bg-[var(--ui-bg-muted)] px-1.5 py-px font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-warm-500/15 hover:text-warm-600 disabled:opacity-40"
+							class="rounded-full bg-[var(--ui-bg-muted)] px-1.5 py-px font-mono text-[10.5px] font-bold text-[var(--ui-text-muted)] tabular-nums transition hover:bg-warm-500/15 hover:text-[var(--brand-text)] disabled:opacity-40"
 						>
 							@ {formatDuration(cue.atMs / 1000)}
 						</button>
 						<button
 							type="button"
-							class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+							class="rounded-md p-1 text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 							aria-label={`Preview ${labelFor(cue)}`}
 							onclick={() => preview(cue)}
 						>
@@ -115,7 +115,7 @@
 						</button>
 						<button
 							type="button"
-							class="rounded-md p-1 text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
+							class="rounded-md p-1 text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--tone-error-text)]"
 							aria-label={`Remove ${labelFor(cue)}`}
 							onclick={() => onRemove(cue.id)}
 						>
@@ -138,7 +138,7 @@
 	</ul>
 {:else}
 	<p
-		class="mt-1.5 text-[11px] text-[var(--ui-text-dimmed)]"
+		class="mt-1.5 text-[11px] text-[var(--ui-text-muted)]"
 		title="Cue a sound at the playhead — it gets mixed into the export. All synthesized, no licensing headaches."
 	>
 		No cues yet — tap “Cue @” or press 1–9.

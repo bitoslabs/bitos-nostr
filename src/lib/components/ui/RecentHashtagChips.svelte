@@ -47,7 +47,7 @@
 		aria-label="Recent hashtags — click to reuse"
 	>
 		<span
-			class="flex items-center gap-1 text-[10px] font-bold tracking-wide text-[var(--ui-text-dimmed)] uppercase"
+			class="flex items-center gap-1 text-[10px] font-bold tracking-wide text-[var(--ui-text-muted)] uppercase"
 		>
 			<Icon name="i-lucide-history" class="size-3.5" />
 			Recent
@@ -69,7 +69,7 @@
 					onclick={() => recentHashtags.remove(tag)}
 					aria-label="Forget #{tag}"
 					title="Forget #{tag}"
-					class="grid size-5 place-items-center text-[var(--ui-text-dimmed)] opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ui-text)] focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+					class="grid size-5 place-items-center text-[var(--ui-text-muted)] opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[var(--ui-text)] focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
 				>
 					<Icon name="i-lucide-x" class="size-3" />
 				</button>
@@ -80,7 +80,7 @@
 			onclick={() => recentHashtags.clear()}
 			aria-label="Clear recent hashtags"
 			title="Clear recent hashtags"
-			class="grid size-5 place-items-center rounded-full text-[var(--ui-text-dimmed)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+			class="grid size-5 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
 		>
 			<Icon name="i-lucide-eraser" class="size-3.5" />
 		</button>

@@ -162,7 +162,7 @@
 					</Button>
 					<button
 						type="button"
-						class="w-full text-center text-[12px] text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text-muted)]"
+						class="w-full text-center text-[12px] text-[var(--ui-text-muted)] hover:text-[var(--ui-text-muted)]"
 						onclick={() => {
 							mode = 'intro';
 							createdNsec = null;
@@ -192,7 +192,7 @@
 					</Button>
 					<button
 						type="button"
-						class="w-full text-center text-[12px] text-[var(--ui-text-dimmed)] hover:text-[var(--ui-text-muted)]"
+						class="w-full text-center text-[12px] text-[var(--ui-text-muted)] hover:text-[var(--ui-text-muted)]"
 						onclick={() => (mode = 'intro')}
 					>
 						← Back
@@ -201,11 +201,11 @@
 			{/if}
 		</div>
 
-		<p class="mt-5 text-center text-[11px] text-[var(--ui-text-dimmed)]">
+		<p class="mt-5 text-center text-[11px] text-[var(--ui-text-muted)]">
 			Powered by the Nostr protocol · NIP-01 · NIP-04 · NIP-19
 		</p>
 		<nav
-			class="mt-2 flex items-center justify-center gap-3 text-[11px] font-semibold text-[var(--ui-text-dimmed)]"
+			class="mt-2 flex items-center justify-center gap-3 text-[11px] font-semibold text-[var(--ui-text-muted)]"
 		>
 			<a href="/about" class="transition hover:text-primary-500">About</a>
 			<span aria-hidden="true">·</span>

@@ -79,11 +79,11 @@
 						>
 							<Avatar
 								pubkey={active.pubkey}
-									name={active.name}
-									picture={active.picture}
+								name={active.name}
+								picture={active.picture}
 								size={50}
 								lightning={!!active.lud16}
-								/>
+							/>
 						</div>
 					{/key}
 				{/if}
@@ -102,7 +102,7 @@
 						<span class="truncate">{target.name}</span>
 						<AccountIdentityBadges profile={target} showLightning={false} />
 					</p>
-					<p class="font-mono text-[11px] text-[var(--ui-text-dimmed)]">
+					<p class="font-mono text-[11px] text-[var(--ui-text-muted)]">
 						{shortKey(target.npub || target.pubkey, 10, 6)}
 					</p>
 				</div>
@@ -114,7 +114,7 @@
 						<span class="pow-boot-seg" style="animation-delay:{i * 0.12}s"></span>
 					{/each}
 				</div>
-				<p class="font-mono text-[11px] text-[var(--ui-text-dimmed)]">Switching account…</p>
+				<p class="font-mono text-[11px] text-[var(--ui-text-muted)]">Switching account…</p>
 			</div>
 		</div>
 	</div>

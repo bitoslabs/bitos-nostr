@@ -14,6 +14,7 @@ import {
 	type AccentKey,
 	type NeutralKey
 } from './colors';
+import { readableAccentColor } from '$lib/theme/contrast';
 
 export type ColorMode = 'light' | 'dark' | 'system';
 export type RoundedMode = 'sharp' | 'soft' | 'round' | 'pillowy';
@@ -69,6 +70,24 @@ function applyAccent(accent: AccentKey) {
 		root.style.setProperty(`--color-primary-${shade}`, scale[shade]);
 		root.style.setProperty(`--ui-color-primary-${shade}`, scale[shade]);
 	});
+	// Accent TEXT has to survive both page backgrounds. Both steps are published
+	// for CSS to choose between, AND the current one is resolved inline: measured
+	// on a real anchor, a stylesheet `color: var(--ui-link)` kept the light step
+	// in dark mode even though the variable itself reported the dark one, while a
+	// concrete inline value always wins. `apply()` re-runs on a theme change, so
+	// the concrete value stays correct.
+	const lightLink = readableAccentColor(scale, '#ffffff');
+	const darkLink = readableAccentColor(scale, '#0a0a0f');
+	if (lightLink) root.style.setProperty('--ui-link-light', lightLink);
+	if (darkLink) root.style.setProperty('--ui-link-dark', darkLink);
+	const activeLink = root.classList.contains('dark') ? darkLink : lightLink;
+	if (activeLink) root.style.setProperty('--ui-link', activeLink);
+
+	// White text sits ON the accent for primary buttons; the 500 step of a
+	// light accent fails there (orange measured 2.8:1), so the same helper
+	// picks a fill the white copy can live with.
+	const accentFill = readableAccentColor(scale, '#ffffff');
+	if (accentFill) root.style.setProperty('--accent-fill', accentFill);
 }
 
 function applyNeutral(neutral: NeutralKey) {

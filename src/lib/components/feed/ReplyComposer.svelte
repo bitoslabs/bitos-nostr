@@ -478,7 +478,7 @@
 			onclick={syncMention}
 			onkeyup={syncMention}
 			onblur={() => setTimeout(() => (mention = null), 120)}
-			class="max-h-40 min-h-[36px] w-full resize-none rounded-2xl bg-[var(--ui-bg-muted)] px-3.5 py-2 text-[13px] leading-relaxed text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-dimmed)] focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+			class="max-h-40 min-h-[36px] w-full resize-none rounded-2xl bg-[var(--ui-bg-muted)] px-3.5 py-2 text-[13px] leading-relaxed text-[var(--ui-text)] transition outline-none placeholder:text-[var(--ui-text-muted)] focus:bg-[var(--surface-bg)] focus:ring-2 focus:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60"
 		></textarea>
 
 		<!-- @mention dropdown -->
@@ -514,15 +514,12 @@
 							<span class="block truncate text-[12.5px] font-bold text-[var(--ui-text)]">
 								{candidate.name}
 							</span>
-							<span class="block truncate font-mono text-[10px] text-[var(--ui-text-dimmed)]">
+							<span class="block truncate font-mono text-[10px] text-[var(--ui-text-muted)]">
 								{shortKey(candidate.npub, 10, 6)}
 							</span>
 						</span>
 						{#if i === mentionIndex}
-							<Icon
-								name="i-lucide-corner-down-left"
-								class="size-3.5 text-[var(--ui-text-dimmed)]"
-							/>
+							<Icon name="i-lucide-corner-down-left" class="size-3.5 text-[var(--ui-text-muted)]" />
 						{/if}
 					</button>
 				{/each}
@@ -544,7 +541,7 @@
 								<Icon name="i-lucide-play" class="size-5 text-white/90" />
 							</div>
 						{:else}
-							<div class="grid size-full place-items-center text-[var(--ui-text-dimmed)]">
+							<div class="grid size-full place-items-center text-[var(--ui-text-muted)]">
 								<Icon name="i-lucide-file" class="size-5" />
 							</div>
 						{/if}
@@ -611,7 +608,7 @@
 					width="auto"
 					class="w-72 max-w-[80vw] p-0 sm:w-80"
 					label="Pick a GIF"
-					triggerClass="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-warm-500"
+					triggerClass="grid size-8 place-items-center rounded-full text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--brand-text)]"
 					triggerActiveClass="bg-primary-500/10 text-primary-600"
 				>
 					{#snippet trigger()}
@@ -671,7 +668,7 @@
 				</button>
 
 				<span
-					class="ml-1 hidden items-center gap-1 text-[10px] text-[var(--ui-text-dimmed)] sm:inline-flex"
+					class="ml-1 hidden items-center gap-1 text-[10px] text-[var(--ui-text-muted)] sm:inline-flex"
 				>
 					<Icon name="i-lucide-cloud-upload" class="size-3" />
 					{providerLabelValue}
@@ -719,7 +716,7 @@
 					type="button"
 					onclick={() => void submit()}
 					disabled={!canPost}
-					class="grid size-8 shrink-0 place-items-center rounded-full bg-primary-500 text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:pointer-events-none disabled:opacity-40"
+					class="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--accent-fill)] text-white shadow-[var(--glow-primary)] transition hover:bg-primary-600 disabled:pointer-events-none disabled:opacity-40"
 					aria-label={posting
 						? postPhase === 'mining'
 							? 'Mining reply'

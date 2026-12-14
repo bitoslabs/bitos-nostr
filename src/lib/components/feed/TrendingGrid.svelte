@@ -8,11 +8,8 @@
 	 * Explore trending card: category + rank, the tag, note/sat counts, and a
 	 * random sparkline. Clicking emits onSelect with the bare tag.
 	 */
-	let {
-		trend,
-		rank,
-		onSelect
-	}: { trend: Trend; rank: number; onSelect?: (tag: string) => void } = $props();
+	let { trend, rank, onSelect }: { trend: Trend; rank: number; onSelect?: (tag: string) => void } =
+		$props();
 </script>
 
 <button

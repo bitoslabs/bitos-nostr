@@ -35,7 +35,12 @@
 		<span class="text-[11px] tracking-wider text-[var(--ui-text-muted)] uppercase">
 			Lightning Wallet
 		</span>
-		<svg class="size-3.5 text-[var(--ui-color-primary-500)]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+		<svg
+			class="size-3.5 text-[var(--ui-color-primary-500)]"
+			viewBox="0 0 24 24"
+			fill="currentColor"
+			aria-hidden="true"
+		>
 			<path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5Z" />
 		</svg>
 	</div>

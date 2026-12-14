@@ -114,7 +114,31 @@
 
 		/* Text tiers (ink / ink-soft / ink-faint). */
 		--ui-text-dimmed: var(--color-neutral-400);
-		--ui-text-muted: var(--color-neutral-500);
+		/* Literal, not `neutral-500`: the measured worst case is 11px bold muted
+		   text on the sheet's #f7fafd, where neutral-500 lands at 4.42. This is
+		   4.55 there (and 4.79 on pure white), same hue. */
+		--ui-text-muted: #626f7e;
+		/* Rank-signal accents (feed explainer + settings mix bar). These are
+		   rendered as TEXT on cards, so the light steps are the 700-ish hues
+		   (4.5:1+ on white) while dark keeps the brighter 500s. */
+		/* Brand fill UNDER white text. The coral at 500 measured 2.64:1 with
+		   white, so filled CTAs and selected chips use this deeper step
+		   (4.51:1). Tints, borders and text keep `--color-warm-500`. */
+		--brand-fill: #d14731;
+		/* Coral as TEXT — `--color-warm-600` measured 3.3:1 on white and 2.9 on
+		   its own tint, so brand labels use this darker step. */
+		--brand-text: #b83a28;
+		/* Filled accent buttons: white copy needs a darker step (`applyAccent`). */
+		--accent-fill: var(--color-primary-700);
+		/* Accent as TEXT — resolved from the picked palette (`applyAccent`). */
+		--ui-link: var(--ui-link-light, var(--color-primary-700));
+		--signal-recency: #1d4ed8;
+		--signal-engagement: #c2410c;
+		--signal-zaps: #a16207;
+		--signal-affinity: #be185d;
+		--signal-wot: #15803d;
+		--signal-topics: #0f766e;
+		--signal-novelty: #6d28d9;
 		--ui-text-toned: var(--color-neutral-500);
 		--ui-text: var(--color-neutral-800);
 		--ui-text-highlighted: var(--color-neutral-900);
@@ -134,13 +158,13 @@
 		--active-badge-bg: color-mix(in oklab, var(--ui-color-primary-500) 14%, var(--surface-bg));
 		--active-badge-text: var(--ui-color-primary-700);
 		--tone-success-bg: #e3f7ef;
-		--tone-success-text: #1a8a5e;
+		--tone-success-text: #0f7f53;
 		--tone-info-bg: #e0f1ff;
-		--tone-info-text: #1677d2;
+		--tone-info-text: #0c6dc8;
 		--tone-warning-bg: #ffeee9;
-		--tone-warning-text: #d8492f;
+		--tone-warning-text: #c93a20;
 		--tone-error-bg: #ffecec;
-		--tone-error-text: #e23b3b;
+		--tone-error-text: #d12a2a;
 		--tone-neutral-bg: var(--color-neutral-100);
 		--tone-neutral-text: var(--color-neutral-600);
 		--interactive-hover-bg: color-mix(in oklab, var(--color-neutral-800) 5%, transparent);
@@ -187,7 +211,19 @@
 		--ui-color-primary-700: var(--color-primary-300);
 
 		--ui-text-dimmed: var(--color-neutral-600);
-		--ui-text-muted: var(--color-neutral-400);
+		/* Two steps lighter than neutral-400: on the elevated sheet (#12121a)
+		   neutral-400 measures 4.39 for 11px bold labels. This is 4.52. */
+		--ui-text-muted: #80808b;
+		--brand-fill: #e7155d;
+		--brand-text: #ff89a8;
+		--ui-link: var(--ui-link-dark, var(--color-primary-300));
+		--signal-recency: #60a5fa;
+		--signal-engagement: #fb923c;
+		--signal-zaps: #facc15;
+		--signal-affinity: #f472b6;
+		--signal-wot: #4ade80;
+		--signal-topics: #2dd4bf;
+		--signal-novelty: #a78bfa;
 		--ui-text-toned: var(--color-neutral-400);
 		--ui-text: color-mix(in oklab, var(--color-neutral-50) 92%, #ffffff);
 		--ui-text-highlighted: #ffffff;
@@ -433,6 +469,14 @@
 		color: var(--tone-neutral-text);
 	}
 
+	/* Accent text that follows the theme. A Tailwind arbitrary value
+	   (`text-[var(--ui-link)]`) compiles to a STATIC colour here — measured: it
+	   kept the light step in dark mode while the variable itself resolved
+	   correctly — so the indirection lives in a plain utility instead. */
+	.ui-link {
+		color: var(--ui-link);
+	}
+
 	.focus-brand {
 		outline: none;
 	}
@@ -565,7 +609,9 @@
 		background: var(--interactive-hover-bg);
 	}
 	.pill-tab.active {
-		background: var(--ui-color-primary-500);
+		/* Derived per accent so white-on-fill always clears 4.5:1 (the raw
+		   500 measured 2.8:1 with white). */
+		background: var(--accent-fill);
 		color: #ffffff;
 	}
 
@@ -650,11 +696,12 @@
 		color: var(--ui-color-primary-500);
 	}
 	.settings-nav-item.active {
-		color: var(--ui-color-primary-500);
+		/* Accent TEXT, so it takes the accent's readable step (see --ui-link). */
+		color: var(--ui-link);
 		font-weight: 600;
 	}
 	.settings-nav-item.active svg {
-		color: var(--ui-color-primary-500);
+		color: var(--ui-link);
 	}
 
 	/* iOS settings list: hairline divider between consecutive rows.
@@ -2112,7 +2159,17 @@ html[data-reduced-motion='true'] *::after {
 		--surface-bg-soft: #181822;
 		--ui-text: #f5f5f7;
 		--ui-text-highlighted: #ffffff;
-		--ui-text-muted: #7a7a85;
+		--ui-text-muted: #80808b;
+		--brand-fill: #e7155d;
+		--brand-text: #ff89a8;
+		--ui-link: var(--ui-link-dark, var(--color-primary-300));
+		--signal-recency: #60a5fa;
+		--signal-engagement: #fb923c;
+		--signal-zaps: #facc15;
+		--signal-affinity: #f472b6;
+		--signal-wot: #4ade80;
+		--signal-topics: #2dd4bf;
+		--signal-novelty: #a78bfa;
 		--ui-text-toned: #c8c8d0;
 		--ui-text-dimmed: #4a4a55;
 		--ui-text-inverted: #050507;
@@ -2160,7 +2217,17 @@ html[data-reduced-motion='true'] *::after {
 		--surface-bg-soft: #181822;
 		--ui-text: #f5f5f7;
 		--ui-text-highlighted: #ffffff;
-		--ui-text-muted: #7a7a85;
+		--ui-text-muted: #80808b;
+		--brand-fill: #e7155d;
+		--brand-text: #ff89a8;
+		--ui-link: var(--ui-link-dark, var(--color-primary-300));
+		--signal-recency: #60a5fa;
+		--signal-engagement: #fb923c;
+		--signal-zaps: #facc15;
+		--signal-affinity: #f472b6;
+		--signal-wot: #4ade80;
+		--signal-topics: #2dd4bf;
+		--signal-novelty: #a78bfa;
 		--ui-text-toned: #c8c8d0;
 		--ui-text-dimmed: #4a4a55;
 		--ui-text-inverted: #050507;

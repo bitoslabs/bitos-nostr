@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	DEFAULT_LINE_HEIGHT,
+	MAX_LINE_HEIGHT,
 	MAX_OVERLAYS,
+	MIN_LINE_HEIGHT,
 	MAX_OVERLAY_CHARS,
 	MEME_SCHEMA,
 	MEME_SCHEMA_VERSION,
@@ -25,6 +28,39 @@ describe('normalizeOverlay', () => {
 		expect(o.stroke).toBe(true);
 		expect(o.bar).toBe(false);
 		expect(o.id).toBeTruthy();
+	});
+
+	it('normalizes rotation: rounds, clamps, defaults upright', () => {
+		expect(normalizeOverlay({ text: 'x' })!.rotation).toBe(0);
+		expect(normalizeOverlay({ text: 'x', rotation: 45.6 })!.rotation).toBe(46);
+		expect(normalizeOverlay({ text: 'x', rotation: -450 })!.rotation).toBe(-180);
+		expect(normalizeOverlay({ text: 'x', rotation: 450 })!.rotation).toBe(180);
+		expect(normalizeOverlay({ text: 'x', rotation: 'sideways' })!.rotation).toBe(0);
+	});
+
+	it('stores mirror flags only as real booleans', () => {
+		const plain = normalizeOverlay({ text: 'x' })!;
+		expect(plain.flipH).toBe(false);
+		expect(plain.flipV).toBe(false);
+		expect(normalizeOverlay({ text: 'x', flipH: true })!.flipH).toBe(true);
+		expect(normalizeOverlay({ text: 'x', flipV: 1 })!.flipV).toBe(false);
+	});
+
+	it('keeps explicit outline/bar colours, drops junk back to auto', () => {
+		const explicit = normalizeOverlay({ text: 'x', strokeColor: '#FDE047', barColor: '#000000' })!;
+		expect(explicit.strokeColor).toBe('#fde047');
+		expect(explicit.barColor).toBe('#000000');
+		const junk = normalizeOverlay({ text: 'x', strokeColor: 'red', barColor: 42 })!;
+		expect(junk.strokeColor).toBeUndefined();
+		expect(junk.barColor).toBeUndefined();
+	});
+
+	it('normalizes line spacing: default, clamp, two decimals', () => {
+		expect(normalizeOverlay({ text: 'x' })!.lineHeight).toBe(DEFAULT_LINE_HEIGHT);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 1.5 })!.lineHeight).toBe(1.5);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 0.2 })!.lineHeight).toBe(MIN_LINE_HEIGHT);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 3 })!.lineHeight).toBe(MAX_LINE_HEIGHT);
+		expect(normalizeOverlay({ text: 'x', lineHeight: 1.234 })!.lineHeight).toBe(1.23);
 	});
 
 	it('rejects empty / non-object input', () => {
@@ -203,5 +239,27 @@ describe('overlay round-trip', () => {
 		expect(
 			normalizeSfxCue({ sfx: 'boom', atMs: 0, gain: 1, offsetMs: 0 })?.offsetMs
 		).toBeUndefined();
+	});
+});
+
+describe('karaoke fields', () => {
+	it('parses the flag and defaults the highlight', () => {
+		const overlay = makeOverlay({ text: 'one two', karaoke: true, startMs: 0, endMs: 900 });
+		expect(overlay.karaoke).toBe(true);
+		expect(overlay.karaokeColor).toBe('#ffe14d');
+	});
+
+	it('keeps a real highlight and replaces junk with the default', () => {
+		expect(
+			normalizeOverlay({ text: 'x', karaoke: true, karaokeColor: '#22d3ee' })!.karaokeColor
+		).toBe('#22d3ee');
+		expect(
+			normalizeOverlay({ text: 'x', karaoke: true, karaokeColor: 'not-a-colour' })!.karaokeColor
+		).toBe('#ffe14d');
+	});
+
+	it('never turns karaoke on from truthy junk', () => {
+		expect(normalizeOverlay({ text: 'x', karaoke: 'yes' })!.karaoke).toBe(false);
+		expect(makeOverlay({ text: 'x' }).karaoke).toBe(false);
 	});
 });

@@ -6,6 +6,7 @@ import { canRenderVideoMeme, coverRect, type MediaTransform } from '$lib/meme/re
 import { paintGifFrameAt, type DecodedGif } from '$lib/meme/gif';
 import { createSfxAudioTrack } from '$lib/meme/sfx';
 import type { MemeSfxCue } from '$lib/meme/schema';
+import type { MusicBedSettings } from '$lib/meme/music-bed';
 import { paintFxFrame, type FrameFxWindow } from '$lib/meme/fx-track';
 import { pickRecorderMime, RecorderSession } from '$lib/meme/export-support';
 
@@ -73,15 +74,25 @@ export function paintMemeBase(
 export async function cueAudioTrack(
 	durationSec: number,
 	cues: MemeSfxCue[],
-	decodeSound: (soundId: string) => Promise<{ pcm: Float32Array; sampleRate: number } | null>
+	decodeSound: (soundId: string) => Promise<{ pcm: Float32Array; sampleRate: number } | null>,
+	/** Optional music bed mixed UNDER the cues (per-project background music). */
+	bed?: MusicBedSettings | null
 ): Promise<MediaStreamTrack | null> {
 	const OfflineCtx = window.OfflineAudioContext;
-	if (!OfflineCtx || !cues.length) return null;
+	if (!OfflineCtx || (!cues.length && !bed)) return null;
 	const { buildCueMixBuffer } = await import('$lib/meme/cue-mix');
-	const buffer = await buildCueMixBuffer(cues, durationSec, {
-		offlineCtor: OfflineCtx,
-		decodeSound
-	});
+	const cueBuffer = cues.length
+		? await buildCueMixBuffer(cues, durationSec, { offlineCtor: OfflineCtx, decodeSound })
+		: null;
+	let buffer = cueBuffer;
+	if (bed) {
+		const { mixBuffers, musicBedBuffer } = await import('$lib/meme/music-bed');
+		const decoded = await decodeSound(bed.soundId);
+		const bedBuffer = decoded
+			? await musicBedBuffer(decoded.pcm, decoded.sampleRate, durationSec, bed, OfflineCtx)
+			: null;
+		buffer = mixBuffers([bedBuffer, cueBuffer], OfflineCtx);
+	}
 	if (!buffer) return null;
 	try {
 		return createSfxAudioTrack(buffer, window.AudioContext);
@@ -110,6 +121,11 @@ export async function recordMeme(opts: {
 	const mimeType = pickRecorderMime();
 	if (!mimeType)
 		throw new Error(opts.unsupportedMessage ?? 'This browser cannot record meme videos');
+	// Paint frame 0 BEFORE the recorder starts: otherwise the first captured
+	// frame is the blank canvas and every export opens on black (measured on a
+	// Ken Burns still — the clip lost its opening ~0.35s).
+	const firstCtx = opts.canvas.getContext('2d');
+	if (firstCtx) opts.paint(firstCtx, 0);
 	const session = new RecorderSession({
 		canvas: opts.canvas,
 		mimeType,

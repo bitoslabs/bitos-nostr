@@ -27,6 +27,7 @@ function snapshot(overrides: Partial<StudioSnapshot> = {}): StudioSnapshot {
 		counts: { sfx: 0, zoom: 0, fx: 0, speed: 0, layers: 0, drawings: 0 },
 		templates: [{ id: 'classic', label: 'Classic', slots: 2 }],
 		captionLimit: 12,
+		post: { caption: '', hashtags: [], limit: 1000 },
 		hash: 'h1',
 		...overrides
 	};
@@ -213,6 +214,90 @@ describe('propose_trim / look / zoom', () => {
 				snapshot()
 			)
 		).toMatchObject({ ok: false });
+	});
+});
+
+describe('post draft tools', () => {
+	it('reads the publish draft verbatim', () => {
+		const post = {
+			caption: 'ship it #memes',
+			hashtags: ['memes'],
+			limit: 1000
+		};
+		const read = runReadTool('get_post_draft', snapshot({ post }));
+		expect(read?.data).toEqual(post);
+		// Private recent-tag history is not part of the AI payload.
+		expect(read?.data).not.toHaveProperty('recentHashtags');
+	});
+
+	it('fills a caption and appends only missing valid tags', () => {
+		const result = buildProposal(
+			'propose_post_caption',
+			{
+				text: 'when the edit lands before the idea',
+				hashtags: ['Memes', '#pov', 'memes', 'no tag!']
+			},
+			snapshot()
+		);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.batch.kind).toBe('post');
+		expect(result.batch.destructive).toBe(false);
+		expect(result.batch.changes).toEqual([
+			{
+				op: 'post-caption',
+				text: 'when the edit lands before the idea #memes #pov',
+				base: ''
+			}
+		]);
+	});
+
+	it('append mode extends the draft and dedupes tags already in it', () => {
+		const result = buildProposal(
+			'propose_post_caption',
+			{ mode: 'append', text: 'v2', hashtags: ['POV', 'memes'] },
+			snapshot({
+				post: { caption: 'ship it #memes', hashtags: ['memes'], limit: 1000 }
+			})
+		);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.batch.changes).toEqual([
+			{ op: 'post-caption', text: 'ship it #memes v2 #pov', base: 'ship it #memes' }
+		]);
+	});
+
+	it('keeps the caption within the composer limit', () => {
+		const result = buildProposal(
+			'propose_post_caption',
+			{ text: 'x'.repeat(50), hashtags: ['memes'] },
+			snapshot({ post: { caption: '', hashtags: [], limit: 20 } })
+		);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const change = result.batch.changes[0];
+		if (change.op !== 'post-caption') throw new Error('expected post caption');
+		expect(change.text.length).toBeLessThanOrEqual(20);
+		expect(change.text.endsWith('#memes')).toBe(true);
+	});
+
+	it('rejects empty and unchanged captions', () => {
+		expect(buildProposal('propose_post_caption', { text: '  ' }, snapshot())).toMatchObject({
+			ok: false
+		});
+		expect(
+			buildProposal(
+				'propose_post_caption',
+				{ text: 'same' },
+				snapshot({ post: { caption: 'same', hashtags: [], limit: 1000 } })
+			)
+		).toMatchObject({ ok: false });
+	});
+
+	it('describes the post caption line', () => {
+		const built = buildProposal('propose_post_caption', { text: 'ship it' }, snapshot());
+		if (!built.ok) throw new Error('expected proposal');
+		expect(describeBatch(built.batch)).toEqual(['Post caption: "ship it"']);
 	});
 });
 

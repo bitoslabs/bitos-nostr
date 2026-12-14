@@ -11,7 +11,13 @@
 
 <div class="premium-card p-4">
 	<div class="flex items-start gap-3">
-		<HexAvatar name={person.name} picture={person.picture} pubkey={person.npub} verified={person.verified} size={48} />
+		<HexAvatar
+			name={person.name}
+			picture={person.picture}
+			pubkey={person.npub}
+			verified={person.verified}
+			size={48}
+		/>
 		<div class="min-w-0 flex-1">
 			<div class="flex items-center gap-1.5">
 				<span class="text-sm font-semibold">{person.name}</span>

@@ -74,7 +74,7 @@
 	<div
 		class="flex items-center gap-1.5 rounded-full border border-[var(--ui-border-muted)] px-2.5 py-1"
 	>
-		<Icon name="i-lucide-search" class="size-3 shrink-0 text-[var(--ui-text-dimmed)]" />
+		<Icon name="i-lucide-search" class="size-3 shrink-0 text-[var(--ui-text-muted)]" />
 		<label class="sr-only" for="meme-svg-icon-search">Search SVG icons</label>
 		<input
 			id="meme-svg-icon-search"
@@ -89,17 +89,17 @@
 					void searchIcons(query);
 				}
 			}}
-			class="w-full bg-transparent text-[11px] outline-none placeholder:text-[var(--ui-text-dimmed)]"
+			class="w-full bg-transparent text-[11px] outline-none placeholder:text-[var(--ui-text-muted)]"
 		/>
 		{#if loading}
 			<Icon
 				name="i-lucide-loader-circle"
-				class="size-3 shrink-0 animate-spin text-[var(--ui-text-dimmed)]"
+				class="size-3 shrink-0 animate-spin text-[var(--ui-text-muted)]"
 			/>
 		{/if}
 	</div>
 
-	<p class="px-1 text-[9.5px] leading-snug text-[var(--ui-text-dimmed)]">
+	<p class="px-1 text-[9.5px] leading-snug text-[var(--ui-text-muted)]">
 		{searched ? `${results.length} matches` : 'Popular picks'} · Iconify SVG catalog
 	</p>
 
@@ -116,7 +116,7 @@
 			</button>
 		{/each}
 		{#if !loading && !results.length}
-			<p class="col-span-6 py-4 text-center text-[10.5px] text-[var(--ui-text-dimmed)]">
+			<p class="col-span-6 py-4 text-center text-[10.5px] text-[var(--ui-text-muted)]">
 				{searchError || `No SVG icons match “${query.trim()}”`}
 			</p>
 		{/if}

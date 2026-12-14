@@ -63,11 +63,7 @@
 
 {#if request}
 	{@const style = TONE_STYLE[request.tone]}
-	<Dialog
-		open
-		closeOnOverlay={request.closeOnOverlay}
-		onClose={() => confirms.cancel(request.id)}
-	>
+	<Dialog open closeOnOverlay={request.closeOnOverlay} onClose={() => confirms.cancel(request.id)}>
 		<div
 			class="flex flex-col items-center gap-4 py-1 text-center sm:flex-row sm:items-start sm:gap-4 sm:text-left"
 		>
@@ -78,7 +74,7 @@
 				<Icon name={request.icon} class="size-6" />
 			</div>
 			<div class="min-w-0 flex-1 space-y-1.5">
-				<h2 class="text-[16px] font-bold leading-snug tracking-tight text-[var(--ui-text)]">
+				<h2 class="text-[16px] leading-snug font-bold tracking-tight text-[var(--ui-text)]">
 					{request.title}
 				</h2>
 				{#if request.message}
@@ -95,7 +91,7 @@
 					bind:this={cancelBtn}
 					type="button"
 					onclick={() => confirms.cancel(request.id)}
-					class="inline-flex h-9.5 items-center justify-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg-elevated)] px-4 text-[13.5px] font-semibold text-[var(--ui-text)] transition hover:bg-[var(--interactive-hover-bg)] focus-brand"
+					class="focus-brand inline-flex h-9.5 items-center justify-center rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg-elevated)] px-4 text-[13.5px] font-semibold text-[var(--ui-text)] transition hover:bg-[var(--interactive-hover-bg)]"
 				>
 					{request.cancelLabel}
 				</button>

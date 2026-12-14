@@ -25,7 +25,7 @@
 	bind:this={el}
 	bind:value
 	class={cn(
-		'w-full resize-none rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2.5 text-[14px] leading-relaxed text-[var(--ui-text)] transition-colors placeholder:text-[var(--ui-text-dimmed)] focus:border-[var(--ui-color-primary-500)] focus:outline-none',
+		'w-full resize-none rounded-lg border border-[var(--ui-border)] bg-[var(--ui-bg-muted)] px-3 py-2.5 text-[14px] leading-relaxed text-[var(--ui-text)] transition-colors placeholder:text-[var(--ui-text-muted)] focus:border-[var(--ui-color-primary-500)] focus:outline-none',
 		cls
 	)}
 	{...rest}></textarea>
