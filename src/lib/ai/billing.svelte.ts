@@ -22,6 +22,9 @@ import { aiSession } from './session.svelte';
 export type TopUpRail = 'lightning' | 'bank_qr';
 export type TopUpCurrency = 'LAK' | 'THB';
 
+/** Display order for the bank currencies the service may enable. */
+const CURRENCY_ORDER: TopUpCurrency[] = ['LAK', 'THB'];
+
 const POLL_MS = 3000;
 const MAX_POLLS = 100;
 
@@ -111,20 +114,46 @@ class AiBillingStore {
 		return this.packs.find((pack) => pack.id === this.packId) ?? this.packs[0] ?? null;
 	}
 
+	/**
+	 * Rail allow-list. A rail button only exists when the service lists it in
+	 * `paymentMethods.rails` AND its own config says it is usable. Bank QR with
+	 * no enabled currency is listed-but-unservable, so it must not appear (the
+	 * user would get a QR button that cannot quote a price).
+	 */
 	get rails(): TopUpRail[] {
 		const rails = this.methods?.rails ?? [];
 		const out: TopUpRail[] = [];
 		if (rails.includes('lightning') && this.methods?.lightning?.enabled !== false)
 			out.push('lightning');
-		if (rails.includes('bank_qr') && this.methods?.bankQr?.enabled !== false) out.push('bank_qr');
+		if (
+			rails.includes('bank_qr') &&
+			this.methods?.bankQr?.enabled !== false &&
+			this.bankCurrencies.length > 0
+		)
+			out.push('bank_qr');
 		return out;
+	}
+
+	/** Bank currencies the service actually accepts, in display order. */
+	get bankCurrencies(): TopUpCurrency[] {
+		const allowed = this.methods?.bankQr?.currencies ?? [];
+		return CURRENCY_ORDER.filter((currency) => allowed.includes(currency));
+	}
+
+	/** True when a price can be quoted and paid — used to gate the pay button. */
+	get canTopUp(): boolean {
+		return this.rails.length > 0 && this.selectedPack !== null;
+	}
+
+	/** The currency a pack price is quoted in, given the selected rail. */
+	get priceCurrency(): 'SAT' | TopUpCurrency {
+		return this.rail === 'lightning' ? 'SAT' : this.currency;
 	}
 
 	get priceLabel(): string {
 		const pack = this.selectedPack;
 		if (!pack) return '';
-		if (this.rail === 'lightning') return formatPackPrice(pack.prices.SAT, 'SAT');
-		return formatPackPrice(pack.prices[this.currency], this.currency);
+		return formatPackPrice(pack.prices[this.priceCurrency], this.priceCurrency);
 	}
 
 	get creditsLabel(): string {
@@ -169,7 +198,7 @@ class AiBillingStore {
 			this.methods = response.paymentMethods;
 			const rails = this.rails;
 			if (!rails.includes(this.rail) && rails.length) this.rail = rails[0];
-			const currencies = (response.paymentMethods.bankQr?.currencies ?? []) as TopUpCurrency[];
+			const currencies = this.bankCurrencies;
 			if (currencies.length && !currencies.includes(this.currency)) this.currency = currencies[0];
 			if (!this.packId) this.packId = this.packs[0]?.id ?? null;
 		} catch (error) {
@@ -227,12 +256,12 @@ class AiBillingStore {
 	}
 
 	selectRail(rail: TopUpRail): void {
-		if (this.order) return;
+		if (this.order || !this.rails.includes(rail)) return;
 		this.rail = rail;
 	}
 
 	selectCurrency(currency: TopUpCurrency): void {
-		if (this.order) return;
+		if (this.order || !this.bankCurrencies.includes(currency)) return;
 		this.currency = currency;
 	}
 
@@ -241,6 +270,8 @@ class AiBillingStore {
 		if (this.creating || this.order) return;
 		const pack = this.selectedPack;
 		if (!pack) return;
+		// Never post an order on a rail the service has not offered.
+		if (!this.rails.includes(this.rail)) return;
 		this.creating = true;
 		this.error = null;
 		this.idempotencyKey ??= crypto.randomUUID();

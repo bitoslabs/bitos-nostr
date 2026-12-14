@@ -1,7 +1,7 @@
 {
 	"name": "bitos-nostr",
 	"private": true,
-	"version": "0.7.1",
+	"version": "0.7.2",
 	"type": "module",
 	"license": "MIT",
 	"description": "BitOS Nostr client - Decentralized social media platform",

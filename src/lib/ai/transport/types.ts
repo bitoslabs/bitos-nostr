@@ -143,7 +143,8 @@ export interface AiCreditPack {
 export interface AiPaymentMethods {
 	rails: string[];
 	lightning?: { enabled: boolean; provider: string; currency: string };
-	bankQr?: { enabled: boolean; currencies: string[]; schemes: Record<string, string> };
+	/** `schemes` values are null when a currency has no QR scheme configured. */
+	bankQr?: { enabled: boolean; currencies: string[]; schemes: Record<string, string | null> };
 }
 
 export interface AiPacksResponse {
