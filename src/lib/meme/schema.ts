@@ -158,12 +158,27 @@ function cleanColor(raw: unknown, fallback = '#ffffff'): string {
 	return typeof raw === 'string' && COLOR_RE.test(raw.trim()) ? raw.trim() : fallback;
 }
 
-/** `#rrggbb` + alpha → rgba(), for semi-transparent bars/text-shadows. */
+/**
+ * Hex + alpha → rgba(), for semi-transparent bars/text-shadows.
+ *
+ * `COLOR_RE` accepts 3-, 6- and 8-digit hex, so this must too: it used to parse
+ * only 6 digits, which silently turned a creator's `#fff` bar into BLACK.
+ * An 8-digit hex's own alpha multiplies the requested opacity.
+ */
 export function withAlpha(hex: string, alpha: number): string {
-	const match = hex.match(/^#([0-9a-f]{6})$/i);
-	if (!match) return `rgba(0,0,0,${alpha})`;
-	const value = parseInt(match[1]!, 16);
-	return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+	const raw = hex.trim();
+	const short = raw.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
+	if (short) {
+		const [r, g, b] = [short[1]!, short[2]!, short[3]!].map((c) => parseInt(c + c, 16));
+		return `rgba(${r},${g},${b},${alpha})`;
+	}
+	const long = raw.match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/i);
+	if (long) {
+		const value = parseInt(long[1]!, 16);
+		const hexAlpha = long[2] ? parseInt(long[2], 16) / 255 : 1;
+		return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha * hexAlpha})`;
+	}
+	return `rgba(0,0,0,${alpha})`;
 }
 
 /** Optional colour: a valid hex survives (lowercased), anything else = auto. */

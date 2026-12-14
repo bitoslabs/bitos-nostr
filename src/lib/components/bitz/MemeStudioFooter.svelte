@@ -197,26 +197,28 @@
 						</button>
 					{/each}
 				</div>
-				<p
-					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
-				>
-					Image quality (JPEG)
-				</p>
-				<div class="grid grid-cols-3 gap-1">
-					{#each EXPORT_IMAGE_QUALITY_OPTIONS as option (option.id)}
-						<button
-							type="button"
-							onclick={() => exportSettings.setImageQuality(option.id)}
-							aria-pressed={exportSettings.imageQuality === option.id}
-							class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.imageQuality ===
-							option.id
-								? 'bg-[var(--brand-fill)] text-white'
-								: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
-						>
-							{option.label}
-						</button>
-					{/each}
-				</div>
+				{#if exportSettings.stillFormat === 'jpeg'}
+					<p
+						class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
+					>
+						Image quality (JPEG)
+					</p>
+					<div class="grid grid-cols-3 gap-1">
+						{#each EXPORT_IMAGE_QUALITY_OPTIONS as option (option.id)}
+							<button
+								type="button"
+								onclick={() => exportSettings.setImageQuality(option.id)}
+								aria-pressed={exportSettings.imageQuality === option.id}
+								class="h-7 rounded-lg text-[11px] font-bold transition {exportSettings.imageQuality ===
+								option.id
+									? 'bg-[var(--brand-fill)] text-white'
+									: 'bg-[var(--ui-bg-muted)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'}"
+							>
+								{option.label}
+							</button>
+						{/each}
+					</div>
+				{/if}
 				<p
 					class="mt-2.5 mb-1 text-[10px] font-bold tracking-wider text-[var(--ui-text-muted)] uppercase"
 				>

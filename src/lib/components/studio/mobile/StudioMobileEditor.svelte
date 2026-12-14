@@ -27,6 +27,7 @@
 	import { powEstimateLabel, powPrefs } from '$lib/stores/pow-prefs.svelte';
 	import {
 		EXPORT_FPS_OPTIONS,
+		EXPORT_IMAGE_QUALITY_OPTIONS,
 		EXPORT_QUALITY_OPTIONS,
 		STILL_FORMAT_OPTIONS,
 		exportSettings,
@@ -8764,6 +8765,31 @@
 											aria-pressed={exportSettings.stillFormat === option.id}
 											title={option.hint}
 											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.stillFormat ===
+											option.id
+												? 'bg-[var(--brand-fill)] text-white'
+												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"
+										>
+											{option.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						{#if outputFormatLabel === 'Image' && exportSettings.stillFormat === 'jpeg'}
+							<div class="mt-1.5 flex items-center gap-2">
+								<span
+									class="w-14 shrink-0 text-[10px] font-bold text-[var(--ui-text-muted)] uppercase"
+									>Quality</span
+								>
+								<div class="flex flex-1 gap-1" role="group" aria-label="Still quality">
+									{#each EXPORT_IMAGE_QUALITY_OPTIONS as option (option.id)}
+										<button
+											type="button"
+											onclick={() => exportSettings.setImageQuality(option.id)}
+											disabled={publishBusy}
+											aria-pressed={exportSettings.imageQuality === option.id}
+											title={option.label}
+											class="flex-1 rounded-full py-1.5 text-[11px] font-bold transition {exportSettings.imageQuality ===
 											option.id
 												? 'bg-[var(--brand-fill)] text-white'
 												: 'bg-[var(--ui-bg)] text-[var(--ui-text-muted)]'}"

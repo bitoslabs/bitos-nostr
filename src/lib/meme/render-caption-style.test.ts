@@ -265,3 +265,12 @@ describe('paintOverlay line spacing', () => {
 		expect(yStep(1.12)).toBeCloseTo(112, 6);
 	});
 });
+
+describe('paintOverlay short-hex bar', () => {
+	it('renders #fff as white, not the black fallback', () => {
+		const { ctx, calls } = fakeCtx();
+		paintOverlay(ctx, sized({ bar: true, barColor: '#fff', barOpacity: 0.5 }), canvas);
+		const fill = calls.find((c) => c.name === 'fillStyle' && String(c.args[0]).startsWith('rgba'));
+		expect(fill?.args[0]).toBe('rgba(255,255,255,0.5)');
+	});
+});
