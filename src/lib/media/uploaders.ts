@@ -19,6 +19,7 @@
  * from.
  */
 import { finalizeEvent } from 'nostr-tools/pure';
+import { signMined } from '$lib/auth/signer';
 import { hexToBytes } from '$lib/nostr/hex';
 
 export type MediaProviderId = 'blossom' | 'cloudinary' | 's3';
@@ -159,7 +160,11 @@ async function sha256(file: File): Promise<string> {
 	return toHex(digest);
 }
 
-/** Upload a file with the BUD-02/BUD-11 Blossom authorization flow. */
+/**
+ * Upload a file with the BUD-02/BUD-11 Blossom authorization flow.
+ * Pass a local secret key, or an empty string to sign through the active
+ * signer (NIP-07 extension / NIP-46 remote signer).
+ */
 export async function uploadToBlossom(
 	file: File,
 	secretKey: string,
@@ -169,20 +174,20 @@ export async function uploadToBlossom(
 	const hash = await sha256(file);
 	const now = Math.floor(Date.now() / 1000);
 	const host = new URL(server).host;
-	const authorization = finalizeEvent(
-		{
-			kind: 24242,
-			created_at: now,
-			tags: [
-				['t', 'upload'],
-				['x', hash],
-				['expiration', String(now + 60)],
-				['server', host]
-			],
-			content: 'Upload blob'
-		},
-		hexToBytes(secretKey)
-	);
+	const template = {
+		kind: 24242,
+		created_at: now,
+		tags: [
+			['t', 'upload'],
+			['x', hash],
+			['expiration', String(now + 60)],
+			['server', host]
+		],
+		content: 'Upload blob'
+	};
+	const authorization = secretKey
+		? finalizeEvent(template, hexToBytes(secretKey))
+		: await signMined(template);
 	const response = await xhrUpload(
 		`${server.replace(/\/$/, '')}/upload`,
 		{

@@ -190,10 +190,14 @@
 <SectionCard
 	title="Keys"
 	icon="i-lucide-key-round"
-	description="Your Nostr identity keys — they never leave this device."
+	description={me.sk
+		? 'Your Nostr identity keys — they never leave this device.'
+		: 'This session signs through a remote signer — no private key is stored on this device.'}
 	class="mb-5"
 >
-	{#snippet actions()}<Badge tone="primary">local-first</Badge>{/snippet}
+	{#snippet actions()}<Badge tone="primary">
+			{me.sk ? 'local-first' : me.loginMethod === 'nip46' ? 'NIP-46 remote' : 'NIP-07 extension'}
+		</Badge>{/snippet}
 	<div class="space-y-4">
 		<div>
 			<p class="mb-1.5 text-[12px] font-semibold text-[var(--ui-text-muted)]">Public key (npub)</p>
@@ -208,40 +212,54 @@
 				/>
 			</div>
 		</div>
-		<div>
-			<p
-				class="mb-1.5 flex items-center justify-between text-[12px] font-semibold text-[var(--ui-text-muted)]"
-			>
-				<span>Private key (nsec)</span>
-				<button
-					type="button"
-					onclick={() => (revealKey = !revealKey)}
-					class="flex items-center gap-1 text-[11px] font-medium text-[var(--ui-link)]"
+		{#if me.sk}
+			<div>
+				<p
+					class="mb-1.5 flex items-center justify-between text-[12px] font-semibold text-[var(--ui-text-muted)]"
 				>
-					<Icon name={revealKey ? 'i-lucide-eye-off' : 'i-lucide-eye'} class="size-3.5" />{revealKey
-						? 'Hide'
-						: 'Reveal'}
-				</button>
-			</p>
-			<div class="flex gap-2">
-				<Input
-					value={revealKey ? me.nsec : '•'.repeat(32)}
-					readonly
-					class="flex-1 font-mono text-[11.5px]"
-				/>
-				<Button
-					square
-					color="neutral"
-					variant="subtle"
-					onclick={() => copy(me.nsec, 'nsec')}
-					icon="i-lucide-copy"
-				/>
+					<span>Private key (nsec)</span>
+					<button
+						type="button"
+						onclick={() => (revealKey = !revealKey)}
+						class="flex items-center gap-1 text-[11px] font-medium text-[var(--ui-link)]"
+					>
+						<Icon name={revealKey ? 'i-lucide-eye-off' : 'i-lucide-eye'} class="size-3.5" />{revealKey
+							? 'Hide'
+							: 'Reveal'}
+					</button>
+				</p>
+				<div class="flex gap-2">
+					<Input
+						value={revealKey ? me.nsec : '•'.repeat(32)}
+						readonly
+						class="flex-1 font-mono text-[11.5px]"
+					/>
+					<Button
+						square
+						color="neutral"
+						variant="subtle"
+						onclick={() => copy(me.nsec, 'nsec')}
+						icon="i-lucide-copy"
+					/>
+				</div>
+				<p class="mt-1.5 flex items-start gap-1.5 text-[11px] text-[var(--tone-warning-text)]">
+					<Icon name="i-lucide-triangle-alert" class="mt-px size-3.5 shrink-0" />Never share your
+					nsec. Anyone with it controls your identity.
+				</p>
 			</div>
-			<p class="mt-1.5 flex items-start gap-1.5 text-[11px] text-[var(--tone-warning-text)]">
-				<Icon name="i-lucide-triangle-alert" class="mt-px size-3.5 shrink-0" />Never share your
-				nsec. Anyone with it controls your identity.
-			</p>
-		</div>
+		{:else}
+			<div
+				class="flex items-start gap-2 rounded-xl border border-[var(--ui-border-muted)] bg-[var(--ui-bg-muted)] p-3 text-[12px] text-[var(--ui-text-muted)]"
+			>
+				<Icon name="i-lucide-shield-check" class="mt-0.5 size-4 shrink-0 text-[var(--ui-link)]" />
+				<p>
+					{me.loginMethod === 'nip46'
+						? 'NIP-46 remote signer: signing requests are approved in your signer app.'
+						: 'NIP-07 browser extension: signing happens inside your extension.'}
+					Encrypted DMs and settings sync still require a local key.
+				</p>
+			</div>
+		{/if}
 	</div>
 </SectionCard>
 

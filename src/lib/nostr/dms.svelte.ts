@@ -128,6 +128,9 @@ class DMStore {
 		ev: Event,
 		me: NonNullable<typeof identity.current>
 	): Promise<DirectMessage | null> {
+		// Legacy DMs are NIP-04 encrypted to the local key; remote sessions
+		// cannot decrypt them without the secret key.
+		if (!me.sk) return null;
 		const mine = ev.pubkey === me.pk;
 		const peer = mine ? (ev.tags.find((tag) => tag[0] === 'p')?.[1] ?? '') : ev.pubkey;
 		if (!peer || !this.canAcceptPeer(peer, mine)) return null;
@@ -154,6 +157,8 @@ class DMStore {
 		ev: Event,
 		me: NonNullable<typeof identity.current>
 	): DirectMessage | null {
+		// NIP-17 gift wraps need the local secret key to unwrap.
+		if (!me.sk) return null;
 		try {
 			const inner = unwrapEvent(ev, hexToBytes(me.sk));
 			if (inner.kind !== NOSTR_KINDS.PRIVATE_DIRECT_MESSAGE) return null;
@@ -491,6 +496,11 @@ class DMStore {
 		if (!browser) return;
 		const me = identity.current;
 		if (!me) throw new Error('No identity');
+		if (!me.sk) {
+			throw new Error(
+				'Encrypted messages need a local key — extension and remote signer sessions cannot encrypt DMs yet.'
+			);
+		}
 		if (blocks.has(peer)) throw new Error('Unblock this user before messaging them');
 		const body = text.trim();
 		if (!body) return;

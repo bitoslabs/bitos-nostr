@@ -82,12 +82,14 @@ class SettingsSyncStore {
 	private async encryptForSelf(plaintext: string) {
 		const me = identity.current;
 		if (!me) throw new Error('Log in before syncing settings');
+		if (!me.sk) throw new Error('Encrypted settings sync needs a local key on this device');
 		return nip04.encrypt(me.sk, me.pk, plaintext);
 	}
 
 	private async decryptFromSelf(ciphertext: string) {
 		const me = identity.current;
 		if (!me) throw new Error('Log in before restoring settings');
+		if (!me.sk) throw new Error('Encrypted settings sync needs a local key on this device');
 		return nip04.decrypt(me.sk, me.pk, ciphertext);
 	}
 

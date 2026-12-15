@@ -6328,6 +6328,29 @@
 	}
 
 	onMount(() => {
+		// Deep link: /studio/create?panel=ai opens the Studio AI rail on desktop
+		// (the mobile editor already reads the same `panel` query param).
+		try {
+			const panelParam = new URLSearchParams(window.location.search).get('panel');
+			const tools: ToolId[] = [
+				'templates',
+				'drafts',
+				'stickers',
+				'image',
+				'buddy',
+				'look',
+				'fx',
+				'zoom',
+				'speed',
+				'draw',
+				'ai'
+			];
+			if (panelParam && (tools as string[]).includes(panelParam)) {
+				activeTool = panelParam as ToolId;
+			}
+		} catch {
+			/* ignore malformed URLs */
+		}
 		// Toasts are top-anchored app-wide, but a full-page editor owns that band
 		// with its surface tabs: drop notices below the 48px studio header while
 		// this editor is mounted instead of letting them cover the tab bar.

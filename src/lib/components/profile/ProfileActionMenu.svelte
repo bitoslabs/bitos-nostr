@@ -10,8 +10,7 @@
 	import { identity } from '$lib/nostr/identity.svelte';
 	import { blocks } from '$lib/stores/blocks.svelte';
 	import { mutes } from '$lib/stores/mutes.svelte';
-	import { finalizeEvent } from 'nostr-tools/pure';
-	import { hexToBytes } from '$lib/nostr/hex';
+	import { signMined } from '$lib/auth/signer';
 	import { publish } from '$lib/nostr/pool';
 	import { NOSTR_KINDS } from '$lib/nostr/types';
 	import { popovers } from '$lib/stores/popovers.svelte';
@@ -91,15 +90,12 @@
 		if (!me || reportPending) return;
 		reportPending = true;
 		try {
-			const event = finalizeEvent(
-				{
-					kind: NOSTR_KINDS.REPORT,
-					content: '',
-					created_at: Math.floor(Date.now() / 1000),
-					tags: [['p', pubkey, reportReason]]
-				},
-				hexToBytes(me.sk)
-			);
+			const event = await signMined({
+				kind: NOSTR_KINDS.REPORT,
+				content: '',
+				created_at: Math.floor(Date.now() / 1000),
+				tags: [['p', pubkey, reportReason]]
+			});
 			await publish(event);
 			toasts.success('Report submitted');
 			reportOpen = false;

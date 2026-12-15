@@ -12,7 +12,8 @@ vi.stubGlobal('localStorage', {
 const { finalizeEvent, getPublicKey } = await import('nostr-tools/pure');
 const { hexToBytes } = await import('$lib/nostr/hex');
 const { identity } = await import('$lib/nostr/identity.svelte');
-const { LocalSigner, TestSigner, activeSigner, signMined } = await import('./signer');
+const { LocalSigner, ExtensionSigner, TestSigner, activeSigner, signMined } =
+	await import('./signer');
 
 const SECRET = '01'.repeat(32); // deterministic test key — never a production key
 
@@ -124,6 +125,21 @@ describe('activeSigner', () => {
 		expect(signer).not.toBe(
 			signer && (signer as unknown as { brand?: never }).brand === undefined ? null : signer
 		); // sanity: defined
+	});
+
+	it('returns ExtensionSigner for an extension session and refuses local signing', async () => {
+		identity.current = {
+			sk: '',
+			pk: 'f'.repeat(64),
+			npub: '',
+			nsec: '',
+			loginMethod: 'extension'
+		};
+		expect(activeSigner()).toBeInstanceOf(ExtensionSigner);
+		await expect(
+			new LocalSigner().sign({ kind: 1, content: 'x', created_at: 1, tags: [] })
+		).rejects.toThrow('No local private key');
+		await expect(new ExtensionSigner().getPublicKey()).rejects.toThrow('No NIP-07 extension');
 	});
 });
 

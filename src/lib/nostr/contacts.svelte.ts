@@ -4,9 +4,8 @@
  * publishes follow/unfollow updates back to relays.
  */
 import { browser } from '$app/environment';
-import { finalizeEvent } from 'nostr-tools/pure';
+import { signMined } from '$lib/auth/signer';
 import { identity } from './identity.svelte';
-import { hexToBytes } from './hex';
 import { publish, queryPrimaryFirst, subscribe } from './pool';
 import { NOSTR_KINDS } from './types';
 
@@ -90,15 +89,12 @@ class ContactsStore {
 			.filter((pubkey) => pubkey !== me.pk && /^[0-9a-fA-F]{64}$/.test(pubkey))
 			.map((pubkey) => pubkey.toLowerCase())
 			.filter((pubkey, index, all) => all.indexOf(pubkey) === index);
-		const event = finalizeEvent(
-			{
-				kind: NOSTR_KINDS.CONTACT_LIST,
-				content: '',
-				created_at: Math.floor(Date.now() / 1000),
-				tags: clean.map((pubkey) => ['p', pubkey])
-			},
-			hexToBytes(me.sk)
-		);
+		const event = await signMined({
+			kind: NOSTR_KINDS.CONTACT_LIST,
+			content: '',
+			created_at: Math.floor(Date.now() / 1000),
+			tags: clean.map((pubkey) => ['p', pubkey])
+		});
 		await publish(event);
 		this.ingest(event);
 	}
