@@ -149,10 +149,37 @@
 </script>
 
 <h2 class="mb-1 font-display text-[24px] font-extrabold">Studio AI</h2>
-<p class="mb-6 text-[13px] text-[var(--ui-text-muted)]">
+<p class="mb-4 text-[13px] text-[var(--ui-text-muted)]">
 	The assistant in the Meme Studio reads your project and suggests edits. It never publishes, never
 	spends credits without a request, and works only after you allow cloud AI on this device.
 </p>
+
+<div class="mb-6 flex flex-wrap items-center gap-2">
+	<a
+		href="/studio/create?panel=ai"
+		class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-warm-600"
+	>
+		<Icon name="i-lucide-clapperboard" class="size-3.5" /> Open Studio AI
+	</a>
+	<a
+		href="https://bitdigo.com/ai.html#docs"
+		target="_blank"
+		rel="noopener noreferrer"
+		class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
+	>
+		<Icon name="i-lucide-book-open" class="size-3.5" /> Bitdigo AI docs
+		<Icon name="i-lucide-external-link" class="size-3" />
+	</a>
+	<a
+		href="https://bitdigo.com/ai.html#console"
+		target="_blank"
+		rel="noopener noreferrer"
+		class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
+	>
+		<Icon name="i-lucide-key-round" class="size-3.5" /> API console
+		<Icon name="i-lucide-external-link" class="size-3" />
+	</a>
+</div>
 
 {#if !AI_ENABLED}
 	<SectionCard class="border-warning/30 bg-warning/5 mb-5" bodyClass="p-4">
@@ -273,6 +300,27 @@
 			Built-in AI signs in with your Nostr key, and usage is metered against prepaid credits. Top up
 			from the credits chip in the studio panel.
 		</p>
+		<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-semibold">
+			<a
+				href="https://bitdigo.com/ai.html#docs"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
+			>
+				API docs <Icon name="i-lucide-external-link" class="size-3" />
+			</a>
+			<a
+				href="https://bitdigo.com/ai.html#models"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
+			>
+				Models &amp; pricing <Icon name="i-lucide-external-link" class="size-3" />
+			</a>
+			<a href="/settings/developer" class="text-[var(--ui-link)] hover:underline">
+				Developer API keys
+			</a>
+		</div>
 	{:else}
 		<div class="flex flex-col gap-3">
 			{#if provider.id === 'custom'}

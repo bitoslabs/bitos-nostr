@@ -221,14 +221,18 @@ export interface RecommendedRelay {
 	description: string;
 }
 
+export type LoginMethod = 'local' | 'extension' | 'nip46';
+
 /** Identity material held in memory + localStorage. */
 export interface Identity {
-	/** hex 32-byte private key */
+	/** hex 32-byte private key — empty for extension / NIP-46 remote sessions */
 	sk: string;
 	/** hex 32-byte public key */
 	pk: string;
 	npub: string;
 	nsec: string;
+	/** How this session signs events (defaults to local key). */
+	loginMethod?: LoginMethod;
 	profile?: Profile;
 }
 

@@ -136,15 +136,57 @@
 	}
 </script>
 
+<h2 class="mb-1 font-display text-[24px] font-extrabold">Developer</h2>
+<p class="mb-4 text-[13px] text-[var(--ui-text-muted)]">
+	Personal API keys for ZCode, Pi, or any OpenAI-compatible CLI — billed to your Bitdigo AI credit
+	balance.
+</p>
+
+<div class="mb-6 flex flex-wrap items-center gap-2">
+	<a
+		href="https://bitdigo.com/ai.html#docs"
+		target="_blank"
+		rel="noopener noreferrer"
+		class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-fill)] px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-warm-600"
+	>
+		<Icon name="i-lucide-book-open" class="size-3.5" /> Bitdigo AI docs
+		<Icon name="i-lucide-external-link" class="size-3" />
+	</a>
+	<a
+		href="https://bitdigo.com/ai.html#console"
+		target="_blank"
+		rel="noopener noreferrer"
+		class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
+	>
+		<Icon name="i-lucide-key-round" class="size-3.5" /> API console
+		<Icon name="i-lucide-external-link" class="size-3" />
+	</a>
+	<a
+		href="/settings/ai"
+		class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
+	>
+		<Icon name="i-lucide-sparkles" class="size-3.5" /> Studio AI settings
+	</a>
+</div>
+
 <SectionCard
 	title="Developer API keys"
 	description="Create a personal key for ZCode, Pi, or any OpenAI-compatible CLI. Keys are shown once and billed to your account."
 	icon="i-lucide-key-round"
 	class="mb-5"
 >
-	<div class="mb-3 flex items-center justify-between gap-3">
-		<p class="text-[12px] text-[var(--ui-text-muted)]">
-			Base URL <code class="font-mono text-[var(--ui-text)]">{baseUrl}</code>
+	<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+		<p class="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--ui-text-muted)]">
+			Base URL <code class="truncate font-mono text-[var(--ui-text)]">{baseUrl}</code>
+			<button
+				type="button"
+				onclick={() => copy(baseUrl, 'Base URL')}
+				aria-label="Copy base URL"
+				title="Copy base URL"
+				class="grid size-6 shrink-0 place-items-center rounded-md text-[var(--ui-text-muted)] transition hover:bg-[var(--ui-bg-muted)] hover:text-[var(--ui-text)]"
+			>
+				<Icon name="i-lucide-copy" class="size-3.5" />
+			</button>
 		</p>
 		<Button size="sm" color="primary" icon="i-lucide-plus" onclick={openCreate}>Create key</Button>
 	</div>
@@ -312,6 +354,16 @@
 			In ZCode, Pi, or any OpenAI-compatible tool, set the base URL above and use this key as the
 			API key. Pick a model id from <code class="font-mono">{baseUrl}/models</code>.
 		</p>
+
+		<a
+			href="https://bitdigo.com/ai.html#docs"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--ui-link)] hover:underline"
+		>
+			Setup examples for CLI tools in the Bitdigo AI docs
+			<Icon name="i-lucide-external-link" class="size-3" />
+		</a>
 	</div>
 
 	{#snippet footer()}

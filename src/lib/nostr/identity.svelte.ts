@@ -7,11 +7,26 @@
 import { browser } from '$app/environment';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { nsecEncode, npubEncode, decode } from 'nostr-tools/nip19';
-import type { Identity, Profile } from './types';
+import type { Identity, LoginMethod, Profile } from './types';
 import { bytesToHex, hexToBytes } from './hex';
+import {
+	connectWithBunker,
+	connectWithNostrConnect,
+	restoreNip46Signer,
+	type Nip46Connection,
+	type Nip46Signer
+} from '$lib/auth/nip46';
 
 const STORAGE_KEY = 'bitos:identity';
 const ACCOUNTS_KEY = 'bitos:accounts';
+const REMOTE_SESSION_KEY = 'bitos:remote-session';
+
+interface StoredRemoteSession {
+	method: 'extension' | 'nip46';
+	pk: string;
+	profile?: Profile;
+	connection?: Nip46Connection;
+}
 
 export interface StoredAccount {
 	sk: string;
@@ -37,13 +52,35 @@ function buildIdentity(skHex: string, profile?: Profile): Identity {
 	} catch {
 		/* nip19 needs crypto — ignore on SSR */
 	}
-	return { sk: skHex, pk: pkHex, npub, nsec, profile };
+	return { sk: skHex, pk: pkHex, npub, nsec, loginMethod: 'local', profile };
+}
+
+function buildRemoteIdentity(
+	pkHex: string,
+	method: Exclude<LoginMethod, 'local'>,
+	profile?: Profile
+): Identity {
+	const pk = pkHex.toLowerCase();
+	let npub = '';
+	try {
+		npub = npubEncode(pk);
+	} catch {
+		/* nip19 needs crypto — ignore on SSR */
+	}
+	return { sk: '', pk, npub, nsec: '', loginMethod: method, profile };
+}
+
+function hasNip07Provider(): boolean {
+	return typeof window !== 'undefined' && !!window.nostr;
 }
 
 class IdentityStore {
 	current = $state<Identity | null>(null);
 	accounts = $state<AccountSummary[]>([]);
 	ready = $state(false);
+	/** Live NIP-46 signer when the active session uses a remote signer. */
+	nip46Signer: Nip46Signer | null = null;
+	private remoteSession: StoredRemoteSession | null = null;
 
 	load = () => {
 		if (!browser) return;
@@ -52,13 +89,140 @@ class IdentityStore {
 			if (raw) {
 				const parsed = JSON.parse(raw) as { sk: string; profile?: Profile };
 				this.current = buildIdentity(parsed.sk, parsed.profile);
+			} else {
+				this.restoreRemoteSession();
 			}
 			this.loadAccounts();
-			if (this.current) this.rememberAccount(this.current.sk, this.current.profile);
+			if (this.current?.sk) this.rememberAccount(this.current.sk, this.current.profile);
 		} catch {
 			/* ignore malformed storage */
 		}
 		this.ready = true;
+	};
+
+	private restoreRemoteSession() {
+		let raw: string | null;
+		try {
+			raw = localStorage.getItem(REMOTE_SESSION_KEY);
+		} catch {
+			return;
+		}
+		if (!raw) return;
+		try {
+			const parsed = JSON.parse(raw) as StoredRemoteSession;
+			if (parsed.method === 'extension') {
+				if (!hasNip07Provider()) {
+					localStorage.removeItem(REMOTE_SESSION_KEY);
+					return;
+				}
+				this.remoteSession = parsed;
+				this.current = buildRemoteIdentity(parsed.pk, 'extension', parsed.profile);
+				return;
+			}
+			if (parsed.method === 'nip46' && parsed.connection) {
+				this.nip46Signer = restoreNip46Signer(parsed.connection, {
+					onAuth: (url) => this.openAuthUrl(url)
+				});
+				this.remoteSession = parsed;
+				this.current = buildRemoteIdentity(parsed.connection.userPubkey, 'nip46', parsed.profile);
+			}
+		} catch {
+			try {
+				localStorage.removeItem(REMOTE_SESSION_KEY);
+			} catch {
+				/* ignore */
+			}
+		}
+	}
+
+	private openAuthUrl(url: string) {
+		if (!browser) return;
+		try {
+			window.open(url, '_blank', 'noopener,noreferrer');
+		} catch {
+			/* popup blocked — signer apps can still show the approval themselves */
+		}
+	}
+
+	private clearRemoteSession() {
+		void this.nip46Signer?.close().catch(() => {});
+		this.nip46Signer = null;
+		this.remoteSession = null;
+		if (browser) {
+			try {
+				localStorage.removeItem(REMOTE_SESSION_KEY);
+			} catch {
+				/* ignore */
+			}
+		}
+	}
+
+	private clearLocalStorageKey() {
+		if (!browser) return;
+		try {
+			localStorage.removeItem(STORAGE_KEY);
+		} catch {
+			/* ignore */
+		}
+	}
+
+	private persistRemoteSession(session: StoredRemoteSession) {
+		this.remoteSession = session;
+		if (!browser) return;
+		try {
+			localStorage.setItem(REMOTE_SESSION_KEY, JSON.stringify(session));
+		} catch {
+			/* storage unavailable — session stays in memory only */
+		}
+	}
+
+	/** Sign in with a NIP-07 browser extension (no key enters this device). */
+	loginWithExtension = async (): Promise<Identity> => {
+		const ext = typeof window !== 'undefined' ? window.nostr : undefined;
+		if (!ext) throw new Error('No NIP-07 extension detected');
+		const pk = (await ext.getPublicKey()).toLowerCase();
+		this.clearRemoteSession();
+		this.clearLocalStorageKey();
+		const id = buildRemoteIdentity(pk, 'extension');
+		this.current = id;
+		this.persistRemoteSession({ method: 'extension', pk });
+		this.refreshSummaries();
+		return id;
+	};
+
+	private adoptNip46(signer: Nip46Signer): Identity {
+		const pk = signer.connection.userPubkey.toLowerCase();
+		const previous = this.nip46Signer;
+		this.nip46Signer = signer;
+		if (previous && previous !== signer) void previous.close().catch(() => {});
+		this.clearLocalStorageKey();
+		const id = buildRemoteIdentity(pk, 'nip46');
+		this.current = id;
+		this.persistRemoteSession({ method: 'nip46', pk, connection: signer.connection });
+		this.refreshSummaries();
+		return id;
+	}
+
+	/** NIP-46 bunker-initiated login (`bunker://` URL or NIP-05 identifier). */
+	loginWithBunker = async (input: string, onAuth?: (url: string) => void): Promise<Identity> => {
+		const signer = await connectWithBunker(input, { onAuth });
+		return this.adoptNip46(signer);
+	};
+
+	/** NIP-46 client-initiated login (`nostrconnect://` URI shown as QR). */
+	loginWithNostrConnect = async (input: {
+		relays: string[];
+		onUri: (uri: string) => void;
+		signal?: AbortSignal;
+		onAuth?: (url: string) => void;
+	}): Promise<Identity> => {
+		const signer = await connectWithNostrConnect({
+			relays: input.relays,
+			onUri: input.onUri,
+			signal: input.signal,
+			options: { onAuth: input.onAuth }
+		});
+		return this.adoptNip46(signer);
 	};
 
 	/** Create a brand-new keypair. */
@@ -66,6 +230,7 @@ class IdentityStore {
 		const skBytes = generateSecretKey();
 		const skHex = bytesToHex(skBytes);
 		const id = buildIdentity(skHex);
+		this.clearRemoteSession();
 		this.current = id;
 		this.rememberAccount(id.sk, id.profile);
 		this.persist();
@@ -86,6 +251,7 @@ class IdentityStore {
 			throw new Error('Unrecognized key format. Use nsec1… or a 64-char hex secret.');
 		}
 		const id = buildIdentity(skHex);
+		this.clearRemoteSession();
 		this.current = id;
 		this.rememberAccount(id.sk, id.profile);
 		this.persist();
@@ -100,6 +266,14 @@ class IdentityStore {
 
 	/** Update a saved account summary after its public metadata was fetched. */
 	updateAccountProfile = (pubkey: string, profile: Profile) => {
+		if (this.current?.pk === pubkey) {
+			this.current = { ...this.current, profile };
+			if (this.current.loginMethod === 'local') {
+				this.persist();
+			} else if (this.remoteSession && this.remoteSession.pk === pubkey) {
+				this.persistRemoteSession({ ...this.remoteSession, profile });
+			}
+		}
 		const account = this.storedAccounts().find((item) => buildIdentity(item.sk).pk === pubkey);
 		if (!account) return;
 		this.persistAccounts(
@@ -107,13 +281,18 @@ class IdentityStore {
 				buildIdentity(item.sk).pk === pubkey ? { ...item, profile } : item
 			)
 		);
-		if (this.current?.pk === pubkey) this.current = { ...this.current, profile };
-		if (this.current?.pk === pubkey) this.persist();
 	};
 
 	logout = () => {
 		if (!this.current) {
+			this.clearRemoteSession();
 			if (browser) localStorage.removeItem(STORAGE_KEY);
+			this.refreshSummaries();
+			return;
+		}
+		if (this.current.loginMethod === 'extension' || this.current.loginMethod === 'nip46') {
+			this.clearRemoteSession();
+			this.current = null;
 			this.refreshSummaries();
 			return;
 		}
@@ -124,6 +303,7 @@ class IdentityStore {
 		if (!browser) throw new Error('Switching accounts is only available in the browser');
 		const account = this.storedAccounts().find((item) => buildIdentity(item.sk).pk === pubkey);
 		if (!account) throw new Error('Account not found on this device');
+		this.clearRemoteSession();
 		const id = buildIdentity(account.sk, account.profile);
 		this.current = id;
 		this.rememberAccount(id.sk, id.profile);
@@ -132,6 +312,15 @@ class IdentityStore {
 	};
 
 	removeAccount = (pubkey: string) => {
+		if (
+			this.current?.pk === pubkey &&
+			(this.current.loginMethod === 'extension' || this.current.loginMethod === 'nip46')
+		) {
+			this.clearRemoteSession();
+			this.current = null;
+			this.refreshSummaries();
+			return;
+		}
 		const next = this.storedAccounts().filter((item) => buildIdentity(item.sk).pk !== pubkey);
 		this.persistAccounts(next);
 		if (this.current?.pk === pubkey) {
@@ -143,6 +332,8 @@ class IdentityStore {
 
 	private persist = () => {
 		if (!browser || !this.current) return;
+		// Remote sessions are persisted separately (never store an empty key here).
+		if (!this.current.sk) return;
 		// Local-first app: the user opted in to keeping the key on this device.
 		localStorage.setItem(
 			STORAGE_KEY,

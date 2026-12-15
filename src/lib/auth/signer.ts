@@ -2,15 +2,38 @@
  * NostrSigner — plan §18 authentication seam.
  *
  * Services/controllers sign through this interface and never touch raw key
- * material (`nostr_nsec` / `identity.current.sk`) themselves. The local
- * implementation keeps the current localStorage flow; NIP-46 bunkers and
- * NIP-55 external signers can be added later as additional implementations
- * without touching call sites.
+ * material (`nostr_nsec` / `identity.current.sk`) themselves. Three
+ * implementations back the active account:
+ *
+ *  - LocalSigner     — the built-in localStorage key (default).
+ *  - ExtensionSigner — NIP-07 browser extension (window.nostr).
+ *  - Nip46Signer     — remote NIP-46 bunker / signer app (see ./nip46).
  */
 import { finalizeEvent, getPublicKey } from 'nostr-tools/pure';
 import type { Event } from 'nostr-tools/pure';
 import { bytesToHex, hexToBytes } from '$lib/nostr/hex';
 import { identity } from '$lib/nostr/identity.svelte';
+
+/** Minimal NIP-07 shape this app relies on. */
+export interface Nip07Provider {
+	getPublicKey(): Promise<string>;
+	signEvent(event: UnsignedEvent): Promise<Event>;
+}
+
+declare global {
+	interface Window {
+		nostr?: Nip07Provider;
+	}
+}
+
+export function getNip07(): Nip07Provider | null {
+	if (typeof window === 'undefined') return null;
+	return window.nostr ?? null;
+}
+
+export function hasNip07Extension(): boolean {
+	return !!getNip07();
+}
 
 /** Minimal unsigned shape handed to a signer (nostr-tools EventTemplate). */
 export type UnsignedEvent = Parameters<typeof finalizeEvent>[0];
@@ -39,11 +62,33 @@ export class LocalSigner implements NostrSigner {
 	async sign(unsigned: UnsignedEvent): Promise<Event> {
 		const id = identity.current;
 		if (!id) throw new Error('No identity — create or import a key first');
+		if (!id.sk) {
+			throw new Error('No local private key — this session signs through a remote signer');
+		}
 		return finalizeEvent(unsigned, hexToBytes(id.sk));
 	}
 
 	async isAvailable(): Promise<boolean> {
-		return identity.current !== null;
+		return !!identity.current?.sk;
+	}
+}
+
+/** NIP-07 browser-extension signer (keys stay in the extension). */
+export class ExtensionSigner implements NostrSigner {
+	async getPublicKey(): Promise<string> {
+		const ext = getNip07();
+		if (!ext) throw new Error('No NIP-07 extension detected');
+		return (await ext.getPublicKey()).toLowerCase();
+	}
+
+	async sign(unsigned: UnsignedEvent): Promise<Event> {
+		const ext = getNip07();
+		if (!ext) throw new Error('No NIP-07 extension detected');
+		return ext.signEvent(unsigned);
+	}
+
+	async isAvailable(): Promise<boolean> {
+		return !!getNip07();
 	}
 }
 
@@ -74,10 +119,13 @@ export class TestSigner implements NostrSigner {
 }
 
 /**
- * The signer for the active account. Single seam: when NIP-46/NIP-55 arrive,
- * this is the only place that decides which implementation is returned.
+ * The signer for the active account. Single seam deciding which
+ * implementation is returned for the current login method.
  */
 export function activeSigner(): NostrSigner {
+	const id = identity.current;
+	if (id?.loginMethod === 'extension') return new ExtensionSigner();
+	if (id?.loginMethod === 'nip46' && identity.nip46Signer) return identity.nip46Signer;
 	return new LocalSigner();
 }
 

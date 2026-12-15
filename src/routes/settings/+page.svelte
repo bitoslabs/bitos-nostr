@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { finalizeEvent } from 'nostr-tools/pure';
+	import { signMined } from '$lib/auth/signer';
 	import SectionCard from '$lib/components/settings/SectionCard.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import Input from '$lib/components/ui/Input.svelte';
@@ -33,7 +33,6 @@
 	import { toasts } from '$lib/stores/toasts.svelte';
 	import { confirms } from '$lib/stores/confirms.svelte';
 	import { shortKey } from '$lib/utils/format';
-	import { hexToBytes } from '$lib/nostr/hex';
 	import type { AccountSummary } from '$lib/nostr/identity.svelte';
 	import { accountSwitcher } from '$lib/stores/account-switch.svelte';
 
@@ -155,15 +154,12 @@
 				nip05: clean(editingNip05),
 				lud16: clean(editingLightning)
 			};
-			const event = finalizeEvent(
-				{
-					kind: 0,
-					content: JSON.stringify(meta),
-					created_at: Math.floor(Date.now() / 1000),
-					tags: []
-				},
-				hexToBytes(me.sk)
-			);
+			const event = await signMined({
+				kind: 0,
+				content: JSON.stringify(meta),
+				created_at: Math.floor(Date.now() / 1000),
+				tags: []
+			});
 			await publish(event);
 			identity.setProfile({ pubkey: me.pk, ...meta });
 			profiles.byPubkey = { ...profiles.byPubkey, [me.pk]: { pubkey: me.pk, ...meta } };
