@@ -7,11 +7,10 @@
  * client-side loop as the built-in adapter, so approval cards work unchanged.
  */
 import { readSse } from './sse';
+import { toOpenAiMessages, toOpenAiTools } from './openai-format';
 import {
 	AiError,
-	type AiChatMessage,
 	type AiChatRequest,
-	type AiContentPart,
 	type AiModelInfo,
 	type AiProviderAdapter,
 	type AiStreamEvent,
@@ -47,47 +46,6 @@ interface OpenAiChunk {
 		completion_tokens?: number;
 		total_tokens?: number;
 	} | null;
-}
-
-function textOf(content: string | AiContentPart[]): string {
-	if (typeof content === 'string') return content;
-	return content
-		.filter((part) => part.type === 'text')
-		.map((part) => part.text)
-		.join('\n');
-}
-
-function toOpenAiMessages(messages: AiChatMessage[]) {
-	return messages.map((message) => {
-		if (message.role === 'tool') {
-			return {
-				role: 'tool',
-				tool_call_id: message.toolCallId ?? '',
-				content: textOf(message.content)
-			};
-		}
-		if (message.role === 'assistant') {
-			const toolCalls = message.toolCalls?.map((call) => ({
-				id: call.id,
-				type: 'function' as const,
-				function: { name: call.name, arguments: call.arguments }
-			}));
-			return {
-				role: 'assistant',
-				content: textOf(message.content) || null,
-				...(toolCalls?.length ? { tool_calls: toolCalls } : {})
-			};
-		}
-		const content =
-			typeof message.content === 'string'
-				? message.content
-				: message.content.map((part) =>
-						part.type === 'text'
-							? { type: 'text', text: part.text }
-							: { type: 'image_url', image_url: { url: part.imageUrl } }
-					);
-		return { role: 'user', content };
-	});
 }
 
 export class OpenAiCompatAdapter implements AiProviderAdapter {
@@ -133,10 +91,7 @@ export class OpenAiCompatAdapter implements AiProviderAdapter {
 		if (!this.apiKey()) {
 			throw new AiError('auth_error', 'Add your API key in Settings → Studio AI.', 401);
 		}
-		const tools = request.tools?.map((tool) => ({
-			type: 'function' as const,
-			function: { name: tool.name, description: tool.description, parameters: tool.parameters }
-		}));
+		const tools = toOpenAiTools(request.tools);
 
 		const response = await this.request('/chat/completions', {
 			method: 'POST',

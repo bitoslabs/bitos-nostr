@@ -49,15 +49,28 @@ function setup(options: {
 			headers: (init?.headers as Record<string, string> | undefined) ?? null
 		});
 		if (url.endsWith('/v1/auth/challenge')) {
-			return jsonResponse({ challenge: 'chal-1', expiresAt: 'later' });
+			return jsonResponse({
+				status: 'success',
+				data: { challenge: 'chal-1', expiresAt: 'later' }
+			});
 		}
 		if (url.endsWith('/v1/auth/verify')) {
 			return (
-				options.verify?.() ?? jsonResponse({ tokens: tokens('access-1', 'refresh-1'), user: {} })
+				options.verify?.() ??
+				jsonResponse({
+					status: 'success',
+					data: {
+						tokens: tokens('access-1', 'refresh-1'),
+						auth: { pubkey: 'a'.repeat(64), npub: 'npub1test', appId: 'bitos' }
+					}
+				})
 			);
 		}
 		if (url.endsWith('/v1/auth/refresh')) {
-			return options.refresh?.() ?? jsonResponse({ tokens: tokens('access-2', 'refresh-2') });
+			return (
+				options.refresh?.() ??
+				jsonResponse({ status: 'success', data: tokens('access-2', 'refresh-2') })
+			);
 		}
 		if (url.endsWith('/v1/auth/logout-all')) {
 			return jsonResponse({ ok: true, revoked: 1 });
@@ -106,6 +119,8 @@ describe('BdgoAuth', () => {
 			'https://ai.test/v1/auth/verify'
 		]);
 
+		const challengeCall = calls[0].body as { appId: string };
+		expect(challengeCall.appId).toBe('bitos');
 		const verify = calls[1].body as {
 			event: Record<string, unknown>;
 			appId: string;
@@ -113,6 +128,7 @@ describe('BdgoAuth', () => {
 		};
 		expect(verify.appId).toBe('bitos');
 		expect(verify.domain).toBe('ai.test');
+		expect(calls[1].headers?.['X-App-Id']).toBe('bitos');
 		expect(verify.event.kind).toBe(22242);
 		const tags = verify.event.tags as string[][];
 		expect(tags).toEqual([
@@ -167,6 +183,37 @@ describe('BdgoAuth', () => {
 		});
 		expect(await auth.token()).toBe('access-9');
 		expect(calls.map((call) => call.url)).toEqual(['https://ai.test/v1/auth/refresh']);
+	});
+
+	it('accepts the legacy flat challenge/verify/refresh shapes', async () => {
+		const store = memoryStore();
+		const calls: Call[] = [];
+		const auth = new BdgoAuth({
+			baseUrl: 'https://legacy.test',
+			appId: 'bitos',
+			signer,
+			storage: store,
+			now: () => 1_000_000,
+			fetchImpl: async (input, init) => {
+				const url = String(input);
+				calls.push({
+					url,
+					body: init?.body ? JSON.parse(String(init.body)) : null,
+					headers: (init?.headers as Record<string, string> | undefined) ?? null
+				});
+				if (url.endsWith('/v1/auth/challenge')) return jsonResponse({ challenge: 'c1' });
+				if (url.endsWith('/v1/auth/verify')) {
+					return jsonResponse({ tokens: tokens('a1', 'r1'), user: { pubkey: 'pk' } });
+				}
+				if (url.endsWith('/v1/auth/refresh')) {
+					return jsonResponse({ tokens: tokens('a2', 'r2') });
+				}
+				return jsonResponse({}, 500);
+			}
+		});
+		expect(await auth.token()).toBe('a1');
+		expect(await auth.token(true)).toBe('a2');
+		expect(calls[1].body).toMatchObject({ appId: 'bitos', domain: 'legacy.test' });
 	});
 
 	it('refuses to log in without an available signer', async () => {

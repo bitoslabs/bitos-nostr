@@ -215,7 +215,7 @@ class AiSessionStore {
 				} else if (event.type === 'usage') {
 					const cost = Number(event.costUnits);
 					if (Number.isFinite(cost)) this.spentUnits += cost;
-					this.balanceUnits = event.balanceUnits;
+					if (event.balanceUnits) this.balanceUnits = event.balanceUnits;
 				} else if (event.type === 'error') {
 					throw new AiError(event.code, event.message);
 				} else if (event.type === 'tool_call') {

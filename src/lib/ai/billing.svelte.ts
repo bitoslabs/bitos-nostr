@@ -236,7 +236,7 @@ class AiBillingStore {
 			const result = await adapter.claimGift(id);
 			this.gifts = this.gifts.filter((item) => item.id !== id);
 			this.claimedGifts = [result.claim, ...this.claimedGifts.filter((item) => item.giftId !== id)];
-			aiSession.balanceUnits = result.balanceUnits;
+			if (result.balanceUnits) aiSession.balanceUnits = result.balanceUnits;
 			toasts.success(
 				result.applied
 					? `Gift claimed — ${Number(result.claim.amountUnits).toLocaleString()} credits added.`
