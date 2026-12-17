@@ -39,6 +39,8 @@
 	let testState = $state<'idle' | 'testing' | 'ok' | 'error'>('idle');
 	let testMessage = $state('');
 	let creditsBusy = $state(false);
+	let creditsError = $state('');
+	let loadedCreditsKey = '';
 
 	function formatCredits(value: string | null | undefined): string {
 		const amount = Number(value ?? 0);
@@ -48,20 +50,35 @@
 	async function refreshCredits() {
 		if (creditsBusy || !provider.builtIn || !me) return;
 		creditsBusy = true;
+		creditsError = '';
 		try {
-			const balance = await createAdapter().balance?.();
-			if (balance) aiSession.balanceUnits = balance.balanceUnits;
-		} catch {
-			/* Balance is a hint; gifts can still load below. */
+			const [balanceResult] = await Promise.allSettled([
+				(async () => {
+					const balance = await createAdapter().balance?.();
+					if (balance) aiSession.balanceUnits = balance.balanceUnits;
+				})(),
+				aiBilling.loadGifts()
+			]);
+			if (balanceResult.status === 'rejected') {
+				const err = balanceResult.reason;
+				creditsError = err instanceof Error ? err.message : 'Could not load credit balance.';
+			}
 		} finally {
 			creditsBusy = false;
 		}
-		await aiBilling.loadGifts();
 	}
 
-	// Load the balance and gift list when the built-in provider is active.
+	// Load balance and gifts once per signed-in account when the built-in provider is active.
 	$effect(() => {
-		if (!provider.builtIn || !me) return;
+		const pubkey = me?.pk ?? '';
+		const builtIn = provider.builtIn;
+		if (!builtIn || !pubkey) {
+			loadedCreditsKey = '';
+			return;
+		}
+		const key = `${pubkey}:${aiSettings.providerId}`;
+		if (loadedCreditsKey === key) return;
+		loadedCreditsKey = key;
 		untrack(() => void refreshCredits());
 	});
 
@@ -277,7 +294,9 @@
 			<p class="mt-3 text-[11.5px] text-[var(--ui-text-muted)]">Checking for gifts…</p>
 		{/if}
 
-		{#if aiBilling.giftError}
+		{#if creditsError}
+			<p class="mt-2 text-[11px] text-red-500">{creditsError}</p>
+		{:else if aiBilling.giftError}
 			<p class="mt-2 text-[11px] text-red-500">{aiBilling.giftError}</p>
 		{/if}
 	</SectionCard>
