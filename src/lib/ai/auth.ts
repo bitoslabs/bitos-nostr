@@ -17,6 +17,27 @@ import { AiError } from './transport/types';
 
 const STORAGE_KEY = 'bitos:ai:auth';
 const EXPIRY_SKEW_MS = 30_000;
+const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
+const DEFAULT_SIGN_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+	if (!Number.isFinite(ms) || ms <= 0) return promise;
+	return new Promise<T>((resolve, reject) => {
+		const timer = setTimeout(() => {
+			reject(new AiError('timeout', message, 408));
+		}, ms);
+		promise.then(
+			(value) => {
+				clearTimeout(timer);
+				resolve(value);
+			},
+			(error) => {
+				clearTimeout(timer);
+				reject(error);
+			}
+		);
+	});
+}
 
 export interface BdgoTokens {
 	accessToken: string;
@@ -257,14 +278,18 @@ export class BdgoAuth {
 	}
 
 	private async login(): Promise<string> {
-		const challengeResponse = await this.fetchImpl(`${this.baseUrl}/v1/auth/challenge`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-			body: JSON.stringify({
-				appId: this.appId,
-				...(this.workspaceId ? { workspaceId: this.workspaceId } : {})
-			})
-		});
+		const challengeResponse = await withTimeout(
+			this.fetchImpl(`${this.baseUrl}/v1/auth/challenge`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+				body: JSON.stringify({
+					appId: this.appId,
+					...(this.workspaceId ? { workspaceId: this.workspaceId } : {})
+				})
+			}),
+			DEFAULT_FETCH_TIMEOUT_MS,
+			'AI sign-in challenge timed out. Please try again.'
+		);
 		if (!challengeResponse.ok) {
 			throw new AiError(
 				'auth_error',
@@ -295,24 +320,32 @@ export class BdgoAuth {
 			],
 			content: 'Sign in to Bitdigo AI'
 		};
-		const event = await signer.sign(unsigned);
+		const event = await withTimeout(
+			signer.sign(unsigned),
+			DEFAULT_SIGN_TIMEOUT_MS,
+			'Nostr signer did not respond in time. Approve the signing prompt and try again.'
+		);
 
-		const verifyResponse = await this.fetchImpl(`${this.baseUrl}/v1/auth/verify`, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Accept: 'application/json',
-				'X-App-Id': this.appId,
-				...(this.appKey ? { 'X-App-Key': this.appKey } : {})
-			},
-			body: JSON.stringify({
-				event,
-				challenge,
-				domain: this.domain,
-				appId: this.appId,
-				...(this.workspaceId ? { workspaceId: this.workspaceId } : {})
-			})
-		});
+		const verifyResponse = await withTimeout(
+			this.fetchImpl(`${this.baseUrl}/v1/auth/verify`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Accept: 'application/json',
+					'X-App-Id': this.appId,
+					...(this.appKey ? { 'X-App-Key': this.appKey } : {})
+				},
+				body: JSON.stringify({
+					event,
+					challenge,
+					domain: this.domain,
+					appId: this.appId,
+					...(this.workspaceId ? { workspaceId: this.workspaceId } : {})
+				})
+			}),
+			DEFAULT_FETCH_TIMEOUT_MS,
+			'AI sign-in verification timed out. Please try again.'
+		);
 		if (!verifyResponse.ok) {
 			throw new AiError(
 				'auth_error',
@@ -329,11 +362,15 @@ export class BdgoAuth {
 	}
 
 	private async refresh(refreshToken: string): Promise<string> {
-		const response = await this.fetchImpl(`${this.baseUrl}/v1/auth/refresh`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-			body: JSON.stringify({ refreshToken })
-		});
+		const response = await withTimeout(
+			this.fetchImpl(`${this.baseUrl}/v1/auth/refresh`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+				body: JSON.stringify({ refreshToken })
+			}),
+			DEFAULT_FETCH_TIMEOUT_MS,
+			'AI session refresh timed out. Please try again.'
+		);
 		if (!response.ok) {
 			throw new AiError(
 				'auth_error',
