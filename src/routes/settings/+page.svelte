@@ -11,7 +11,6 @@
 	import AppearanceSettings from '$lib/components/settings/AppearanceSettings.svelte';
 	import AlgorithmSettings from '$lib/components/settings/AlgorithmSettings.svelte';
 	import AiSettings from '$lib/components/settings/AiSettings.svelte';
-	import DeveloperSettings from '$lib/components/settings/DeveloperSettings.svelte';
 	import MediaSettings from '$lib/components/settings/MediaSettings.svelte';
 	import PrivacyNotificationSettings from '$lib/components/settings/PrivacyNotificationSettings.svelte';
 	import SecuritySettings from '$lib/components/settings/SecuritySettings.svelte';
@@ -823,10 +822,6 @@
 				<AiSettings />
 			{/if}
 
-			<!-- DEVELOPER (personal API keys for CLI tools) -->
-			{#if section === 'developer' && me}
-				<DeveloperSettings />
-			{/if}
 			{#if section === 'language' || section === 'help' || section === 'about'}
 				<SupportSettings {section} />
 			{/if}
