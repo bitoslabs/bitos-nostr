@@ -162,21 +162,30 @@
 		<Icon name="i-lucide-clapperboard" class="size-3.5" /> Open Studio AI
 	</a>
 	<a
-		href="https://bitdigo.com/ai.html#docs"
+		href={AI_CONSOLE_URL}
 		target="_blank"
 		rel="noopener noreferrer"
 		class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
 	>
-		<Icon name="i-lucide-book-open" class="size-3.5" /> Bitdigo AI docs
+		<Icon name="i-lucide-layout-dashboard" class="size-3.5" /> Bitdigo Console
 		<Icon name="i-lucide-external-link" class="size-3" />
 	</a>
 	<a
-		href="https://bitdigo.com/ai.html#console"
+		href={`${AI_CONSOLE_URL}/keys`}
 		target="_blank"
 		rel="noopener noreferrer"
 		class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
 	>
-		<Icon name="i-lucide-key-round" class="size-3.5" /> API console
+		<Icon name="i-lucide-key-round" class="size-3.5" /> API keys
+		<Icon name="i-lucide-external-link" class="size-3" />
+	</a>
+	<a
+		href={`${AI_CONSOLE_URL}/billing`}
+		target="_blank"
+		rel="noopener noreferrer"
+		class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-[12px] font-bold text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
+	>
+		<Icon name="i-lucide-zap" class="size-3.5" /> Billing &amp; credits
 		<Icon name="i-lucide-external-link" class="size-3" />
 	</a>
 </div>
@@ -302,23 +311,36 @@
 		</p>
 		<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-semibold">
 			<a
-				href="https://bitdigo.com/ai.html#docs"
+				href={AI_CONSOLE_URL}
 				target="_blank"
 				rel="noopener noreferrer"
 				class="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
 			>
-				API docs <Icon name="i-lucide-external-link" class="size-3" />
+				Bitdigo Console <Icon name="i-lucide-external-link" class="size-3" />
 			</a>
 			<a
-				href="https://bitdigo.com/ai.html#models"
+				href={`${AI_CONSOLE_URL}/playground`}
 				target="_blank"
 				rel="noopener noreferrer"
 				class="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
 			>
-				Models &amp; pricing <Icon name="i-lucide-external-link" class="size-3" />
+				Playground <Icon name="i-lucide-external-link" class="size-3" />
 			</a>
-			<a href="/settings/developer" class="text-[var(--ui-link)] hover:underline">
-				Developer API keys
+			<a
+				href={`${AI_CONSOLE_URL}/billing`}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
+			>
+				Billing &amp; plans <Icon name="i-lucide-external-link" class="size-3" />
+			</a>
+			<a
+				href={`${AI_CONSOLE_URL}/keys`}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
+			>
+				API keys <Icon name="i-lucide-external-link" class="size-3" />
 			</a>
 		</div>
 	{:else}

@@ -255,7 +255,16 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 	}
 
 	async packs(): Promise<AiPacksResponse> {
-		const response = await this.authorized('/v1/billing/packs', { method: 'GET' });
+		// `/v1/billing/packs` and `/v1/billing/settings` are public on bitdigo-platform:
+		// fetch both in parallel without `Authorization` to avoid auth waits and CORS preflights.
+		const packsPromise = this.fetchImpl(`${this.baseUrl}/v1/billing/packs`, { method: 'GET' });
+		const settingsPromise = this.fetchImpl(`${this.baseUrl}/v1/billing/settings`, {
+			method: 'GET'
+		}).catch(() => null);
+		let response = await packsPromise;
+		if (response.status === 401) {
+			response = await this.authorized('/v1/billing/packs', { method: 'GET' });
+		}
 		if (!response.ok) throw await toAiError(response);
 		const payload = unwrapGatewayEnvelope<unknown>(await response.json());
 		if (isRecord(payload) && Array.isArray(payload.packs)) {
@@ -273,8 +282,8 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 			let enabledRails = ['bitos_pay', 'bank_qr'];
 			let allowedCurrencies = ['SAT', 'LAK', 'THB'];
 			try {
-				const settingsRes = await this.authorized('/v1/billing/settings', { method: 'GET' });
-				if (settingsRes.ok) {
+				const settingsRes = await settingsPromise;
+				if (settingsRes?.ok) {
 					const settings = unwrapGatewayEnvelope<unknown>(await settingsRes.json());
 					if (isRecord(settings)) {
 						if (Array.isArray(settings.enabledRails)) {
