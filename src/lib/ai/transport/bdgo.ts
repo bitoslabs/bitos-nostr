@@ -117,6 +117,67 @@ function toGiftClaim(raw: Record<string, unknown>, giftRaw?: unknown): AiGiftCla
 	};
 }
 
+function toOrderStatus(raw: unknown): AiOrder['status'] {
+	switch (raw) {
+		case 'paid':
+		case 'expired':
+		case 'failed':
+		case 'manual_review':
+			return raw;
+		default:
+			return 'pending';
+	}
+}
+
+function toGatewayOrder(
+	raw: Record<string, unknown>,
+	session?: Record<string, unknown> | null
+): AiOrder {
+	const rawRail = typeof raw.paymentRail === 'string' ? raw.paymentRail : String(raw.rail ?? '');
+	const rail = rawRail === 'bitos_pay' ? 'lightning' : rawRail;
+	const qrOrInvoice =
+		(typeof session?.qrString === 'string' && session.qrString) ||
+		(typeof raw.qrString === 'string' && raw.qrString) ||
+		(typeof session?.paymentUrl === 'string' && session.paymentUrl) ||
+		(typeof raw.paymentUrl === 'string' && raw.paymentUrl) ||
+		null;
+	return {
+		id: String(raw.id ?? ''),
+		rail,
+		provider: String(session?.provider ?? raw.provider ?? rawRail ?? 'bitdigo'),
+		currency: String(raw.currency ?? 'SAT'),
+		amountMinor: String(raw.amountMinor ?? '0'),
+		creditsToGrant: String(raw.creditsToGrant ?? '0'),
+		externalRef: typeof raw.externalRef === 'string' ? raw.externalRef : null,
+		qrOrInvoice,
+		status: toOrderStatus(raw.status),
+		paidAt: typeof raw.paidAt === 'string' ? raw.paidAt : null,
+		expiresAt:
+			typeof session?.expiresAt === 'string'
+				? session.expiresAt
+				: typeof raw.expiresAt === 'string'
+					? raw.expiresAt
+					: null,
+		createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : null
+	};
+}
+
+function toGatewayTopUpResult(payload: unknown): AiTopUpResult {
+	const unwrapped = unwrapGatewayEnvelope<unknown>(payload);
+	if (!isRecord(unwrapped) || !isRecord(unwrapped.invoice)) {
+		throw new AiError('internal_error', 'Checkout response was malformed', 502);
+	}
+	const session = isRecord(unwrapped.session) ? unwrapped.session : null;
+	const order = toGatewayOrder(unwrapped.invoice, session);
+	const qrString = order.qrOrInvoice ?? undefined;
+	return {
+		order,
+		...(order.rail === 'lightning' && qrString ? { invoice: qrString } : {}),
+		...(order.rail === 'bank_qr' && qrString ? { qrString } : {}),
+		provider: order.provider
+	};
+}
+
 export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 	readonly id = 'bdgo' as const;
 
@@ -124,6 +185,7 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 	private readonly baseUrl: string;
 	private readonly fetchImpl: Fetcher;
 	private readonly newRequestId: () => string;
+	private useGatewayCheckout = false;
 
 	constructor(options: BdgoAdapterOptions) {
 		this.auth = options.auth;
@@ -197,12 +259,80 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 		if (!response.ok) throw await toAiError(response);
 		const payload = unwrapGatewayEnvelope<unknown>(await response.json());
 		if (isRecord(payload) && Array.isArray(payload.packs)) {
+			this.useGatewayCheckout = false;
 			return {
 				packs: payload.packs as AiPacksResponse['packs'],
 				paymentMethods: (payload.paymentMethods as AiPacksResponse['paymentMethods']) ?? {
 					rails: []
 				},
 				...(payload.fx ? { fx: payload.fx as AiPacksResponse['fx'] } : {})
+			};
+		}
+		if (Array.isArray(payload)) {
+			this.useGatewayCheckout = true;
+			let enabledRails = ['bitos_pay', 'bank_qr'];
+			let allowedCurrencies = ['SAT', 'LAK', 'THB'];
+			try {
+				const settingsRes = await this.authorized('/v1/billing/settings', { method: 'GET' });
+				if (settingsRes.ok) {
+					const settings = unwrapGatewayEnvelope<unknown>(await settingsRes.json());
+					if (isRecord(settings)) {
+						if (Array.isArray(settings.enabledRails)) {
+							enabledRails = settings.enabledRails.filter(
+								(r): r is string => typeof r === 'string'
+							);
+						}
+						if (Array.isArray(settings.allowedCurrencies)) {
+							allowedCurrencies = settings.allowedCurrencies.filter(
+								(c): c is string => typeof c === 'string'
+							);
+						}
+					}
+				}
+			} catch {
+				/* fall back to default enabled rails when settings probe fails */
+			}
+			const lightningEnabled =
+				enabledRails.includes('bitos_pay') && allowedCurrencies.includes('SAT');
+			const bankCurrencies = (['LAK', 'THB'] as const).filter((currency) =>
+				allowedCurrencies.includes(currency)
+			);
+			const bankQrEnabled = enabledRails.includes('bank_qr') && bankCurrencies.length > 0;
+			const rails: string[] = [];
+			if (lightningEnabled) rails.push('lightning');
+			if (bankQrEnabled) rails.push('bank_qr');
+
+			const packs = payload.filter(isRecord).flatMap((raw) => {
+				if (typeof raw.id !== 'string' || !raw.id) return [];
+				const prices = isRecord(raw.prices) ? raw.prices : {};
+				return [
+					{
+						id: raw.id,
+						label: typeof raw.label === 'string' ? raw.label : raw.id,
+						credits: String(raw.credits ?? '0'),
+						prices: {
+							SAT: String(prices.SAT ?? '0'),
+							LAK: String(prices.LAK ?? '0'),
+							THB: String(prices.THB ?? '0')
+						}
+					}
+				];
+			});
+
+			return {
+				packs,
+				paymentMethods: {
+					rails,
+					lightning: { enabled: lightningEnabled, provider: 'bitos_pay', currency: 'SAT' },
+					bankQr: {
+						enabled: bankQrEnabled,
+						currencies: [...bankCurrencies],
+						schemes: {
+							LAK: bankCurrencies.includes('LAK') ? 'laoqr' : null,
+							THB: bankCurrencies.includes('THB') ? 'promptpay' : null
+						}
+					}
+				}
 			};
 		}
 		throw new AiError(
@@ -217,6 +347,14 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 		amountSats?: number;
 		idempotencyKey?: string;
 	}): Promise<AiTopUpResult> {
+		if (this.useGatewayCheckout) {
+			return this.checkoutGateway({
+				rail: 'bitos_pay',
+				currency: 'SAT',
+				packId: request.packId,
+				idempotencyKey: request.idempotencyKey
+			});
+		}
 		const response = await this.authorized('/v1/billing/topup/lightning', {
 			method: 'POST',
 			headers: {
@@ -228,6 +366,15 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 				...(request.amountSats ? { amountSats: request.amountSats } : {})
 			})
 		});
+		if (response.status === 404) {
+			this.useGatewayCheckout = true;
+			return this.checkoutGateway({
+				rail: 'bitos_pay',
+				currency: 'SAT',
+				packId: request.packId,
+				idempotencyKey: request.idempotencyKey
+			});
+		}
 		if (!response.ok) throw await toAiError(response);
 		return (await response.json()) as AiTopUpResult;
 	}
@@ -238,6 +385,14 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 		amountMinor?: number;
 		idempotencyKey?: string;
 	}): Promise<AiTopUpResult> {
+		if (this.useGatewayCheckout) {
+			return this.checkoutGateway({
+				rail: 'bank_qr',
+				currency: request.currency,
+				packId: request.packId,
+				idempotencyKey: request.idempotencyKey
+			});
+		}
 		const response = await this.authorized('/v1/billing/topup/bank-qr', {
 			method: 'POST',
 			headers: {
@@ -250,14 +405,65 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 				...(request.amountMinor ? { amountMinor: request.amountMinor } : {})
 			})
 		});
+		if (response.status === 404) {
+			this.useGatewayCheckout = true;
+			return this.checkoutGateway({
+				rail: 'bank_qr',
+				currency: request.currency,
+				packId: request.packId,
+				idempotencyKey: request.idempotencyKey
+			});
+		}
 		if (!response.ok) throw await toAiError(response);
 		return (await response.json()) as AiTopUpResult;
 	}
 
+	private async checkoutGateway(request: {
+		rail: 'bitos_pay' | 'bank_qr';
+		currency: 'SAT' | 'LAK' | 'THB';
+		packId?: string;
+		idempotencyKey?: string;
+	}): Promise<AiTopUpResult> {
+		if (!request.packId) {
+			throw new AiError('validation_error', 'Select a credit pack to top up', 400);
+		}
+		const idempotencyKey =
+			request.idempotencyKey && request.idempotencyKey.length >= 8
+				? request.idempotencyKey
+				: this.newRequestId();
+		const response = await this.authorized('/v1/billing/checkout', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				rail: request.rail,
+				packId: request.packId,
+				currency: request.currency,
+				idempotencyKey
+			})
+		});
+		if (!response.ok) throw await toAiError(response);
+		return toGatewayTopUpResult(await response.json());
+	}
+
 	async order(id: string): Promise<AiOrder> {
+		if (this.useGatewayCheckout) {
+			const response = await this.authorized(`/v1/billing/invoices/${encodeURIComponent(id)}`, {
+				method: 'GET'
+			});
+			if (!response.ok) throw await toAiError(response);
+			const body = unwrapGatewayEnvelope<unknown>(await response.json());
+			if (!isRecord(body)) {
+				throw new AiError('internal_error', 'Invoice response was malformed', 502);
+			}
+			return toGatewayOrder(body);
+		}
 		const response = await this.authorized(`/v1/billing/orders/${encodeURIComponent(id)}`, {
 			method: 'GET'
 		});
+		if (response.status === 404) {
+			this.useGatewayCheckout = true;
+			return this.order(id);
+		}
 		if (!response.ok) throw await toAiError(response);
 		const body = unwrapGatewayEnvelope<unknown>(await response.json());
 		if (!isRecord(body) || !body.order) {
@@ -267,11 +473,40 @@ export class BdgoAdapter implements AiProviderAdapter, AiBillingAdapter {
 	}
 
 	async submitSlip(id: string, imageDataUrl: string): Promise<AiSlipResult> {
+		if (this.useGatewayCheckout) {
+			const response = await this.authorized('/v1/billing/slips/verify', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ invoiceId: id, imageDataUrl })
+			});
+			if (!response.ok) throw await toAiError(response);
+			const payload = unwrapGatewayEnvelope<unknown>(await response.json());
+			if (!isRecord(payload)) {
+				throw new AiError('internal_error', 'Slip verification response was malformed', 502);
+			}
+			const invoice = isRecord(payload.invoice) ? payload.invoice : null;
+			const settled = Boolean(payload.settled);
+			const status =
+				typeof invoice?.status === 'string'
+					? invoice.status
+					: settled
+						? 'paid'
+						: 'manual_review';
+			return {
+				status,
+				autoApproved: settled || status === 'paid',
+				...(payload.verification !== undefined ? { verification: payload.verification } : {})
+			};
+		}
 		const response = await this.authorized(`/v1/billing/orders/${encodeURIComponent(id)}/slip`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ imageDataUrl })
 		});
+		if (response.status === 404) {
+			this.useGatewayCheckout = true;
+			return this.submitSlip(id, imageDataUrl);
+		}
 		if (!response.ok) throw await toAiError(response);
 		return (await response.json()) as AiSlipResult;
 	}

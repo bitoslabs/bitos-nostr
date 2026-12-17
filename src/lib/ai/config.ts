@@ -15,6 +15,10 @@ const configured = (env.PUBLIC_AI_SERVICE_URL ?? '').trim();
 
 export const AI_SERVICE_URL = (configured || 'https://api.bitdigo.com').replace(/\/+$/, '');
 
+/** Bitdigo Console URL for web-based billing/top-ups and API key management. */
+export const AI_CONSOLE_URL =
+	(env.PUBLIC_AI_CONSOLE_URL ?? '').trim().replace(/\/+$/, '') || 'https://console.bitdigo.com';
+
 /** `false` hides every AI affordance — consent cannot override a build flag. */
 export const AI_ENABLED = (env.PUBLIC_AI_ENABLED ?? 'true').trim() !== 'false';
 

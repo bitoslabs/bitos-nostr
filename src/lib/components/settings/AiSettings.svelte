@@ -11,7 +11,7 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import SectionCard from '$lib/components/settings/SectionCard.svelte';
 	import { aiBilling } from '$lib/ai/billing.svelte';
-	import { AI_ENABLED, AI_SERVICE_URL } from '$lib/ai/config';
+	import { AI_CONSOLE_URL, AI_ENABLED, AI_SERVICE_URL } from '$lib/ai/config';
 	import { allowCloudAi, setConsentScope } from '$lib/ai/consent';
 	import { aiConsent } from '$lib/ai/consent-state.svelte';
 	import { providerKeys } from '$lib/ai/provider-keys.svelte';
@@ -441,6 +441,15 @@
 				<span class="text-[12px] font-bold text-[var(--ui-text)] tabular-nums">
 					⚡ {formatCredits(aiSession.balanceUnits)} credits
 				</span>
+				<a
+					href={`${AI_CONSOLE_URL}/billing`}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-fill)] px-2.5 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-warm-600"
+				>
+					Top up
+					<Icon name="i-lucide-external-link" class="size-3" />
+				</a>
 				<button
 					type="button"
 					onclick={() => void refreshCredits()}

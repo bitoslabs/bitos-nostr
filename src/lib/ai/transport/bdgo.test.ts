@@ -503,6 +503,103 @@ describe('BdgoAdapter billing & gifts', () => {
 		});
 		await expect(adapter.gifts()).rejects.toBeInstanceOf(AiError);
 	});
+
+	it('uses bitdigo-platform checkout, invoice polling, and slip verify when packs returns an array', async () => {
+		const calls: Array<{ url: string; method?: string; body?: unknown }> = [];
+		const invoice = {
+			id: '22222222-2222-2222-2222-222222222222',
+			paymentRail: 'bitos_pay',
+			provider: 'bitos_pay',
+			currency: 'SAT',
+			amountMinor: 30000,
+			creditsToGrant: 2500,
+			status: 'pending',
+			qrString: 'lnbc300u1test',
+			createdAt: '2026-12-17T00:00:00.000Z'
+		};
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://api.test',
+			requestId: () => 'idem-12345678',
+			fetchImpl: async (input, init) => {
+				const url = String(input);
+				const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+				calls.push({ url, method: init?.method, body });
+				if (url.endsWith('/v1/billing/packs')) {
+					return jsonResponse({
+						status: 'success',
+						data: [
+							{
+								id: 'starter-pack',
+								label: '2,500 credits',
+								credits: 2500,
+								prices: { USD: 1900, LAK: 430000, THB: 690, SAT: 30000 }
+							}
+						]
+					});
+				}
+				if (url.endsWith('/v1/billing/settings')) {
+					return jsonResponse({
+						status: 'success',
+						data: {
+							allowedCurrencies: ['LAK', 'SAT', 'THB', 'USD'],
+							enabledRails: ['bank_qr', 'bitos_pay', 'stripe']
+						}
+					});
+				}
+				if (url.endsWith('/v1/billing/checkout')) {
+					return jsonResponse({
+						status: 'success',
+						data: {
+							invoice,
+							session: { provider: 'bitos_pay', qrString: 'lnbc300u1test' }
+						}
+					});
+				}
+				if (url.endsWith(`/v1/billing/invoices/${invoice.id}`)) {
+					return jsonResponse({ status: 'success', data: { ...invoice, status: 'paid' } });
+				}
+				if (url.endsWith('/v1/billing/slips/verify')) {
+					return jsonResponse({
+						status: 'success',
+						data: { invoice: { ...invoice, status: 'paid' }, settled: true }
+					});
+				}
+				return jsonResponse({}, 404);
+			}
+		});
+
+		const packs = await adapter.packs();
+		expect(packs.packs).toEqual([
+			{
+				id: 'starter-pack',
+				label: '2,500 credits',
+				credits: '2500',
+				prices: { SAT: '30000', LAK: '430000', THB: '690' }
+			}
+		]);
+		expect(packs.paymentMethods.rails).toEqual(['lightning', 'bank_qr']);
+
+		const topUp = await adapter.topUpLightning({ packId: 'starter-pack' });
+		expect(topUp.invoice).toBe('lnbc300u1test');
+		expect(topUp.order.id).toBe(invoice.id);
+		expect(topUp.order.rail).toBe('lightning');
+
+		const polled = await adapter.order(invoice.id);
+		expect(polled.status).toBe('paid');
+
+		const slip = await adapter.submitSlip(invoice.id, 'data:image/png;base64,abc');
+		expect(slip.status).toBe('paid');
+		expect(slip.autoApproved).toBe(true);
+
+		expect(calls.map((c) => c.url)).toEqual([
+			'https://api.test/v1/billing/packs',
+			'https://api.test/v1/billing/settings',
+			'https://api.test/v1/billing/checkout',
+			`https://api.test/v1/billing/invoices/${invoice.id}`,
+			'https://api.test/v1/billing/slips/verify'
+		]);
+	});
 });
 
 describe('BdgoAdapter transcribe', () => {

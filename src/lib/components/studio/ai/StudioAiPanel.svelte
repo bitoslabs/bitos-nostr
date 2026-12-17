@@ -10,7 +10,7 @@
 	import QrCode from '$lib/components/ui/QrCode.svelte';
 	import { identity } from '$lib/nostr/identity.svelte';
 	import { toasts } from '$lib/stores/toasts.svelte';
-	import { AI_ENABLED, AI_MOCK, AI_SERVICE_URL } from '$lib/ai/config';
+	import { AI_CONSOLE_URL, AI_ENABLED, AI_MOCK, AI_SERVICE_URL } from '$lib/ai/config';
 	import { aiApprovals } from '$lib/ai/approval.svelte';
 	import { aiBilling, formatPackPrice } from '$lib/ai/billing.svelte';
 	import { parseMarkdown, type InlineToken } from '$lib/ai/format/markdown';
@@ -379,13 +379,27 @@
 					<p class="text-[11.5px] text-red-500">
 						{aiBilling.error ?? 'Credit packs are unavailable right now.'}
 					</p>
-					<button
-						type="button"
-						onclick={() => void aiBilling.load()}
-						class="mt-2 rounded-lg bg-[var(--ui-bg)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ui-text)]"
-					>
-						Try again
-					</button>
+					<p class="mt-1.5 text-[10.5px] leading-snug text-[var(--ui-text-muted)]">
+						You can top up your credits directly on Bitdigo Console, then refresh your balance here.
+					</p>
+					<div class="mt-2.5 flex flex-wrap items-center gap-2">
+						<a
+							href={`${AI_CONSOLE_URL}/billing`}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-fill)] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-warm-600"
+						>
+							Top up on Bitdigo Console
+							<Icon name="i-lucide-external-link" class="size-3" />
+						</a>
+						<button
+							type="button"
+							onclick={() => void aiBilling.load()}
+							class="rounded-lg bg-[var(--ui-bg)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ui-text)]"
+						>
+							Try again
+						</button>
+					</div>
 				</div>
 			{:else if aiBilling.order}
 				{@const order = aiBilling.order}
