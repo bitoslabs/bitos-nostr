@@ -3,7 +3,7 @@ import { BdgoAdapter } from './bdgo';
 import { AiError, type AiChatRequest } from './types';
 import type { BdgoAuth } from '../auth';
 
-function sseResponse(frames: string[]): Response {
+function sseResponse(frames: string[], headers: Record<string, string> = {}): Response {
 	const encoder = new TextEncoder();
 	const body = new ReadableStream<Uint8Array>({
 		start(controller) {
@@ -11,7 +11,10 @@ function sseResponse(frames: string[]): Response {
 			controller.close();
 		}
 	});
-	return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+	return new Response(body, {
+		status: 200,
+		headers: { 'Content-Type': 'text/event-stream', ...headers }
+	});
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -32,20 +35,21 @@ const REQUEST: AiChatRequest = {
 	tier: 'fast'
 };
 
-describe('BdgoAdapter.chat', () => {
-	it('maps SSE frames to events and stops at done', async () => {
+describe('BdgoAdapter.chat (gateway OpenAI surface)', () => {
+	it('maps OpenAI SSE chunks to events and stops at [DONE]', async () => {
 		const frames = [
-			'event: delta\ndata: {"text":"Hel"}\n\n',
-			'event: delta\ndata: {"text":"lo"}\n\n',
-			'event: usage\ndata: {"costUnits":"2","balanceUnits":"98","model":"m","provider":"opencode","freeTier":true,"promptTokens":10,"completionTokens":4}\n\n',
-			'event: done\ndata: {"ok":true}\n\n',
-			'event: delta\ndata: {"text":"ignored"}\n\n'
+			'data: {"model":"bitos-fast","choices":[{"delta":{"content":"Hel"}}]}\n\n',
+			'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n',
+			'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"get_studio_state","arguments":"{\\"x\\":1}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+			'data: {"usage":{"prompt_tokens":10,"completion_tokens":4}}\n\n',
+			'data: [DONE]\n\n',
+			'data: {"choices":[{"delta":{"content":"ignored"}}]}\n\n'
 		];
-		const fetchImpl = vi.fn(async () => sseResponse(frames));
+		const fetchImpl = vi.fn(async () => sseResponse(frames, { 'x-credits-used': '2' }));
 		const { auth } = fakeAuth();
 		const adapter = new BdgoAdapter({
 			auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl,
 			requestId: () => 'req-1'
 		});
@@ -58,12 +62,16 @@ describe('BdgoAdapter.chat', () => {
 			{ type: 'delta', text: 'Hel' },
 			{ type: 'delta', text: 'lo' },
 			{
+				type: 'tool_call',
+				call: { id: 'c1', name: 'get_studio_state', arguments: '{"x":1}' }
+			},
+			{
 				type: 'usage',
 				costUnits: '2',
-				balanceUnits: '98',
-				model: 'm',
-				provider: 'opencode',
-				freeTier: true,
+				balanceUnits: '',
+				model: 'bitos-fast',
+				provider: 'bitos',
+				freeTier: false,
 				promptTokens: 10,
 				completionTokens: 4
 			},
@@ -71,74 +79,147 @@ describe('BdgoAdapter.chat', () => {
 		]);
 	});
 
-	it('keeps tool-call arguments as the raw JSON string', async () => {
-		const frames = [
-			'event: tool_call\ndata: {"id":"c1","name":"get_studio_state","arguments":"{\\"x\\":1}"}\n\n'
-		];
+	it('sends authorization, request id, and OpenAI tool/context wire shape', async () => {
+		const calls: Array<{ url: string; init: RequestInit }> = [];
+		const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+			calls.push({ url: String(input), init: init ?? {} });
+			return sseResponse(['data: [DONE]\n\n']);
+		};
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
+			fetchImpl,
+			requestId: () => 'req-42'
+		});
+		const request: AiChatRequest = {
+			...REQUEST,
+			model: 'bitos-fast',
+			context: 'clip is 10s',
+			tools: [
+				{
+					name: 'get_studio_state',
+					description: 'read',
+					parameters: { type: 'object', properties: {} }
+				}
+			]
+		};
+		for await (const _event of adapter.chat(request, new AbortController().signal)) void _event;
+
+		expect(calls).toHaveLength(1);
+		expect(calls[0].url).toBe('https://api.test/v1/chat/completions');
+		const headers = calls[0].init.headers as Record<string, string>;
+		expect(headers.Authorization).toBe('Bearer tok-1');
+		expect(headers['X-Request-Id']).toBe('req-42');
+		const body = JSON.parse(String(calls[0].init.body));
+		expect(body.model).toBe('bitos-fast');
+		expect(body.stream).toBe(true);
+		expect(body.stream_options).toEqual({ include_usage: true });
+		expect(body.zeroRetention).toBeUndefined();
+		expect(body.tools).toEqual([
+			{
+				type: 'function',
+				function: {
+					name: 'get_studio_state',
+					description: 'read',
+					parameters: { type: 'object', properties: {} }
+				}
+			}
+		]);
+		expect(body.tool_choice).toBe('auto');
+		expect(body.messages[0].content).toContain('<project_context>');
+		expect(body.messages[0].content).toContain('clip is 10s');
+	});
+
+	it('defaults the model from tier when none is supplied', async () => {
+		const bodies: Array<Record<string, unknown>> = [];
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://api.test',
+			fetchImpl: async (_input, init) => {
+				bodies.push(JSON.parse(String(init?.body ?? '{}')));
+				return sseResponse(['data: [DONE]\n\n']);
+			}
+		});
+		for await (const _event of adapter.chat(
+			{ messages: [{ role: 'user', content: 'hi' }], lang: 'en', tier: 'reasoning' },
+			new AbortController().signal
+		))
+			void _event;
+		expect(bodies[0].model).toBe('bitos-reasoning');
+	});
+
+	it('surfaces an SSE error chunk as an error event', async () => {
+		const frames = ['data: {"error":{"code":"rate_limited","message":"slow down"}}\n\n'];
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://api.test',
 			fetchImpl: async () => sseResponse(frames)
+		});
+		const events = [];
+		for await (const event of adapter.chat(REQUEST, new AbortController().signal))
+			events.push(event);
+		expect(events).toEqual([{ type: 'error', code: 'rate_limited', message: 'slow down' }]);
+	});
+
+	it('maps the gateway 402 envelope to payment_required', async () => {
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://api.test',
+			fetchImpl: async () =>
+				jsonResponse(
+					{
+						status: 'error',
+						error: { code: 'INSUFFICIENT_CREDITS', message: 'Not enough credits' }
+					},
+					402
+				)
+		});
+		const run = async () => {
+			for await (const _event of adapter.chat(REQUEST, new AbortController().signal)) void _event;
+		};
+		await expect(run()).rejects.toMatchObject({
+			code: 'payment_required',
+			status: 402
+		});
+	});
+
+	it('reads a non-streaming OpenAI completion response', async () => {
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://api.test',
+			fetchImpl: async () =>
+				jsonResponse({
+					model: 'bitos-fast',
+					choices: [
+						{
+							message: {
+								role: 'assistant',
+								content: 'hello',
+								tool_calls: [{ id: 'c1', function: { name: 'list_captions', arguments: '{}' } }]
+							}
+						}
+					],
+					usage: { prompt_tokens: 3, completion_tokens: 2 }
+				})
 		});
 		const events = [];
 		for await (const event of adapter.chat(REQUEST, new AbortController().signal))
 			events.push(event);
 		expect(events).toEqual([
+			{ type: 'delta', text: 'hello' },
+			{ type: 'tool_call', call: { id: 'c1', name: 'list_captions', arguments: '{}' } },
 			{
-				type: 'tool_call',
-				call: { id: 'c1', name: 'get_studio_state', arguments: '{"x":1}' }
-			}
+				type: 'usage',
+				costUnits: '0',
+				balanceUnits: '',
+				model: 'bitos-fast',
+				provider: 'bitos',
+				freeTier: false,
+				promptTokens: 3,
+				completionTokens: 2
+			},
+			{ type: 'done' }
 		]);
-	});
-
-	it('sends authorization, a fresh request id, and zeroRetention by default', async () => {
-		const calls: Array<{ url: string; init: RequestInit }> = [];
-		const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
-			calls.push({ url: String(input), init: init ?? {} });
-			return sseResponse(['event: done\ndata: {}\n\n']);
-		};
-		const adapter = new BdgoAdapter({
-			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
-			fetchImpl,
-			requestId: () => 'req-42'
-		});
-		for await (const _event of adapter.chat(REQUEST, new AbortController().signal)) void _event;
-
-		expect(calls).toHaveLength(1);
-		expect(calls[0].url).toBe('https://ai.test/v1/ai/chat');
-		const headers = calls[0].init.headers as Record<string, string>;
-		expect(headers.Authorization).toBe('Bearer tok-1');
-		expect(headers['X-Request-Id']).toBe('req-42');
-		const body = JSON.parse(String(calls[0].init.body));
-		expect(body.zeroRetention).toBe(true);
-		expect(body.lang).toBe('en');
-	});
-
-	it('surfaces an SSE error frame as an error event', async () => {
-		const frames = ['event: error\ndata: {"code":"payment_required","message":"top up"}\n\n'];
-		const adapter = new BdgoAdapter({
-			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
-			fetchImpl: async () => sseResponse(frames)
-		});
-		const events = [];
-		for await (const event of adapter.chat(REQUEST, new AbortController().signal))
-			events.push(event);
-		expect(events).toEqual([{ type: 'error', code: 'payment_required', message: 'top up' }]);
-	});
-
-	it('maps a 402 response to payment_required', async () => {
-		const adapter = new BdgoAdapter({
-			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
-			fetchImpl: async () =>
-				jsonResponse({ error: { code: 'payment_required', message: 'Not enough credits' } }, 402)
-		});
-		const run = async () => {
-			for await (const _event of adapter.chat(REQUEST, new AbortController().signal)) void _event;
-		};
-		await expect(run()).rejects.toMatchObject({ code: 'payment_required', status: 402 });
 	});
 
 	it('refreshes the token once on 401 and retries', async () => {
@@ -151,9 +232,9 @@ describe('BdgoAdapter.chat', () => {
 		const fetchImpl = vi.fn(async () => {
 			attempt += 1;
 			if (attempt === 1) return new Response('{}', { status: 401 });
-			return sseResponse(['event: done\ndata: {}\n\n']);
+			return sseResponse(['data: [DONE]\n\n']);
 		});
-		const adapter = new BdgoAdapter({ auth, baseUrl: 'https://ai.test', fetchImpl });
+		const adapter = new BdgoAdapter({ auth, baseUrl: 'https://api.test', fetchImpl });
 
 		const events = [];
 		for await (const event of adapter.chat(REQUEST, new AbortController().signal))
@@ -166,21 +247,70 @@ describe('BdgoAdapter.chat', () => {
 	});
 });
 
-describe('BdgoAdapter.balance', () => {
-	it('reads balance and free tier', async () => {
+describe('BdgoAdapter models & balance', () => {
+	it('maps the gateway OpenAI model catalog', async () => {
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async () =>
 				jsonResponse({
-					balanceUnits: '120',
-					scope: 'personal',
-					freeTier: { limit: 2, used: 0, remaining: 2, resetsAt: '2026-12-12T00:00:00.000Z' }
+					object: 'list',
+					data: [
+						{
+							id: 'bitos-fast',
+							owned_by: 'bitos',
+							provider: 'bitos',
+							label: 'BitOS Fast',
+							max_output_tokens: 4096
+						},
+						{ id: 'openai:gpt-4o-mini', owned_by: 'openai' }
+					]
 				})
+		});
+		const models = await adapter.listModels();
+		expect(models.map((model) => model.key)).toEqual(['bitos-fast', 'openai:gpt-4o-mini']);
+		expect(models[0]).toMatchObject({
+			provider: 'bitos',
+			label: 'BitOS Fast',
+			maxOutputTokens: 4096
+		});
+	});
+
+	it('reads the gateway credits balance envelope', async () => {
+		const calls: string[] = [];
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://api.test',
+			fetchImpl: async (input) => {
+				calls.push(String(input));
+				return jsonResponse({
+					status: 'success',
+					data: { available: 120, reserved: 5 }
+				});
+			}
 		});
 		expect(await adapter.balance()).toMatchObject({
 			balanceUnits: '120',
-			scope: 'personal',
+			scope: 'personal'
+		});
+		expect(calls[0]).toBe('https://api.test/v1/credits/balance');
+	});
+
+	it('falls back to the legacy balance shape when /v1/credits/balance is missing', async () => {
+		const adapter = new BdgoAdapter({
+			auth: fakeAuth().auth,
+			baseUrl: 'https://api.test',
+			fetchImpl: async (input) => {
+				if (String(input).endsWith('/v1/credits/balance')) return jsonResponse({}, 404);
+				return jsonResponse({
+					balanceUnits: '120',
+					scope: 'personal',
+					freeTier: { limit: 2, used: 0, remaining: 2, resetsAt: '2026-12-12T00:00:00.000Z' }
+				});
+			}
+		});
+		expect(await adapter.balance()).toMatchObject({
+			balanceUnits: '120',
 			freeTier: { remaining: 2 }
 		});
 	});
@@ -188,14 +318,14 @@ describe('BdgoAdapter.balance', () => {
 	it('rejects a malformed balance payload', async () => {
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
-			fetchImpl: async () => jsonResponse({ nope: true })
+			baseUrl: 'https://api.test',
+			fetchImpl: async () => jsonResponse({ status: 'success', data: { nope: true } })
 		});
 		await expect(adapter.balance()).rejects.toBeInstanceOf(AiError);
 	});
 });
 
-describe('BdgoAdapter billing', () => {
+describe('BdgoAdapter billing & gifts', () => {
 	const order = {
 		id: 'o-1',
 		rail: 'lightning',
@@ -206,10 +336,10 @@ describe('BdgoAdapter billing', () => {
 		status: 'pending'
 	};
 
-	it('lists packs and payment rails', async () => {
+	it('lists legacy packs and payment rails', async () => {
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async () =>
 				jsonResponse({
 					packs: [
@@ -232,7 +362,7 @@ describe('BdgoAdapter billing', () => {
 		const calls: Array<{ url: string; init: RequestInit }> = [];
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async (input, init) => {
 				calls.push({ url: String(input), init: init ?? {} });
 				return jsonResponse({ order, invoice: 'lnbc1000', provider: 'blink' });
@@ -240,7 +370,7 @@ describe('BdgoAdapter billing', () => {
 		});
 		const result = await adapter.topUpLightning({ packId: 'starter', idempotencyKey: 'idem-1' });
 		expect(result.invoice).toBe('lnbc1000');
-		expect(calls[0].url).toBe('https://ai.test/v1/billing/topup/lightning');
+		expect(calls[0].url).toBe('https://api.test/v1/billing/topup/lightning');
 		const headers = calls[0].init.headers as Record<string, string>;
 		expect(headers['Idempotency-Key']).toBe('idem-1');
 		expect(JSON.parse(String(calls[0].init.body))).toEqual({ packId: 'starter' });
@@ -250,7 +380,7 @@ describe('BdgoAdapter billing', () => {
 		const calls: Array<{ body: Record<string, unknown> }> = [];
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async (_input, init) => {
 				calls.push({ body: JSON.parse(String(init?.body ?? '{}')) });
 				return jsonResponse({
@@ -268,7 +398,7 @@ describe('BdgoAdapter billing', () => {
 	it('unwraps the order response', async () => {
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async () => jsonResponse({ order: { ...order, status: 'paid' } })
 		});
 		expect((await adapter.order('o-1')).status).toBe('paid');
@@ -278,7 +408,7 @@ describe('BdgoAdapter billing', () => {
 		const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async (input, init) => {
 				calls.push({ url: String(input), body: JSON.parse(String(init?.body ?? '{}')) });
 				return jsonResponse({ status: 'manual_review', autoApproved: false });
@@ -286,14 +416,14 @@ describe('BdgoAdapter billing', () => {
 		});
 		const result = await adapter.submitSlip('o-1', 'data:image/jpeg;base64,abc');
 		expect(result.status).toBe('manual_review');
-		expect(calls[0].url).toBe('https://ai.test/v1/billing/orders/o-1/slip');
+		expect(calls[0].url).toBe('https://api.test/v1/billing/orders/o-1/slip');
 		expect(calls[0].body).toEqual({ imageDataUrl: 'data:image/jpeg;base64,abc' });
 	});
 
 	it('maps a 402 top-up failure to payment_required', async () => {
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async () =>
 				jsonResponse({ error: { code: 'payment_required', message: 'nope' } }, 402)
 		});
@@ -303,58 +433,72 @@ describe('BdgoAdapter billing', () => {
 		});
 	});
 
-	it('lists and claims gifts', async () => {
+	it('maps gateway gift campaigns and claims', async () => {
 		const gift = {
-			id: 'g-1',
-			audience: 'all',
-			appId: null,
+			id: '11111111-1111-1111-1111-111111111111',
 			title: 'Welcome gift',
-			message: null,
-			amountUnits: '500',
-			maxClaims: null,
-			claimedCount: 0,
-			remainingClaims: null,
+			description: 'A small thank-you',
+			credits: 500,
+			targetType: 'all',
+			claimsCount: 0,
 			startsAt: '2026-01-01T00:00:00.000Z',
-			expiresAt: null,
-			status: 'active',
+			createdBy: 'admin',
 			createdAt: '2026-01-01T00:00:00.000Z'
 		};
 		const calls: string[] = [];
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async (input) => {
-				calls.push(String(input));
-				if (String(input).endsWith('/v1/billing/gifts')) {
-					return jsonResponse({ gifts: [gift], claimed: [] });
+				const url = String(input);
+				calls.push(url);
+				if (url.endsWith('/v1/billing/gifts')) {
+					return jsonResponse({
+						status: 'success',
+						data: { gifts: [{ ...gift, claimable: true }], claimed: [] }
+					});
+				}
+				if (url.endsWith('/v1/credits/balance')) {
+					return jsonResponse({ status: 'success', data: { available: 620, reserved: 0 } });
 				}
 				return jsonResponse({
-					gift,
-					claim: {
-						id: 'c-1',
-						giftId: 'g-1',
-						amountUnits: '500',
-						ledgerId: 'l-1',
-						claimedAt: '2026-01-01T00:00:00.000Z'
-					},
-					applied: true,
-					balanceUnits: '620',
-					scope: 'personal'
+					status: 'success',
+					data: {
+						gift,
+						claim: {
+							id: 'c-1',
+							giftId: gift.id,
+							pubkey: 'pk',
+							appId: 'bitos',
+							credits: 500,
+							claimedAt: '2026-01-01T00:00:00.000Z'
+						},
+						applied: true,
+						scope: 'personal'
+					}
 				});
 			}
 		});
 
-		expect((await adapter.gifts()).gifts[0].id).toBe('g-1');
-		const claim = await adapter.claimGift('g-1');
+		const list = await adapter.gifts();
+		expect(list.gifts[0]).toMatchObject({
+			id: gift.id,
+			title: 'Welcome gift',
+			message: 'A small thank-you',
+			amountUnits: '500',
+			claimable: true
+		});
+		const claim = await adapter.claimGift(gift.id);
 		expect(claim.balanceUnits).toBe('620');
 		expect(claim.applied).toBe(true);
-		expect(calls[1]).toBe('https://ai.test/v1/billing/gifts/g-1/claim');
+		expect(claim.claim.amountUnits).toBe('500');
+		expect(calls[1]).toBe(`https://api.test/v1/billing/gifts/${gift.id}/claim`);
 	});
 
 	it('rejects a malformed gifts payload', async () => {
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async () => jsonResponse({ nope: true })
 		});
 		await expect(adapter.gifts()).rejects.toBeInstanceOf(AiError);
@@ -366,7 +510,7 @@ describe('BdgoAdapter transcribe', () => {
 		const calls: Array<{ url: string; init: RequestInit }> = [];
 		const adapter = new BdgoAdapter({
 			auth: fakeAuth().auth,
-			baseUrl: 'https://ai.test',
+			baseUrl: 'https://api.test',
 			fetchImpl: async (input, init) => {
 				calls.push({ url: String(input), init: init ?? {} });
 				return jsonResponse({ text: 'hello from the clip' });
@@ -380,7 +524,7 @@ describe('BdgoAdapter transcribe', () => {
 			lang: 'en'
 		});
 		expect(result.text).toBe('hello from the clip');
-		expect(calls[0].url).toBe('https://ai.test/v1/ai/transcribe');
+		expect(calls[0].url).toBe('https://api.test/v1/ai/transcribe');
 		const headers = calls[0].init.headers as Record<string, string>;
 		expect(headers['X-Request-Id']).toBe('req-tr');
 		expect(JSON.parse(String(calls[0].init.body))).toEqual({

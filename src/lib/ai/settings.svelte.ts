@@ -67,13 +67,19 @@ export const AI_TIER_OPTIONS: { id: AiTier; label: string; hint: string }[] = [
 	{ id: 'reasoning', label: 'Reasoning', hint: 'Multi-step edits, costs more' }
 ];
 
-/** Fallback list when `/v1/ai/models` has not been fetched yet. */
+/** Fallback list when the gateway `/v1/models` catalog has not been fetched yet. */
 export const AI_MODEL_FALLBACK: { key: string; label: string }[] = [
-	{ key: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash' },
-	{ key: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
-	{ key: 'gpt-4o-mini', label: 'GPT-4o mini' },
-	{ key: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
+	{ key: 'bitos-fast', label: 'BitOS Fast' },
+	{ key: 'bitos-reasoning', label: 'BitOS Reasoning' }
 ];
+
+/** Models from the legacy ai.bitdigo.com catalog map to the gateway fast tier. */
+const LEGACY_BUILTIN_MODELS = new Set([
+	'deepseek-v4.1-flash',
+	'deepseek-v4-pro',
+	'gpt-4o-mini',
+	'gemini-2.0-flash'
+]);
 
 export const AI_DEFAULT_MODEL = AI_MODEL_FALLBACK[0].key;
 
@@ -138,9 +144,13 @@ export function parseAiPreferences(raw: string | null): AiPreferences {
 				if (typeof value === 'string' && value.trim()) models[key] = value.trim();
 			}
 		}
+		const savedModel = typeof data.model === 'string' ? data.model.trim() : '';
 		return {
 			providerId: provider,
-			model: typeof data.model === 'string' && data.model.trim() ? data.model : DEFAULTS.model,
+			model:
+				!savedModel || (provider === 'bdgo' && LEGACY_BUILTIN_MODELS.has(savedModel))
+					? DEFAULTS.model
+					: savedModel,
 			tier,
 			autoApply: data.autoApply === true,
 			shareMedia: data.shareMedia === true,

@@ -1,13 +1,15 @@
 /**
- * Nostr authentication for the built-in Bitdigo AI service.
+ * Nostr authentication for the Bitdigo Commercial Gateway.
  *
- * Flow (per bdgo-ai-service `docs/nostr-auth.md`):
- *   POST /v1/auth/challenge → sign kind:22242 (challenge + domain tags)
- *   → POST /v1/auth/verify { event, challenge, appId, domain } → JWT pair.
+ * Flow:
+ *   POST /v1/auth/challenge { appId } → sign kind:22242 (challenge + domain tags)
+ *   → POST /v1/auth/verify { event, appId } → { tokens, auth }.
  *
- * The app id is **bound into the JWT**, so it must be sent at verify time.
- * The access token (15 min) stays in memory; only the refresh token is
- * persisted, and only on this device.
+ * The gateway wraps successful responses in `{ status: "success", data: ... }`;
+ * this client also accepts the legacy flat response shape so older hosts keep
+ * working during the `ai.bitdigo.com` migration. The app id is bound into the
+ * JWT, so it must be sent at verify time. The access token (15 min) stays in
+ * memory; only the refresh token is persisted, and only on this device.
  */
 import { browser } from '$app/environment';
 import { activeSigner, type NostrSigner, type UnsignedEvent } from '$lib/auth/signer';
@@ -25,7 +27,14 @@ export interface BdgoTokens {
 
 export interface BdgoLoginResult {
 	tokens: BdgoTokens;
-	user: { pubkey: string; npub?: string; preferredLang?: string; balanceUnits?: string };
+	user: {
+		pubkey: string;
+		npub?: string;
+		preferredLang?: string;
+		balanceUnits?: string;
+		appId?: string;
+		workspaceId?: string;
+	};
 }
 
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -34,7 +43,11 @@ type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export interface BdgoAuthOptions {
 	baseUrl: string;
 	appId: string;
-	/** Required on `/v1/auth/verify` when the service enforces app keys. */
+	/** NIP-42 `domain` tag value; defaults to the URL hostname (no port). */
+	domain?: string;
+	/** Optional workspace id sent to challenge/verify and scoped requests. */
+	workspaceId?: string;
+	/** Required on `/v1/auth/verify` when the gateway enforces app keys. */
 	appKey?: string;
 	/** Injected in tests; defaults to the app's active account signer. */
 	signer?: () => NostrSigner;
@@ -52,9 +65,68 @@ function browserStorage(): KeyValueStore | null {
 	}
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Unwrap the gateway `{ status: "success", data: ... }` envelope when present. */
+export function unwrapGatewayEnvelope<T = unknown>(payload: unknown): T {
+	if (isRecord(payload) && payload.status === 'success' && 'data' in payload) {
+		return payload.data as T;
+	}
+	return payload as T;
+}
+
+function readTokens(input: unknown): BdgoTokens | null {
+	if (!isRecord(input)) return null;
+	const accessToken = input.accessToken;
+	const refreshToken = input.refreshToken;
+	if (typeof accessToken !== 'string' || !accessToken) return null;
+	if (typeof refreshToken !== 'string' || !refreshToken) return null;
+	const accessExpiresIn = Number(input.accessExpiresIn);
+	const refreshExpiresIn = Number(input.refreshExpiresIn);
+	return {
+		accessToken,
+		refreshToken,
+		accessExpiresIn:
+			Number.isFinite(accessExpiresIn) && accessExpiresIn > 0 ? accessExpiresIn : 900,
+		refreshExpiresIn:
+			Number.isFinite(refreshExpiresIn) && refreshExpiresIn > 0 ? refreshExpiresIn : 2_592_000
+	};
+}
+
+function extractTokens(payload: unknown): BdgoTokens | null {
+	const unwrapped = unwrapGatewayEnvelope<unknown>(payload);
+	if (isRecord(unwrapped) && 'tokens' in unwrapped) {
+		return readTokens(unwrapped.tokens);
+	}
+	return readTokens(unwrapped);
+}
+
+function extractChallenge(payload: unknown): string | null {
+	const unwrapped = unwrapGatewayEnvelope<unknown>(payload);
+	if (isRecord(unwrapped) && typeof unwrapped.challenge === 'string' && unwrapped.challenge) {
+		return unwrapped.challenge;
+	}
+	return null;
+}
+
+async function readErrorMessage(response: Response, fallback: string): Promise<string> {
+	try {
+		const body = (await response.json()) as { error?: { message?: string; code?: string } };
+		if (body.error?.message) return body.error.message;
+		if (body.error?.code) return body.error.code;
+	} catch {
+		/* non-JSON error body — use the fallback */
+	}
+	return fallback;
+}
+
 export class BdgoAuth {
 	private readonly baseUrl: string;
 	private readonly appId: string;
+	private readonly authDomain: string | null;
+	private readonly workspaceId: string | null;
 	private readonly appKey: string | null;
 	private readonly fetchImpl: Fetcher;
 	private readonly storage: KeyValueStore | null;
@@ -69,6 +141,8 @@ export class BdgoAuth {
 	constructor(options: BdgoAuthOptions) {
 		this.baseUrl = options.baseUrl.replace(/\/+$/, '');
 		this.appId = options.appId;
+		this.authDomain = options.domain?.trim() || null;
+		this.workspaceId = options.workspaceId?.trim() || null;
 		this.appKey = options.appKey?.trim() || null;
 		this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
 		this.storage = options.storage === undefined ? browserStorage() : options.storage;
@@ -79,10 +153,11 @@ export class BdgoAuth {
 
 	/** The host the challenge event must name in its `domain` tag. */
 	get domain(): string {
+		if (this.authDomain) return this.authDomain;
 		try {
-			return new URL(this.baseUrl).host;
+			return new URL(this.baseUrl).hostname || 'localhost';
 		} catch {
-			return 'ai.bitdigo.com';
+			return 'localhost';
 		}
 	}
 
@@ -96,7 +171,7 @@ export class BdgoAuth {
 		if (!forceRefresh && this.accessToken && this.now() < this.expiresAt - EXPIRY_SKEW_MS) {
 			return this.accessToken;
 		}
-		this.pending ??= this.obtain(forceRefresh).finally(() => {
+		this.pending ??= this.obtain().finally(() => {
 			this.pending = null;
 		});
 		return this.pending;
@@ -168,8 +243,9 @@ export class BdgoAuth {
 		this.clear();
 	}
 
-	private async obtain(forceRefresh: boolean): Promise<string> {
-		if (!forceRefresh && this.refreshToken) {
+	/** Prefer rotating the refresh token; only sign again when it is unusable. */
+	private async obtain(): Promise<string> {
+		if (this.refreshToken) {
 			try {
 				return await this.refresh(this.refreshToken);
 			} catch {
@@ -183,17 +259,21 @@ export class BdgoAuth {
 	private async login(): Promise<string> {
 		const challengeResponse = await this.fetchImpl(`${this.baseUrl}/v1/auth/challenge`, {
 			method: 'POST',
-			headers: { Accept: 'application/json' }
+			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+			body: JSON.stringify({
+				appId: this.appId,
+				...(this.workspaceId ? { workspaceId: this.workspaceId } : {})
+			})
 		});
 		if (!challengeResponse.ok) {
 			throw new AiError(
 				'auth_error',
-				'Could not start the AI sign-in challenge',
+				await readErrorMessage(challengeResponse, 'Could not start the AI sign-in challenge'),
 				challengeResponse.status
 			);
 		}
-		const challengeBody = (await challengeResponse.json()) as { challenge?: string };
-		if (!challengeBody.challenge) {
+		const challenge = extractChallenge(await challengeResponse.json());
+		if (!challenge) {
 			throw new AiError('auth_error', 'AI sign-in challenge was empty', 502);
 		}
 
@@ -210,7 +290,7 @@ export class BdgoAuth {
 			kind: 22242,
 			created_at: Math.floor(this.now() / 1000),
 			tags: [
-				['challenge', challengeBody.challenge],
+				['challenge', challenge],
 				['domain', this.domain]
 			],
 			content: 'Sign in to Bitdigo AI'
@@ -222,19 +302,28 @@ export class BdgoAuth {
 			headers: {
 				'Content-Type': 'application/json',
 				Accept: 'application/json',
+				'X-App-Id': this.appId,
 				...(this.appKey ? { 'X-App-Key': this.appKey } : {})
 			},
 			body: JSON.stringify({
 				event,
-				challenge: challengeBody.challenge,
+				challenge,
+				domain: this.domain,
 				appId: this.appId,
-				domain: this.domain
+				...(this.workspaceId ? { workspaceId: this.workspaceId } : {})
 			})
 		});
 		if (!verifyResponse.ok) {
-			throw new AiError('auth_error', 'AI sign-in was rejected', verifyResponse.status);
+			throw new AiError(
+				'auth_error',
+				await readErrorMessage(verifyResponse, 'AI sign-in was rejected'),
+				verifyResponse.status
+			);
 		}
-		const verified = (await verifyResponse.json()) as BdgoLoginResult;
+		const verified = readLoginResult(await verifyResponse.json());
+		if (!verified) {
+			throw new AiError('auth_error', 'AI sign-in returned no tokens', 502);
+		}
 		this.applyTokens(verified.tokens);
 		return verified.tokens.accessToken;
 	}
@@ -246,14 +335,18 @@ export class BdgoAuth {
 			body: JSON.stringify({ refreshToken })
 		});
 		if (!response.ok) {
-			throw new AiError('auth_error', 'AI session expired', response.status);
+			throw new AiError(
+				'auth_error',
+				await readErrorMessage(response, 'AI session expired'),
+				response.status
+			);
 		}
-		const body = (await response.json()) as { tokens?: BdgoTokens };
-		if (!body.tokens?.accessToken) {
+		const tokens = extractTokens(await response.json());
+		if (!tokens) {
 			throw new AiError('auth_error', 'AI session refresh returned no token', 502);
 		}
-		this.applyTokens(body.tokens);
-		return body.tokens.accessToken;
+		this.applyTokens(tokens);
+		return tokens.accessToken;
 	}
 
 	private applyTokens(tokens: BdgoTokens): void {
@@ -280,4 +373,25 @@ export class BdgoAuth {
 			this.storage.removeItem(STORAGE_KEY);
 		}
 	}
+}
+
+function readLoginResult(payload: unknown): BdgoLoginResult | null {
+	const unwrapped = unwrapGatewayEnvelope<unknown>(payload);
+	if (!isRecord(unwrapped)) return null;
+	const tokens = readTokens(unwrapped.tokens) ?? readTokens(unwrapped);
+	if (!tokens) return null;
+	const rawUser = isRecord(unwrapped.user)
+		? unwrapped.user
+		: isRecord(unwrapped.auth)
+			? unwrapped.auth
+			: {};
+	const user = {
+		pubkey: typeof rawUser.pubkey === 'string' ? rawUser.pubkey : '',
+		...(typeof rawUser.npub === 'string' ? { npub: rawUser.npub } : {}),
+		...(typeof rawUser.preferredLang === 'string' ? { preferredLang: rawUser.preferredLang } : {}),
+		...(typeof rawUser.balanceUnits === 'string' ? { balanceUnits: rawUser.balanceUnits } : {}),
+		...(typeof rawUser.appId === 'string' ? { appId: rawUser.appId } : {}),
+		...(typeof rawUser.workspaceId === 'string' ? { workspaceId: rawUser.workspaceId } : {})
+	};
+	return { tokens, user };
 }
