@@ -142,7 +142,7 @@
 					or another
 					<a
 						class="font-semibold text-[var(--ui-link)] hover:underline"
-						href="https://www.webln.guide/ressources/wallet-providers"
+						href="https://www.webln.guide/ressources/webln-providers"
 						target="_blank"
 						rel="noreferrer">WebLN wallet</a
 					>
